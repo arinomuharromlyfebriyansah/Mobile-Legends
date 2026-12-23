@@ -1,0 +1,1534 @@
+export type Lang = 'id' | 'en';
+export type Role = 'EXP' | 'JGL' | 'MID' | 'GOLD' | 'ROAM';
+export type TacticalStyle = 'AGGRO' | 'OBJ' | 'SCALE' | 'BALANCED';
+export type DifficultyMode = 'NORMAL' | 'HARD' | 'OPEN';
+export type EraPool = 'ALL' | 'MODERN';
+export type SeedMode = 'RANDOM' | 'DAILY' | 'CUSTOM';
+export type Screen = 'SETUP' | 'DRAFT' | 'SEASON' | 'MATCH' | 'PLAYOFFS' | 'INTL' | 'SUMMARY' | 'OFFSEASON' | 'JOB_MARKET';
+export type HubTab =
+  | 'OVERVIEW'
+  | 'CLUB_INFO'
+  | 'STAFF'
+  | 'ANALYSIS'
+  | 'MEDIA'
+  | 'INBOX'
+  | 'CALENDAR'
+  | 'TACTICS'
+  | 'SQUAD'
+  | 'SCOUTING'
+  | 'FINANCES'
+  | 'BOARD'
+  | 'LEAGUE'
+  | 'COACHES'
+  | 'CHAT'
+  | 'SAVES';
+export type ClubInfoSubTab = 'OVERVIEW' | 'SQUAD' | 'TACTICS' | 'FINANCES' | 'HISTORY';
+export type CareerModeType = 'CAREER_S18' | 'WHEEL_DRAFT';
+export type Nationality = 'ID' | 'PH' | 'MY';
+export type PlayerTier = 'MPL' | 'MDL' | 'LFT' | 'IMPORT';
+export type SquadRoleType = 'STARTER' | 'ROTATION' | 'SUB' | 'ACADEMY' | 'TRANSFER_LISTED';
+export type AttrKey = 'mechanics' | 'macro' | 'teamfight' | 'heroPool' | 'clutch' | 'consistency';
+
+export interface PlayerAttributes {
+  mechanics: number;
+  macro: number;
+  teamfight: number;
+  heroPool: number;
+  clutch: number;
+  consistency: number;
+}
+
+export interface PlayerContract {
+  wageMonthlyIDR: number;
+  seasonsLeft: number;
+  releaseClauseIDR: number;
+  squadRole: SquadRoleType;
+  isLoan: boolean;
+  parentClubId: string | null;
+  parentClubName?: string | null;
+  wageSplitPct?: number;
+  optionToBuyIDR: number | null;
+}
+
+export interface PlayerSeasonStats {
+  games: number;
+  wins: number;
+  mvps: number;
+  uniqueHeroes: number;
+}
+
+export interface ClubProfile {
+  orgId: string;
+  name: string;
+  short: string;
+  color: string;
+  academyId: string;
+  academyName: string;
+  tier: 1 | 2 | 3;
+  prestige: number;
+  fanbase: number;
+  budgetJt: number;
+  wageBudgetJt: number;
+  expectationId: string;
+  expectationEn: string;
+  coachId: string;
+  sub: RawPlayerTuple;
+}
+
+export interface OffSeasonReport {
+  fromSeason: number;
+  toSeason: number;
+  userGrowth: { name: string; role: Role; oldOvr: number; newOvr: number; age: number; note: string }[];
+  retired: { name: string; age: number; oldOvr: number; club: string; becameCoach: boolean }[];
+  newCoaches: Coach[];
+  newgensCount: number;
+  wonderkids: { name: string; role: Role; age: number; ovr: number; potential: number; clubName: string; nationality: Nationality }[];
+}
+
+export interface SaveSlotMeta {
+  id: string;
+  label: string;
+  teamName: string;
+  gameType: CareerModeType;
+  seasonNum: number;
+  dayLabel: string;
+  record: string;
+  savedAt: string;
+}
+export type MatchContext = 'PRESEASON' | 'REGULAR' | 'PLAYOFF' | 'INTL';
+export type MatchPhase = 'PREMATCH' | 'HERO_DRAFT' | 'LIVE' | 'INTERMISSION' | 'SERIES_END';
+export type GamePhase = 'early' | 'mid' | 'late';
+export type HeroMetaTier = 'S' | 'A' | 'B' | 'C';
+export type HeroArchetype = 'AGGRO' | 'OBJ' | 'SCALE' | 'PICKOFF' | 'SUSTAIN';
+export type HeroDamageType = 'PHYSICAL' | 'MAGIC' | 'TRUE' | 'HYBRID';
+export type CompGrade = 'S' | 'A' | 'B' | 'C' | 'D' | 'F';
+export type AnnualMapMechanicId = 'REVEALING_WISPS' | 'HEALING_TURTLE' | 'GOLDEN_TURRET' | 'FLYING_CLOUD';
+
+export interface HeroPowerCurve {
+  early: number;
+  mid: number;
+  late: number;
+}
+
+export interface HeroDef {
+  id: string;
+  name: string;
+  roles: Role[];
+  primaryRoles: Role[];
+  flexRoles: Role[];
+  damageType: HeroDamageType;
+  isFrontline: boolean;
+  ccScore: number;
+  waveClear: number;
+  pushPower: number;
+  powerCurve: HeroPowerCurve;
+  archetype: HeroArchetype;
+  archetypes: HeroArchetype[];
+  tags: string[];
+  hardCounters: string[];
+  strongAgainstTags: string[];
+  baseMetaTier: HeroMetaTier;
+  counters: string[];
+  synergizesWith: string[];
+  color: string;
+}
+
+export interface SeasonalPatch {
+  version: string;
+  seasonNum: number;
+  titleId: string;
+  titleEn: string;
+  summaryId: string;
+  summaryEn: string;
+  buffedIds: string[];
+  nerfedIds: string[];
+  tierOverrides: Record<string, HeroMetaTier>;
+}
+
+export interface AnnualMapMechanic {
+  id: AnnualMapMechanicId;
+  icon: string;
+  nameId: string;
+  nameEn: string;
+  descId: string;
+  descEn: string;
+}
+
+export interface DraftStepDef {
+  step: number;
+  phase: 1 | 2;
+  action: 'BAN' | 'PICK';
+  side: 'U' | 'O';
+}
+
+export interface DraftPickSlot {
+  heroId: string;
+  role: Role;
+  playerName: string;
+  isSig: boolean;
+}
+
+export interface CompWarning {
+  severity: 'CRITICAL' | 'WARN';
+  code: string;
+  penalty: number;
+  textId: string;
+  textEn: string;
+}
+
+export interface TeamCompAnalysis {
+  grade: CompGrade;
+  compScore: number;
+  physicalCount: number;
+  magicCount: number;
+  trueHybridCount: number;
+  frontlineCount: number;
+  totalCC: number;
+  avgWaveClear: number;
+  avgPushPower: number;
+  powerCurve: HeroPowerCurve;
+  dominantArchetype: HeroArchetype;
+  structuralPenalty: number;
+  strategyAlignmentDelta: number;
+  strategyAlignmentLabelId: string;
+  strategyAlignmentLabelEn: string;
+  warnings: CompWarning[];
+  strengths: string[];
+  outOfRoleCount: number;
+  unfamiliarCount: number;
+}
+
+export interface HeroDraftEvaluation {
+  userScore: number;
+  oppScore: number;
+  advantage: number;
+  userArchetype: HeroArchetype;
+  oppArchetype: HeroArchetype;
+  userMetaScore: number;
+  oppMetaScore: number;
+  userProfScore: number;
+  oppProfScore: number;
+  counterScore: number;
+  synergyScore: number;
+  userSignatureHits: string[];
+  counterAlerts: string[];
+  synergyNotes: string[];
+  summaryId: string;
+  summaryEn: string;
+  userComp: TeamCompAnalysis;
+  oppComp: TeamCompAnalysis;
+  phaseEdge: HeroPowerCurve;
+}
+
+/** Narrative & media (engine/media.ts) */
+export interface PressAnswer {
+  id: string;
+  textId: string;
+  textEn: string;
+  eff: { squad?: number; player?: number; fans?: number; media?: number; board?: number; mindGames?: boolean };
+}
+export interface PressQuestion {
+  id: string;
+  textId: string;
+  textEn: string;
+  /** Player the question is about (for per-player effects). */
+  playerId?: string;
+  answers: PressAnswer[];
+}
+export interface PressConference {
+  kind: 'PRE' | 'POST';
+  oppId: string;
+  oppShort: string;
+  day: number;
+  questions: PressQuestion[];
+  answered: Record<string, string>;
+  done: boolean;
+}
+export interface MediaHeadline {
+  season: number;
+  day: number;
+  textId: string;
+  textEn: string;
+  tone: 'good' | 'bad' | 'info';
+  aboutUser: boolean;
+}
+export interface MediaState {
+  /** 0–100 */
+  fanMood: number;
+  /** 0–100 */
+  mediaRel: number;
+  press: PressConference | null;
+  headlines: MediaHeadline[];
+  mindGames: { oppId: string; success: boolean } | null;
+  /** Keys of one-off stories already told (dedupe). */
+  told?: string[];
+}
+
+/** Post-match analysis (engine/matchAnalysis.ts) */
+export type MatchFactorKey = 'SQUAD' | 'TACTICS' | 'COACH' | 'DRAFT' | 'INSTRUCTIONS' | 'FORM' | 'FLOW';
+export interface MatchLogEntry {
+  season: number;
+  day: number;
+  context: string;
+  oppId: string;
+  oppShort: string;
+  mode: 'LIVE' | 'QUICK';
+  won: boolean;
+  /** Edge points from the user's perspective. */
+  factors: Partial<Record<MatchFactorKey, number>>;
+  expectedWin?: number;
+  phaseWinners?: { early: 'U' | 'O' | 'EVEN'; mid: 'U' | 'O' | 'EVEN'; late: 'U' | 'O' | 'EVEN' };
+  /** [turtles us, turtles them, lords us, lords them] */
+  objectives?: [number, number, number, number];
+  mins: number;
+  players: { id: string; name: string; role: Role; rating: number }[];
+}
+
+export interface TacticalBreakdownItem {
+  category: string;
+  impact: number;
+  labelId: string;
+  labelEn: string;
+  detailId: string;
+  detailEn: string;
+}
+
+export interface ClubH2HRecord {
+  wins: number;
+  losses: number;
+  gameW: number;
+  gameL: number;
+  lastResult?: string;
+  lastSeason?: number;
+}
+
+export interface ClubSeasonRecord {
+  season: number;
+  rank: number;
+  wins: number;
+  losses: number;
+  playoffFinish: string;
+  mvpName?: string;
+  recordTransfer?: string;
+}
+
+export interface NavHistoryEntry {
+  screen: Screen;
+  hubTab: HubTab;
+  clubId?: string | null;
+  clubSubTab?: ClubInfoSubTab;
+}
+
+export interface HeroDraftState {
+  active: boolean;
+  completed: boolean;
+  stepIdx: number;
+  firstPickSide: 'U' | 'O';
+  userBans: string[];
+  oppBans: string[];
+  userPicks: DraftPickSlot[];
+  oppPicks: DraftPickSlot[];
+  roleFilter: 'ALL' | Role;
+  searchQuery: string;
+  delegated: boolean;
+  evaluation: HeroDraftEvaluation | null;
+  enemyCarryTargetBan: string | null;
+}
+export type PlanCategory = 'early' | 'mid' | 'late' | 'turtle' | 'lord';
+export type IndivFocusId = 'NONE' | 'MECH' | 'MACRO' | 'TEAMFIGHT' | 'OBJ' | 'RECOVERY' | 'MENTAL';
+export type TrainSessionId = 'SCRIM' | 'MECH' | 'EARLY' | 'MIDLATE' | 'OBJECTIVE' | 'HEROPOOL' | 'VOD' | 'TEAMBOND' | 'REST';
+export type InboxCategory = 'ALL' | 'PATCH' | 'TRANSFER' | 'BOARD' | 'MORALE' | 'SCOUT' | 'COMPETITION' | 'BURNOUT' | 'MEDIA';
+
+export interface BoardObjective {
+  id: string;
+  mandatory: boolean;
+  labelId: string;
+  labelEn: string;
+  status: 'PENDING' | 'ON_TRACK' | 'AT_RISK' | 'MET' | 'FAILED';
+}
+
+export interface BoardEventLog {
+  dayLabel: string;
+  delta: number;
+  noteId: string;
+  noteEn: string;
+}
+
+export interface BoardState {
+  clubOrgId: string;
+  confidence: number;
+  consecutiveMandatoryFails: number;
+  sacked: boolean;
+  sackReasonId?: string;
+  sackReasonEn?: string;
+  objectives: BoardObjective[];
+  derbyWins: number;
+  derbyLosses: number;
+  logs: BoardEventLog[];
+}
+
+export interface ManagerSeasonHistory {
+  seasonNum: number;
+  clubName: string;
+  clubShort: string;
+  regularRecord: string;
+  finalRank: number;
+  mplChampion: boolean;
+  intlChampion: boolean;
+  intlEvent: string;
+  mvpName: string;
+  wasSacked: boolean;
+}
+
+export interface ManagerCareerState {
+  reputation: number;
+  seasonsManaged: number;
+  totalWins: number;
+  totalLosses: number;
+  mplTitles: number;
+  intlTitles: number;
+  preSeasonTitles: number;
+  recordFeeJt: number;
+  recordTransferTxt: string;
+  history: ManagerSeasonHistory[];
+}
+
+export interface JobMarketOffer {
+  clubOrgId: string;
+  clubName: string;
+  clubShort: string;
+  color: string;
+  tier: 1 | 2 | 3;
+  prestige: number;
+  budgetJt: number;
+  avgRosterOvr: number;
+  startersPreview: string[];
+  expectationId: string;
+  expectationEn: string;
+  pitchId: string;
+  pitchEn: string;
+}
+
+export interface JobMarketState {
+  toSeason: number;
+  reason: 'SACKED' | 'RESIGNED';
+  formerClubName: string;
+  offers: JobMarketOffer[];
+}
+
+export interface FinanceLedgerEntry {
+  id: string;
+  season: number;
+  dayLabel: string;
+  labelId: string;
+  labelEn: string;
+  amountJt: number;
+  type: 'INCOME' | 'EXPENSE';
+}
+
+export interface ClubFinanceState {
+  transferBudgetJt: number;
+  wageBudgetMonthlyJt: number;
+  balanceJt: number;
+  prestige: number;
+  fanbase: number;
+  seasonIncomeJt: number;
+  seasonExpenseJt: number;
+  academyCallUpsUsed: number;
+  ledger: FinanceLedgerEntry[];
+}
+
+export interface RivalBidOffer {
+  clubId: string;
+  clubName: string;
+  prestige: number;
+  wageJt: number;
+  rolePromise: SquadRoleType;
+}
+
+export interface TransferNegotiationState {
+  playerId: string;
+  playerName: string;
+  mode: 'PERMANENT' | 'LOAN';
+  stage: 'CLUB' | 'CONTRACT' | 'LOAN_TERMS' | 'DONE' | 'FAILED';
+  sellingClubId: string;
+  sellingClubName: string;
+  isFreeAgent: boolean;
+  marketValueJt: number;
+  askingPriceJt: number;
+  releaseClauseJt: number;
+  expectedWageJt: number;
+  round: number;
+  // User inputs / agreed terms
+  cashOfferJt: number;
+  swapPlayerId: string | null;
+  wageOfferJt: number;
+  seasonsOffer: number;
+  signingBonusJt: number;
+  rolePromise: SquadRoleType;
+  loanFeeJt: number;
+  wageSplitPct: number;
+  optionToBuyJt: number;
+  rivalBid: RivalBidOffer | null;
+  statusMsgId: string;
+  statusMsgEn: string;
+}
+
+export interface IncomingTransferOffer {
+  id: string;
+  day: number;
+  buyerClubId: string;
+  buyerClubName: string;
+  buyerPrestige: number;
+  playerId: string;
+  playerName: string;
+  playerRole: Role;
+  playerOvr: number;
+  isLoan: boolean;
+  feeJt: number;
+  countered: boolean;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
+}
+
+export interface TransferNewsItem {
+  id: string;
+  day: number;
+  kind: 'OFFICIAL' | 'LOAN' | 'RUMOR' | 'BIDDING_WAR' | 'BOSMAN';
+  textId: string;
+  textEn: string;
+}
+
+export interface OffSeasonState {
+  fromSeason: number;
+  toSeason: number;
+  day: number;
+  maxDays: number;
+  activeNegotiation: TransferNegotiationState | null;
+  incomingOffers: IncomingTransferOffer[];
+  newsFeed: TransferNewsItem[];
+  loanReviews: {
+    playerId: string;
+    playerName: string;
+    role: Role;
+    ovr: number;
+    parentClubName: string;
+    optionToBuyJt: number;
+    resolved: boolean;
+  }[];
+  marketFilter: {
+    tier: 'ALL' | PlayerTier | 'EXPIRING' | 'LOANABLE' | 'WONDERKID';
+    role: 'ALL' | Role;
+    nat: 'ALL' | Nationality;
+    maxAge: number;
+    query: string;
+  };
+  collapsedPlayerIds: string[];
+}
+
+/** Backroom staff & facilities (engine/staff.ts) */
+export type StaffRole = 'ASSISTANT' | 'ANALYST' | 'SCOUT' | 'PHYSIO' | 'PSYCH';
+export type FacilityType = 'TRAINING' | 'RECOVERY' | 'ANALYTICS';
+export interface StaffMember {
+  id: string;
+  name: string;
+  role: StaffRole;
+  /** 1–20 */
+  ability: number;
+  /** Monthly wage in Jt */
+  wageJt: number;
+  joinedSeason: number;
+}
+export interface ClubStaffState {
+  orgId: string;
+  members: StaffMember[];
+  candidates: StaffMember[];
+  candidatesSeason: number;
+  facilities: Record<FacilityType, number>;
+  upgrade: { facility: FacilityType; daysLeft: number } | null;
+}
+
+/** Scouting (engine/scouting.ts) */
+export type ScoutPool = 'MDL' | 'LFT' | 'IMPORT';
+export interface ScoutAssignment {
+  id: string;
+  kind: 'PLAYER' | 'POOL';
+  playerId?: string;
+  pool?: ScoutPool;
+  startedDay: number;
+}
+
+export interface InboxMessage {
+  id: string;
+  day: number;
+  dayLabel: string;
+  category: Exclude<InboxCategory, 'ALL'>;
+  titleId: string;
+  titleEn: string;
+  bodyId: string;
+  bodyEn: string;
+  read: boolean;
+  urgent?: boolean;
+}
+
+export interface MdlTeamStanding {
+  id: string;
+  name: string;
+  short: string;
+  color: string;
+  parentOrgId: string | null;
+  power: number;
+  wins: number;
+  losses: number;
+  gameW: number;
+  gameL: number;
+  eliminated: boolean;
+  qualified: boolean;
+}
+
+export interface MdlPlayerStat {
+  playerId: string;
+  name: string;
+  role: Role;
+  clubId: string;
+  clubShort: string;
+  age: number;
+  ovr: number;
+  potential: number;
+  games: number;
+  wins: number;
+  mvps: number;
+  avgRating: number;
+  isWonderkid: boolean;
+}
+
+export interface MdlBracketMatch {
+  label: string;
+  teamA: string;
+  teamB: string;
+  scoreA: number;
+  scoreB: number;
+  winner: string;
+}
+
+export interface MdlLeagueState {
+  seasonNum: number;
+  phase: 'SWISS' | 'PLAYOFFS' | 'COMPLETED';
+  swissRound: number;
+  teams: MdlTeamStanding[];
+  playerStats: MdlPlayerStat[];
+  playoffMatches: MdlBracketMatch[];
+  championName: string | null;
+  mvpPlayer: MdlPlayerStat | null;
+  lastWeekSimulated: number;
+}
+
+export interface PreSeasonCupMatch {
+  aId: string;
+  aName: string;
+  bId: string;
+  bName: string;
+  scoreA: number;
+  scoreB: number;
+  winnerId: string;
+  winnerName: string;
+}
+
+export interface PreSeasonCupState {
+  seasonNum: number;
+  status: 'PENDING' | 'SEMI_DONE' | 'COMPLETED';
+  participants: { id: string; name: string; short: string; power: number; style: TacticalStyle }[];
+  semi1: PreSeasonCupMatch | null;
+  semi2: PreSeasonCupMatch | null;
+  final: PreSeasonCupMatch | null;
+  championName: string | null;
+  userOutcome: 'CHAMPION' | 'RUNNER_UP' | 'SEMI' | null;
+}
+
+export interface SeasonAwardWinner {
+  name: string;
+  club: string;
+  role: Role | 'COACH';
+  statLine: string;
+}
+
+export interface SeasonAwards {
+  seasonNum: number;
+  regSeasonMvp: SeasonAwardWinner;
+  finalsMvp: SeasonAwardWinner;
+  rookieOfSeason: SeasonAwardWinner;
+  bestCoach: SeasonAwardWinner;
+  firstTeam: SeasonAwardWinner[];
+}
+export type TrainTemplateId = 'BALANCED' | 'HARDCORE' | 'OBJ_MACRO' | 'RECOVERY';
+export type TalkCategory = 'LEADING' | 'TRAILING' | 'TIED';
+
+export interface FranchiseOrg {
+  id: string;
+  name: string;
+  short: string;
+  color: string;
+}
+
+export type RawPlayerTuple = [
+  ign: string,
+  role: Role,
+  rating: number,
+  style: TacticalStyle,
+  trait: string
+];
+
+export interface RawTeamSeason {
+  orgId: string;
+  teamName: string;
+  short: string;
+  color: string;
+  season: number;
+  badge: string;
+  style: TacticalStyle;
+  roster: RawPlayerTuple[];
+}
+
+export interface Player {
+  id: string;
+  canon: string;
+  name: string;
+  baseName: string;
+  role: Role;
+  orgId: string;
+  orgName: string;
+  orgShort: string;
+  orgColor: string;
+  season: number;
+  era: 'LEGACY' | 'MODERN';
+  rating: number;
+  cost: number;
+  style: TacticalStyle;
+  trait: string;
+  paidCost?: number;
+  // Dynamic FM condition fields
+  stamina?: number;
+  morale?: number;
+  sharpness?: number;
+  trainBonus?: number;
+  indivFocus?: IndivFocusId;
+  formHistory?: number[];
+  seasonRatings?: number[];
+  gamesPlayed?: number;
+  attrs?: PlayerAttributes;
+  age?: number;
+  salary?: number;
+  contractEnd?: number;
+  // Rule 01 full active player fields
+  ign?: string;
+  fullName?: string;
+  nationality?: Nationality;
+  secondaryRoles?: Role[];
+  clubId?: string;
+  tier?: PlayerTier;
+  contract?: PlayerContract;
+  potential?: number;
+  fatigue?: number;
+  ambition?: number;
+  loyalty?: number;
+  signatureHeroes?: string[];
+  statsS18?: PlayerSeasonStats;
+  transferListed?: boolean;
+  isNewgen?: boolean;
+  isWonderkid?: boolean;
+  // Stage B Locker Room: Burnout & Playing Time Promise
+  burnoutDays?: number;
+  benchedStreak?: number;
+  unhappy?: boolean;
+  // Player chat: hidden personality, relationship with manager, last chat day
+  personality?: PersonalityTrait;
+  rapport?: number;
+  lastChatKey?: string;
+  unhappyReason?: string;
+  /** AI coach benched this player for poor form (cleared each season). */
+  aiBenched?: boolean;
+  /** Hidden development trait (1–20), derived from personality (engine/development.ts). */
+  professionalism?: number;
+  /** Received in-season development ticks this season. */
+  devInSeason?: boolean;
+  /** OVR at the last staff development report. */
+  devSnapshotOvr?: number;
+}
+
+export interface TeamSeason {
+  id: string;
+  orgId: string;
+  orgName: string;
+  orgShort: string;
+  color: string;
+  season: number;
+  era: 'LEGACY' | 'MODERN';
+  badge: string;
+  style: TacticalStyle;
+  players: Player[];
+}
+
+export interface Coach {
+  id: string;
+  name: string;
+  team: string;
+  tag: string;
+  perkId:
+    | 'PLAYOFF'
+    | 'FLEX'
+    | 'CHEM'
+    | 'GAME3'
+    | 'AGGRO_BOOST'
+    | 'SCALE_BOOST'
+    | 'OBJ_BOOST'
+    | 'LANE_FOCUS'
+    | 'MONEYBALL'
+    | 'STREAK';
+  desc_id: string;
+  desc_en: string;
+  /** Coaching reputation 1–100 (drives the domino carousel and AI team power). */
+  rep?: number;
+  nationality?: Nationality;
+  /** Real-life assistant coach at the club this coach was attached to (display only). */
+  assistant?: string;
+  /** True for the user's own created manager character. */
+  isUser?: boolean;
+  /** True for a real-life MPL ID coach (as opposed to a generated retired-player coach). */
+  isReal?: boolean;
+}
+
+// ===== Manager Character Creation (FM-style) =====
+export type ManagerBackground = 'EX_PRO' | 'ANALYST' | 'CASTER' | 'ACADEMY' | 'AMATEUR';
+export type ManagerAttrKey = 'tactical' | 'motivation' | 'manManagement' | 'youth' | 'discipline';
+
+export interface ManagerProfile {
+  firstName: string;
+  lastName: string;
+  nickname: string;
+  age: number;
+  nationality: Nationality;
+  background: ManagerBackground;
+  philosophy: Coach['perkId'];
+  avatar: number;
+  attrs: Record<ManagerAttrKey, number>;
+  createdSeason: number;
+}
+
+// ===== Coach Carousel / Domino Effect =====
+export type CoachMoveKind =
+  | 'USER_APPOINTED'
+  | 'DISPLACED_BY_USER'
+  | 'POACHED'
+  | 'HIRED_VACANCY'
+  | 'HIRED_FREE_AGENT'
+  | 'PROMOTED_ASSISTANT'
+  | 'SACKED'
+  | 'FREE_AGENT'
+  | 'USER_LEFT';
+
+export interface CoachMoveEvent {
+  id: string;
+  season: number;
+  chainId: string;
+  step: number;
+  kind: CoachMoveKind;
+  coachId: string;
+  coachName: string;
+  fromOrgId: string | null;
+  toOrgId: string | null;
+  textId: string;
+  textEn: string;
+  posted?: boolean;
+}
+
+export interface CoachCarouselState {
+  /** orgId -> coachId ('USER' when the user's manager holds the job, null when vacant). */
+  assignments: Record<string, string | null>;
+  /** Season each club's current coach was appointed. */
+  since: Record<string, number>;
+  history: CoachMoveEvent[];
+  lastChainId: string | null;
+}
+
+// ===== Player Chat (personality-driven) =====
+export type PersonalityTrait =
+  | 'PROFESSIONAL'
+  | 'TEMPERAMENTAL'
+  | 'AMBITIOUS'
+  | 'SENSITIVE'
+  | 'ARROGANT'
+  | 'LEADER'
+  | 'EASYGOING'
+  | 'LOYAL';
+export type ChatTopic = 'PRAISE' | 'CRIT_PERF' | 'CRIT_ATTITUDE' | 'MOTIVATE' | 'REASSURE' | 'TRAINING';
+export type ChatTone = 'CALM' | 'FIRM' | 'HARSH';
+export type ChatOutcome = 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE';
+
+export interface ChatMessage {
+  id: string;
+  from: 'MANAGER' | 'PLAYER' | 'SYSTEM';
+  text: string;
+  dayLabel: string;
+  topic?: ChatTopic;
+  tone?: ChatTone;
+  outcome?: ChatOutcome;
+  effectTxt?: string;
+}
+
+/** Club-level dynamics for AI-managed MPL clubs (balance layer, see engine/aiClubs.ts). */
+export interface AiClubDyn {
+  orgId: string;
+  chemistry: number;
+  morale: number;
+  sharpness: number;
+  trainBonus: number;
+  /** Starter ids at season start, used to carry chemistry over between seasons. */
+  lineup: string[];
+  /** Last calendar day whose training has been applied. */
+  lastTickDay: number;
+  /** Consecutive series lost (drives mid-season tactical changes). */
+  lossStreak?: number;
+  /** Academy call-ups used this regular season (max 2, same rule as the user). */
+  callUps?: number;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  short: string;
+  color?: string;
+  isUser: boolean;
+  power: number;
+  style: TacticalStyle;
+  roleRatings?: Record<Role, number> | null;
+  rosterNames?: string[];
+  wins: number;
+  losses: number;
+  gameW: number;
+  gameL: number;
+  streak: number;
+}
+
+export interface IntlTeamSeed {
+  id: string;
+  name: string;
+  short: string;
+  power: number;
+  style: TacticalStyle;
+}
+
+export interface CareerRecord {
+  date: string;
+  team: string;
+  seed: string;
+  mode: DifficultyMode;
+  rec: string;
+  rank: number;
+  domChamp: boolean;
+  worldChamp: boolean;
+  perfect: boolean;
+}
+
+export interface CareerData {
+  elo: number;
+  seasons: number;
+  perfects: number;
+  domesticTitles: number;
+  worldTitles: number;
+  records: CareerRecord[];
+}
+
+export interface GameConfig {
+  gameType: CareerModeType;
+  franchiseId: string;
+  teamName: string;
+  mode: DifficultyMode;
+  era: EraPool;
+  seedMode: SeedMode;
+  customSeed: string;
+  bannedOrg: string;
+}
+
+export interface GamePlan {
+  early: string;
+  mid: string;
+  late: string;
+  turtle: string;
+  lord: string;
+}
+
+export interface EnemyPlan extends GamePlan {
+  stance: TacticalStyle;
+  focusRole: Role;
+  gameNum: number;
+}
+
+export interface Familiarity {
+  early: number;
+  mid: number;
+  late: number;
+  obj: number;
+}
+
+export interface WheelSlice {
+  label: string;
+  color: string;
+  data: TeamSeason | Coach;
+}
+
+export interface LogEntry {
+  type: 'info' | 'win' | 'loss' | 'coach';
+  text: string;
+}
+
+export interface DayLogEntry {
+  kind: 'train' | 'match' | 'bye';
+  txt: string;
+  won?: boolean;
+}
+
+export interface TeamStats {
+  base: number;
+  chem: number;
+  penalty: number;
+  styleBonus: number;
+  total: number;
+  roleRatings: Partial<Record<Role, number>>;
+}
+
+export interface TacticalMatchup {
+  bonus: number;
+  note: string;
+}
+
+export type MatchPair = [string, string];
+export type WeekRounds = [MatchPair[], MatchPair[]];
+
+export interface CalendarRound {
+  w: number;
+  ri: number;
+  matches: MatchPair[];
+}
+
+export interface UserMatchInfo {
+  w: number;
+  ri: number;
+  opp: Team;
+  isA: boolean;
+  pair: MatchPair;
+  roundObj: CalendarRound;
+  label: string;
+}
+
+export interface UpcomingUserMatch extends UserMatchInfo {
+  day: number;
+  daysAway: number;
+}
+
+export interface GameplanOption {
+  id: string;
+  icon: string;
+  idName: string;
+  enName: string;
+  idDesc: string;
+  enDesc: string;
+  beats?: string;
+}
+
+export interface ShoutEffect {
+  obj?: number;
+  power?: number;
+  def?: number;
+  morale?: number;
+  aggro?: number;
+  stamCost?: number;
+  leadOnly?: boolean;
+  behindOnly?: boolean;
+}
+
+export interface ShoutDef {
+  id: string;
+  icon: string;
+  idName: string;
+  enName: string;
+  idDesc: string;
+  enDesc: string;
+  dur: number;
+  eff: ShoutEffect;
+}
+
+export interface TalkBuff {
+  power: number;
+  early: number;
+  mid: number;
+  late: number;
+  obj: number;
+  clutch?: number;
+}
+
+export interface TalkDef {
+  id: string;
+  icon: string;
+  idName: string;
+  enName: string;
+  idQuote: string;
+  enQuote: string;
+  buff: Partial<TalkBuff>;
+  mBase: number;
+  riskyLowMorale?: boolean;
+  bestUnderdog?: boolean;
+  bestFavorite?: boolean;
+}
+
+export interface IndivTalkDef {
+  id: string;
+  idName: string;
+  enName: string;
+  delta: number;
+  risky?: boolean;
+  stam?: number;
+  noteId: string;
+  noteEn: string;
+}
+
+export interface TalkReaction {
+  slot: string;
+  name: string;
+  delta: number;
+  moodTxt: string;
+  cls: string;
+}
+
+export interface TrainSessionDef {
+  id: TrainSessionId;
+  icon: string;
+  idName: string;
+  enName: string;
+  idDesc: string;
+  enDesc: string;
+  stam: number;
+  sharp: number;
+  mor: number;
+  fam: Partial<Familiarity>;
+  ovr: number;
+  scout: number;
+}
+
+export interface TrainTemplateDef {
+  idName: string;
+  enName: string;
+  days: [TrainSessionId, TrainSessionId][];
+}
+
+export interface IndivFocusDef {
+  id: IndivFocusId;
+  idName: string;
+  enName: string;
+}
+
+/** Player performance (engine/playerPerformance.ts). Compact, save-friendly snapshot of a starter for one game. */
+export interface PerfSlot {
+  role: Role;
+  ovr: number;
+  attrs: PlayerAttributes;
+  /** Form for this game, in OVR points (+ = playing above level). */
+  form: number;
+}
+
+/** Team-level numbers the engines use each tick (precomputed per game). */
+export interface TeamPerfProfile {
+  slots: PerfSlot[];
+  /** Average form of the five (OVR points). */
+  form: number;
+  /** Phase strength relative to the squad's own average OVR (shape, not level). */
+  phase: Record<GamePhase, number>;
+  /** Average clutch above/below 75, scaled to power points. */
+  clutch: number;
+  /** Average macro of JGL/MID/ROAM (objective control). */
+  objMacro: number;
+}
+
+export interface LivePlayerStat {
+  name: string;
+  fullName: string;
+  role: Role;
+  heroId?: string;
+  heroName?: string;
+  isSig?: boolean;
+  k: number;
+  d: number;
+  a: number;
+  rating: number;
+  eff: number;
+}
+
+export interface MinimapHeroPos {
+  x: number;
+  y: number;
+  role: Role;
+  heroName: string;
+  playerName: string;
+  alive: boolean;
+}
+
+export interface MinimapFlash {
+  x: number;
+  y: number;
+  color: string;
+  label: string;
+  sec: number;
+}
+
+export interface GoldPoint {
+  sec: number;
+  diff: number;
+}
+
+export interface LiveFeedEvent {
+  sec: number;
+  team: 'U' | 'O' | 'N';
+  text: string;
+  big: boolean;
+}
+
+export interface LiveMarker {
+  sec: number;
+  icon: string;
+  team: 'U' | 'O';
+}
+
+export interface PitState {
+  type: 'TURTLE' | 'LORD';
+  status: 'UPCOMING' | 'ACTIVE' | 'DANCE1' | 'DANCE2';
+  spawnSec: number;
+  lordTier?: 1 | 2 | 3;
+}
+
+export interface LordMarchState {
+  team: 'U' | 'O';
+  ticksLeft: number;
+  tier: 1 | 2 | 3;
+}
+
+export interface ActiveShoutState {
+  id: string;
+  name: string;
+  icon: string;
+  untilSec: number;
+  eff: ShoutEffect;
+}
+
+export interface LiveGameState {
+  /** Per-game attribute/form profiles (engine/playerPerformance.ts). Optional for old saves. */
+  perfU?: TeamPerfProfile;
+  perfO?: TeamPerfProfile;
+  /** Hidden per-phase game-flow swing (user perspective, edge points). Optional for old saves. */
+  flow?: Record<GamePhase, number>;
+  /** Player-instruction edge per phase (user perspective) and per-slot kill/death multipliers. */
+  instrEdge?: Record<GamePhase, number>;
+  instrU?: string[];
+  instrO?: string[];
+  /** Sum of individual-moment shifts (user perspective) — liveMoments.ts. */
+  momentsNet?: number;
+  sec: number;
+  killsU: number;
+  killsO: number;
+  goldU: number;
+  goldO: number;
+  goldAt5: number | null;
+  turretsU: number;
+  turretsO: number;
+  turtlesU: number;
+  turtlesO: number;
+  lordsU: number;
+  lordsO: number;
+  baseHpU: number;
+  baseHpO: number;
+  momentum: number;
+  nextTurtleIdx: number;
+  nextLordSec: number;
+  pitState: PitState | null;
+  lordMarch: LordMarchState | null;
+  shoutCd: number;
+  shoutsLeft: number;
+  activeShout: ActiveShoutState | null;
+  pauseNotice: string | null;
+  markers: LiveMarker[];
+  feed: LiveFeedEvent[];
+  pStats: LivePlayerStat[];
+  oppPStats: LivePlayerStat[];
+  goldHistory: GoldPoint[];
+  heroPosU: MinimapHeroPos[];
+  heroPosO: MinimapHeroPos[];
+  turretStatesU: boolean[];
+  turretStatesO: boolean[];
+  lastFlash: MinimapFlash | null;
+  draftAdvantage: number;
+  draftSummary: string;
+  mapMechanic: AnnualMapMechanic;
+  triggers: string[];
+  done: boolean;
+  winner: 'U' | 'O' | null;
+}
+
+export interface CoachTip {
+  cls: 'good' | 'bad';
+  txt: string;
+}
+
+export interface GameResultRecord {
+  /** Factor breakdown from the user's perspective (matchAnalysis.ts). */
+  factors?: Partial<Record<MatchFactorKey, number>>;
+  expectedWin?: number;
+  /** Quick-sim ratings of the user's starters (slot order), when the user played. */
+  userRatings?: number[];
+  g: number;
+  winner: string;
+  winnerName: string;
+  killsA: number;
+  killsB: number;
+  killsU?: number;
+  killsO?: number;
+  goldDiff?: number;
+  uTurrets?: number;
+  oTurrets?: number;
+  uTurtles?: number;
+  oTurtles?: number;
+  uLords?: number;
+  oLords?: number;
+  mins: number;
+  moment: string;
+  mvp: string;
+  triggers: string[];
+  tips?: CoachTip[];
+  pStats?: LivePlayerStat[];
+  oppPStats?: LivePlayerStat[];
+  mapMechanic?: string;
+  draftAdvantage?: number;
+  userHeroes?: string[];
+  oppHeroes?: string[];
+  enemyMvpHero?: string;
+  tacticalBreakdown?: TacticalBreakdownItem[];
+  userCompGrade?: CompGrade;
+  oppCompGrade?: CompGrade;
+  phaseWinners?: { early: 'U' | 'O' | 'EVEN'; mid: 'U' | 'O' | 'EVEN'; late: 'U' | 'O' | 'EVEN' };
+}
+
+export interface SeriesResult {
+  winner: Team;
+  loser: Team;
+  scoreA: number;
+  scoreB: number;
+  games: GameResultRecord[];
+}
+
+export interface BracketMatch extends SeriesResult {
+  a: Team;
+  b: Team;
+}
+
+export interface MatchModalResult {
+  opp: Team;
+  won: boolean;
+  uScore: number;
+  oScore: number;
+  games: GameResultRecord[];
+  label?: string;
+}
+
+export type PlayoffSlotKey = 'p1' | 'p2' | 'ub1' | 'ub2' | 'ubf' | 'lbs' | 'lbf' | 'gf';
+
+export interface PlayoffSpec {
+  key: PlayoffSlotKey;
+  a: Team;
+  b: Team;
+  bo: number;
+  label: string;
+}
+
+export interface PlayoffsState {
+  seeds: Team[];
+  round: number;
+  p1: BracketMatch | null;
+  p2: BracketMatch | null;
+  ub1: BracketMatch | null;
+  ub2: BracketMatch | null;
+  ubf: BracketMatch | null;
+  lbs: BracketMatch | null;
+  lbf: BracketMatch | null;
+  gf: BracketMatch | null;
+  champion: Team | null;
+  runnerUp: Team | null;
+}
+
+export interface IntlSpec {
+  arr: 'qf' | 'sf' | 'gf';
+  idx: number;
+  a: Team;
+  b: Team;
+  bo: number;
+  label: string;
+}
+
+export interface IntlState {
+  round: number;
+  eventName: string;
+  eventShort: string;
+  isMSeries: boolean;
+  field: Team[];
+  qf: BracketMatch[];
+  sf: BracketMatch[];
+  gf: BracketMatch | null;
+  champion: Team | null;
+}
+
+export type MatchFinishTarget =
+  | { type: 'PRESEASON'; stage: 'SEMI' | 'FINAL'; opp: Team }
+  | { type: 'REGULAR'; roundObj: CalendarRound }
+  | { type: 'PLAYOFF'; key: PlayoffSlotKey; a: Team; b: Team; round: number }
+  | { type: 'INTL'; arr: 'qf' | 'sf' | 'gf'; idx: number; a: Team; b: Team; round: number };
+
+export interface ActiveMatchState {
+  context: MatchContext;
+  label: string;
+  bestOf: number;
+  winsNeeded: number;
+  uTeam: Team;
+  opp: Team;
+  isA: boolean;
+  onFinish: MatchFinishTarget;
+  phase: MatchPhase;
+  gameNum: number;
+  uScore: number;
+  oScore: number;
+  games: GameResultRecord[];
+  preTalkDone: boolean;
+  preTalkId: string | null;
+  preTalkReactions: TalkReaction[];
+  indivTalkUsed: boolean;
+  interTalkDone: boolean;
+  interTalkId: string | null;
+  interTalkReactions: TalkReaction[];
+  interIndivUsed: boolean;
+  talkBuff: TalkBuff;
+  enemyPlan: EnemyPlan;
+  scoutLevel: number;
+  live: LiveGameState | null;
+  lastGame: GameResultRecord | null;
+  subChangedThisBreak: boolean;
+  heroDraft: HeroDraftState | null;
+  mapMechanic: AnnualMapMechanic;
+  timeoutUsed: boolean;
+  timeoutActiveForGame: boolean;
+  /** Opponent style-bonus change from adapting its stance to counter the user (edge points, AI side). */
+  oppStanceDelta?: number;
+}
+
+export interface SeasonSummary {
+  userTeam: Team;
+  userRank: number;
+  isPerfect: boolean;
+  isDomChamp: boolean;
+  isWorldChamp: boolean;
+  intlEventName?: string;
+  eloDelta: number;
+  badges: string[];
+  awards?: SeasonAwards;
+  wasSacked?: boolean;
+  boardVerdictId?: string;
+  boardVerdictEn?: string;
+}
+
+export interface GameState {
+  screen: Screen;
+  seasonNum: number;
+  config: GameConfig;
+  seed: string;
+  rng: () => number;
+  draftStep: number;
+  rerolls: number;
+  budget: number;
+  roster: (Player | null)[];
+  coach: Coach | null;
+  wheelSlices: WheelSlice[];
+  wheelAngle: number;
+  spinning: boolean;
+  currentSpinResult: TeamSeason | null;
+  selectedCandidate: Player | null;
+  coachCandidates: Coach[];
+  teams: Team[];
+  schedule: WeekRounds[];
+  week: number;
+  stance: TacticalStyle;
+  focusRole: Role;
+  transferUsed: boolean;
+  logs: LogEntry[];
+  playoffs: PlayoffsState | null;
+  intl: IntlState | null;
+  summary: SeasonSummary | null;
+  plan: GamePlan;
+  fam: Familiarity;
+  calDay: number;
+  calView: number;
+  hubTab: HubTab;
+  training: Record<number, [TrainSessionId, TrainSessionId]>;
+  trainTemplate: TrainTemplateId;
+  dayLog: Record<number, DayLogEntry>;
+  scout: number;
+  match: ActiveMatchState | null;
+  liveSpeed: 1 | 2 | 4;
+  livePaused: boolean;
+  autoPause: boolean;
+  prepDone: Record<string, number> | null;
+  // Rule 01 multi-season active world database & scouting UI state
+  worldPlayers: Player[];
+  coachesPool: Coach[];
+  lastOffSeasonReport: OffSeasonReport | null;
+  currentPatch: SeasonalPatch | null;
+  // Stage B: Locker Room, Inbox, Parallel MDL, Pre-Season Cup & Dynamic Chemistry
+  teamChemistry: number;
+  aiClubs: Record<string, AiClubDyn>;
+  /** How often the user picked each stance in league matches (AI coaches scout this). */
+  userStanceLog: Partial<Record<TacticalStyle, number>>;
+  /** Fog of war: how well the user's staff knows each non-owned player (0–100). */
+  scoutKnowledge: Record<string, number>;
+  scoutAssignments: ScoutAssignment[];
+  clubStaff: ClubStaffState | null;
+  /** Per-lane player instructions ('AUTO' or an instruction id, engine/playerInstructions.ts). */
+  playerInstructions: Partial<Record<Role, string>>;
+  /** Opposition instruction: lane of the opponent to press. */
+  oppTarget: Role | null;
+  /** Per-game log of the user's matches for post-match analysis. */
+  matchLog: MatchLogEntry[];
+  media: MediaState | null;
+  inbox: InboxMessage[];
+  inboxFilter: InboxCategory;
+  mdlLeague: MdlLeagueState | null;
+  preSeasonCup: PreSeasonCupState | null;
+  leagueSubTab: 'MPL' | 'MDL';
+  // Stage C: Finances & Off-Season Transfer Window
+  finances: ClubFinanceState | null;
+  offSeason: OffSeasonState | null;
+  // Stage D: Board Expectations, Sacking & Manager Job Market
+  board: BoardState | null;
+  managerCareer: ManagerCareerState;
+  jobMarket: JobMarketState | null;
+  // Rule 05: Full Team Info Dossier, H2H, Club History & Back/Forward Nav History
+  selectedClubId?: string | null;
+  clubInfoTab?: ClubInfoSubTab;
+  navHistory?: NavHistoryEntry[];
+  navIndex?: number;
+  clubH2H?: Record<string, ClubH2HRecord>;
+  clubHistory?: Record<string, ClubSeasonRecord[]>;
+  clubForm?: Record<string, ('W' | 'L')[]>;
+  // Manager character, coach carousel (domino) & player chat
+  managerProfile?: ManagerProfile | null;
+  coachCarousel?: CoachCarouselState | null;
+  playerChats?: Record<string, ChatMessage[]>;
+  chatSelectedId?: string | null;
+  scoutFilter: {
+    tier: 'ALL' | PlayerTier | 'WONDERKID' | 'LISTED';
+    role: 'ALL' | Role;
+    nat: 'ALL' | Nationality;
+    query: string;
+  };
+}

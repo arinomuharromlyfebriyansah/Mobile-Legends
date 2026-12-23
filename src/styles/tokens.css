@@ -1,0 +1,108 @@
+/* ==========================================================================
+   MPL ID Dynasty Manager — Rule 04 §2 Design Tokens
+   The single source of truth for all colors, radii, spacing, typography,
+   and motion tokens ("Tactical Matte Esports Pro").
+   ========================================================================== */
+
+:root {
+  /* Surfaces: neutral matte, layered. Darker = further back. */
+  --bg-canvas:   #090A0C;
+  --bg-sidebar:  #0E1014;
+  --bg-surface:  #14171D;
+  --bg-elevated: #1B1F27;
+  --bg-subtle:   #222731;
+
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-hover:  rgba(255, 255, 255, 0.24);
+
+  --text-primary:   #F3F4F6;
+  --text-secondary: #B0B7C3;
+  --text-muted:     #8E98A8;
+
+  /* High-contrast foreground inks for luminance-switched surfaces */
+  --ink-light: #FFFFFF;
+  --ink-dark:  #090A0C;
+
+  /* Semantic status (muted, never neon — WCAG AA >= 4.5:1 on all surfaces) */
+  --status-win:  #22C55E;
+  --status-loss: #F55B5B;
+  --status-warn: #F59E0B;
+  --status-info: #38BDF8;
+  --status-spec: #A78BFA;
+
+  /* Semantic foreground & subtle surface tints */
+  --status-win-text:    #86EFAC;
+  --status-win-soft:    rgba(34, 197, 94, 0.12);
+  --status-win-border:  rgba(34, 197, 94, 0.34);
+
+  --status-loss-text:   #FCA5A5;
+  --status-loss-soft:   rgba(239, 68, 68, 0.12);
+  --status-loss-border: rgba(239, 68, 68, 0.40);
+
+  --status-warn-text:   #FCD34D;
+  --status-warn-soft:   rgba(245, 158, 11, 0.14);
+  --status-warn-border: rgba(245, 158, 11, 0.40);
+  --status-warn-on:     #111215;
+
+  --status-info-text:   #7DD3FC;
+  --status-info-soft:   rgba(56, 189, 248, 0.12);
+  --status-info-border: rgba(56, 189, 248, 0.32);
+
+  --status-spec-text:   #C4B5FD;
+  --status-spec-soft:   rgba(167, 139, 250, 0.12);
+  --status-spec-border: rgba(167, 139, 250, 0.28);
+
+  /* Rating scale for attribute / OVR numbers (applied as TEXT color, not backgrounds) */
+  --rating-1: #F55B5B;  /* < 65  */
+  --rating-2: #F59E0B;  /* 65–74 */
+  --rating-3: #A3E635;  /* 75–81 */
+  --rating-4: #22C55E;  /* 82–88 */
+  --rating-5: #2DD4BF;  /* 89+   */
+
+  /* Club-dynamic accent (set from JS via applyClubAccent, see Rule 04 §5) */
+  --accent-club:      #2563EB;
+  --accent-club-soft: color-mix(in srgb, var(--accent-club) 14%, transparent);
+  --accent-on:        #FFFFFF;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Spacing (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* Type */
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --fs-title: 22px;   /* page title, 600 */
+  --fs-tile:  12px;   /* tile header, 600, uppercase, letter-spacing .06em */
+  --fs-body:  14px;
+  --fs-data:  13px;   /* table cells, 500, tabular-nums */
+  --fs-small: 12px;
+
+  /* Motion */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+
+  /* Shell Dimensions */
+  --sidebar-w:           232px;
+  --sidebar-w-collapsed: 64px;
+  --topbar-h:            52px;
+  --mobile-nav-h:        58px;
+  --drawer-w:            420px;
+
+  /* Surface overlays */
+  --surface-tint:      rgba(255, 255, 255, 0.015);
+  --surface-hover:     rgba(255, 255, 255, 0.025);
+  --backdrop-modal:    rgba(5, 6, 8, 0.78);
+  --backdrop-drawer:   rgba(5, 6, 8, 0.55);
+  --shadow-modal:      0 20px 48px rgba(0, 0, 0, 0.65);
+  --shadow-drawer:     -16px 0 40px rgba(0, 0, 0, 0.55);
+}

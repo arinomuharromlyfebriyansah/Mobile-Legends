@@ -1,0 +1,354 @@
+import type { ClubFinanceState, FinanceLedgerEntry, Player, SquadRoleType } from '../types';
+import { L } from '../core/i18n';
+import { clamp } from '../core/rng';
+import { requestRender, STATE } from '../core/state';
+import { getS18ClubProfile } from '../data/clubs';
+import { pushInboxMessage } from './lockerRoom';
+import { addMorale } from './team';
+import { seasonStaffAndFacilityCostJt } from './staff';
+
+let ledgerSeq = 1;
+
+// Real MPL ID Prize Pool (Total ~Rp 4.860 Jt — Rule 02 Section 1)
+export const MPL_PRIZE_POOL_JT: Record<number, number> = {
+  1: 1301,
+  2: 917,
+  3: 651,
+  4: 490,
+  5: 350,
+  6: 350,
+  7: 238,
+  8: 231,
+  9: 231
+};
+
+export function fmtJt(jt: number): string {
+  const neg = jt < 0 ? '-' : '';
+  const abs = Math.abs(Math.round(jt));
+  if (abs >= 1000) {
+    return `${neg}Rp ${(abs / 1000).toFixed(2).replace('.', ',')} M`;
+  }
+  return `${neg}Rp ${abs} Jt`;
+}
+
+export function getPlayerMonthlyWageJt(p: Player): number {
+  const raw = p.contract ? Math.round(p.contract.wageMonthlyIDR / 1_000_000) : (p.salary ?? 40);
+  if (p.contract?.isLoan && p.contract.wageSplitPct) {
+    return Math.max(5, Math.round((raw * p.contract.wageSplitPct) / 100));
+  }
+  return Math.max(5, raw);
+}
+
+export function calcCurrentMonthlyWageBillJt(roster: (Player | null)[]): number {
+  return roster.reduce((sum, p) => (p ? sum + getPlayerMonthlyWageJt(p) : sum), 0);
+}
+
+export function calcExpectedWageJt(p: Player): number {
+  const ovr = p.rating;
+  const pa = p.potential ?? ovr;
+  let base = 20;
+  if (ovr >= 90) base = 115 + (ovr - 90) * 14;
+  else if (ovr >= 85) base = 72 + (ovr - 85) * 9;
+  else if (ovr >= 80) base = 44 + (ovr - 80) * 6;
+  else if (ovr >= 75) base = 26 + (ovr - 75) * 3.5;
+  else base = 15 + Math.max(0, ovr - 68) * 1.5;
+
+  if ((p.nationality ?? 'ID') !== 'ID') base *= 1.18;
+  if (pa >= 92 && (p.age ?? 20) <= 20) base *= 1.12;
+  return Math.round(clamp(base, 12, 190));
+}
+
+export function calcMarketValueJt(p: Player): number {
+  if (p.tier === 'LFT') return 0;
+  const ovr = p.rating;
+  const pa = p.potential ?? ovr;
+  const age = p.age ?? 20;
+  let val = 180;
+  if (ovr >= 90) val = 2350 + (ovr - 90) * 340;
+  else if (ovr >= 85) val = 1350 + (ovr - 85) * 200;
+  else if (ovr >= 80) val = 720 + (ovr - 80) * 125;
+  else if (ovr >= 75) val = 380 + (ovr - 75) * 68;
+  else val = 160 + Math.max(0, ovr - 66) * 24;
+
+  // Age & Wonderkid Potential curve
+  if (age <= 20 && pa >= 90) val *= 1.38;
+  else if (age <= 21 && pa >= 86) val *= 1.18;
+  else if (age >= 26) val *= 0.72;
+  else if (age >= 24) val *= 0.88;
+
+  // Contract length factor
+  const left = p.contract?.seasonsLeft ?? 2;
+  if (left <= 1) val *= 0.74;
+  else if (left >= 3) val *= 1.12;
+
+  if (p.tier === 'IMPORT') val *= 1.15;
+  if (p.tier === 'MDL') val *= 0.75;
+  return Math.max(120, Math.round(val / 10) * 10);
+}
+
+export function ensureClubFinances(): ClubFinanceState {
+  if (STATE.finances) return STATE.finances;
+  return initClubFinances(STATE.config.franchiseId || 'EVOS', STATE.seasonNum || 18);
+}
+
+export function recordFinanceEntry(
+  type: 'INCOME' | 'EXPENSE',
+  amountJt: number,
+  labelId: string,
+  labelEn: string,
+  affectTransferBudget = false
+): void {
+  const fin = ensureClubFinances();
+  const amt = Math.max(0, Math.round(amountJt));
+  if (amt === 0) return;
+  const entry: FinanceLedgerEntry = {
+    id: `LED_${STATE.seasonNum}_${ledgerSeq++}`,
+    season: STATE.seasonNum || 18,
+    dayLabel: STATE.screen === 'OFFSEASON' ? `Off-Season D${STATE.offSeason?.day ?? 1}` : `S${STATE.seasonNum} D${STATE.calDay + 1}`,
+    labelId,
+    labelEn,
+    amountJt: amt,
+    type
+  };
+  fin.ledger.unshift(entry);
+  if (fin.ledger.length > 80) fin.ledger.pop();
+
+  if (type === 'INCOME') {
+    fin.balanceJt += amt;
+    fin.seasonIncomeJt += amt;
+    if (affectTransferBudget) fin.transferBudgetJt += amt;
+  } else {
+    fin.balanceJt -= amt;
+    fin.seasonExpenseJt += amt;
+    if (affectTransferBudget) fin.transferBudgetJt = Math.max(0, fin.transferBudgetJt - amt);
+  }
+}
+
+export function initClubFinances(orgId: string, seasonNum: number): ClubFinanceState {
+  const club = getS18ClubProfile(orgId);
+  const sponsorJt = Math.round(club.prestige * 16 + club.fanbase * 13);
+  const fin: ClubFinanceState = {
+    transferBudgetJt: club.budgetJt,
+    wageBudgetMonthlyJt: club.wageBudgetJt,
+    balanceJt: club.budgetJt + sponsorJt,
+    prestige: club.prestige,
+    fanbase: club.fanbase,
+    seasonIncomeJt: sponsorJt,
+    seasonExpenseJt: 0,
+    academyCallUpsUsed: 0,
+    ledger: [
+      {
+        id: `LED_${seasonNum}_INIT`,
+        season: seasonNum,
+        dayLabel: `S${seasonNum} Start`,
+        labelId: `Sponsor Utama & Pendapatan Fanbase (${club.short})`,
+        labelEn: `Main Sponsors & Fanbase Revenue (${club.short})`,
+        amountJt: sponsorJt,
+        type: 'INCOME'
+      }
+    ]
+  };
+  STATE.finances = fin;
+  return fin;
+}
+
+export function startNewSeasonFinances(seasonNum: number): void {
+  const fin = ensureClubFinances();
+  fin.seasonIncomeJt = 0;
+  fin.seasonExpenseJt = 0;
+  fin.academyCallUpsUsed = 0;
+
+  // Dynamic Sponsor & Fanbase income at start of every season
+  const sponsorJt = Math.round(fin.prestige * 16 + fin.fanbase * 13);
+  recordFinanceEntry(
+    'INCOME',
+    sponsorJt,
+    `Pendapatan Sponsor & Fanbase Season ${seasonNum}`,
+    `Season ${seasonNum} Sponsor & Fanbase Revenue`,
+    false
+  );
+  // Ensure club transfer budget reflects healthy cash balance
+  const club = getS18ClubProfile(STATE.config.franchiseId);
+  const minFloor = club.tier === 1 ? 1800 : club.tier === 2 ? 1200 : 750;
+  fin.transferBudgetJt = Math.max(fin.transferBudgetJt, Math.max(minFloor, Math.round(fin.balanceJt * 0.52)));
+}
+
+export function calcFinalMplRank(regularRank: number): number {
+  const po = STATE.playoffs;
+  if (!po) return regularRank;
+  if (po.champion?.isUser) return 1;
+  if (po.runnerUp?.isUser) return 2;
+  if (po.lbf && (po.lbf.a.isUser || po.lbf.b.isUser)) return 3;
+  if (po.lbs && (po.lbs.a.isUser || po.lbs.b.isUser)) return 4;
+  if (regularRank <= 6) return regularRank === 5 ? 5 : 6;
+  return regularRank;
+}
+
+export function calcIntlPrizeJt(): { amountJt: number; stageLabel: string } {
+  const it = STATE.intl;
+  if (!it) return { amountJt: 0, stageLabel: '' };
+  if (it.champion?.isUser) return { amountJt: 4500, stageLabel: `${it.eventShort} Champion` };
+  if (it.gf && (it.gf.a.isUser || it.gf.b.isUser)) return { amountJt: 2200, stageLabel: `${it.eventShort} Finalist` };
+  if (it.sf.some((m) => m && (m.a.isUser || m.b.isUser))) return { amountJt: 1100, stageLabel: `${it.eventShort} Semifinalist` };
+  if (it.qf.some((m) => m && (m.a.isUser || m.b.isUser))) return { amountJt: 550, stageLabel: `${it.eventShort} Quarterfinalist` };
+  return { amountJt: 0, stageLabel: '' };
+}
+
+export function settleEndOfSeasonFinances(regularRank: number): {
+  mplPrizeJt: number;
+  intlPrizeJt: number;
+  wages6MoJt: number;
+  upkeepJt: number;
+  netJt: number;
+} {
+  const fin = ensureClubFinances();
+  const club = getS18ClubProfile(STATE.config.franchiseId);
+  const finalRank = calcFinalMplRank(regularRank);
+  const mplPrizeJt = MPL_PRIZE_POOL_JT[clamp(finalRank, 1, 9)] ?? 231;
+  const intl = calcIntlPrizeJt();
+
+  recordFinanceEntry(
+    'INCOME',
+    mplPrizeJt,
+    `Hadiah MPL ID S${STATE.seasonNum} (Peringkat #${finalRank})`,
+    `MPL ID S${STATE.seasonNum} Prize Pool (Rank #${finalRank})`,
+    true
+  );
+
+  if (intl.amountJt > 0) {
+    recordFinanceEntry(
+      'INCOME',
+      intl.amountJt,
+      `Hadiah Turnamen Global (${intl.stageLabel})`,
+      `International Prize Pool (${intl.stageLabel})`,
+      true
+    );
+  }
+
+  // Expenses: 6 months player wages + Staff Upkeep + Gaming House / Bootcamp Maintenance
+  const monthlyWageJt = calcCurrentMonthlyWageBillJt(STATE.roster);
+  const wages6MoJt = monthlyWageJt * 6;
+  // Backroom staff wages (6 months) + facility upkeep per level (staff.ts)
+  const costs = seasonStaffAndFacilityCostJt();
+  const upkeepJt = costs.staffJt + costs.facilityJt;
+
+  recordFinanceEntry(
+    'EXPENSE',
+    wages6MoJt,
+    `Total Gaji Skuad 6 Bulan (${fmtJt(monthlyWageJt)}/bln × 6)`,
+    `6-Month Squad Wages (${fmtJt(monthlyWageJt)}/mo × 6)`,
+    false
+  );
+  recordFinanceEntry(
+    'EXPENSE',
+    upkeepJt,
+    `Operasional Staff Pelatih & Gaming House / Bootcamp`,
+    `Coaching Staff & Gaming House / Bootcamp Upkeep`,
+    false
+  );
+
+  // Prestige & Fanbase dynamic scaling
+  if (intl.amountJt >= 4500) {
+    fin.prestige = clamp(fin.prestige + 4, 50, 99);
+    fin.fanbase = clamp(fin.fanbase + 5, 40, 100);
+  } else if (finalRank === 1) {
+    fin.prestige = clamp(fin.prestige + 3, 50, 99);
+    fin.fanbase = clamp(fin.fanbase + 4, 40, 100);
+  } else if (finalRank <= 3) {
+    fin.prestige = clamp(fin.prestige + 1, 50, 99);
+    fin.fanbase = clamp(fin.fanbase + 2, 40, 100);
+  } else if (finalRank >= 8) {
+    fin.prestige = clamp(fin.prestige - 2, 50, 99);
+    fin.fanbase = clamp(fin.fanbase - 2, 40, 100);
+  }
+
+  // Refresh Transfer Budget cleanly based on balance
+  const boostFromProfit = Math.max(0, Math.round((mplPrizeJt + intl.amountJt) * 0.4));
+  fin.transferBudgetJt = Math.max(500, Math.min(Math.max(1200, fin.balanceJt), fin.transferBudgetJt + boostFromProfit));
+
+  const netJt = mplPrizeJt + intl.amountJt - wages6MoJt - upkeepJt;
+  pushInboxMessage({
+    category: 'TRANSFER',
+    titleId: `💰 Laporan Keuangan Akhir Musim S${STATE.seasonNum}`,
+    titleEn: `💰 Season ${STATE.seasonNum} Financial Settlement`,
+    bodyId: `Hadiah MPL (#${finalRank}): ${fmtJt(mplPrizeJt)}${intl.amountJt ? ` + Global: ${fmtJt(intl.amountJt)}` : ''} | Pengeluaran Gaji 6 bln & Operasional: -${fmtJt(wages6MoJt + upkeepJt)}. Saldo Kas: ${fmtJt(fin.balanceJt)} | Budget Transfer Off-Season: ${fmtJt(fin.transferBudgetJt)}.`,
+    bodyEn: `MPL Prize (#${finalRank}): ${fmtJt(mplPrizeJt)}${intl.amountJt ? ` + Global: ${fmtJt(intl.amountJt)}` : ''} | 6-Mo Wages & Upkeep: -${fmtJt(wages6MoJt + upkeepJt)}. Club Balance: ${fmtJt(fin.balanceJt)} | Off-Season Transfer Budget: ${fmtJt(fin.transferBudgetJt)}.`
+  });
+
+  return { mplPrizeJt, intlPrizeJt: intl.amountJt, wages6MoJt, upkeepJt, netJt };
+}
+
+export function renewPlayerContract(
+  rosterIdx: number,
+  wageJt: number,
+  seasons: number,
+  squadRole: SquadRoleType
+): { ok: boolean; msg: string } {
+  const p = STATE.roster[rosterIdx];
+  if (!p) return { ok: false, msg: L('Pemain tidak ditemukan.', 'Player not found.') };
+  if (p.contract?.isLoan) {
+    return {
+      ok: false,
+      msg: L('Pemain berstatus pinjaman (Loan) tidak dapat diperpanjang langsung — gunakan Option-to-Buy di akhir musim!', 'Loaned players cannot be renewed directly — trigger Option-to-Buy at season end!')
+    };
+  }
+  const fin = ensureClubFinances();
+  const expected = calcExpectedWageJt(p);
+  const signingBonusJt = Math.round(wageJt * 1.1);
+  if (signingBonusJt > fin.balanceJt + 500) {
+    return { ok: false, msg: L('Kas klub tidak mencukupi untuk bonus perpanjangan kontrak.', 'Insufficient club cash for renewal signing bonus.') };
+  }
+
+  // Evaluate player acceptance
+  const wageRatio = wageJt / Math.max(1, expected);
+  const roleOk = squadRole === 'STARTER' || p.rating < 82 || (p.ambition ?? 6) <= 7;
+  const loyaltyBoost = ((p.loyalty ?? 6) - 5) * 0.03;
+  const prestigeBoost = (fin.prestige - 75) * 0.005;
+  const score = wageRatio + loyaltyBoost + prestigeBoost + (roleOk ? 0.08 : -0.18) - (p.unhappy ? 0.12 : 0);
+
+  if (score < 0.94) {
+    const msg = L(
+      `❌ ${p.baseName} menolak tawaran perpanjangan! Ia menginginkan minimal ~${fmtJt(Math.round(expected * 1.02))}/bln${!roleOk ? ' dan jaminan peran Starter' : ''}.`,
+      `❌ ${p.baseName} rejected the renewal! Expects at least ~${fmtJt(Math.round(expected * 1.02))}/mo${!roleOk ? ' and a Starter role promise' : ''}.`
+    );
+    return { ok: false, msg };
+  }
+
+  const len = clamp(Math.round(seasons), 1, 4);
+  const newMarket = calcMarketValueJt(p);
+  p.contract = {
+    wageMonthlyIDR: Math.round(wageJt) * 1_000_000,
+    seasonsLeft: len,
+    releaseClauseIDR: Math.round(newMarket * 1.85) * 1_000_000,
+    squadRole,
+    isLoan: false,
+    parentClubId: null,
+    optionToBuyIDR: null
+  };
+  p.salary = Math.round(wageJt);
+  p.contractEnd = (STATE.seasonNum || 18) + len;
+  p.morale = addMorale(p.morale ?? 74, 8);
+  p.unhappy = false;
+  p.unhappyReason = undefined;
+  p.transferListed = false;
+
+  recordFinanceEntry(
+    'EXPENSE',
+    signingBonusJt,
+    `Bonus Perpanjangan Kontrak ${p.baseName} (${len} Musim)`,
+    `Contract Renewal Bonus: ${p.baseName} (${len} Seasons)`,
+    false
+  );
+  pushInboxMessage({
+    category: 'TRANSFER',
+    titleId: `✍️ Kontrak Diperpanjang: ${p.baseName} (${len} Musim)`,
+    titleEn: `✍️ Contract Renewed: ${p.baseName} (${len} Seasons)`,
+    bodyId: `${p.baseName} menandatangani kontrak baru ${fmtJt(wageJt)}/bln selama ${len} musim (Peran: ${squadRole}, Bonus: ${fmtJt(signingBonusJt)}). Morale pemain meningkat!`,
+    bodyEn: `${p.baseName} signed a new ${len}-season contract at ${fmtJt(wageJt)}/mo (Role: ${squadRole}, Bonus: ${fmtJt(signingBonusJt)}). Player morale boosted!`
+  });
+  requestRender();
+  return {
+    ok: true,
+    msg: L(`✅ ${p.baseName} resmi perpanjang kontrak ${len} musim (${fmtJt(wageJt)}/bln)!`, `✅ ${p.baseName} renewed for ${len} seasons (${fmtJt(wageJt)}/mo)!`)
+  };
+}
