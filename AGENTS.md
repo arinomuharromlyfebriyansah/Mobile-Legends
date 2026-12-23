@@ -1,0 +1,157 @@
+# AGENTS.md — MPL ID Dynasty Manager (Football Manager–style, Mobile Legends Esports)
+
+## 1. Project Identity
+- **Title:** MPL ID Dynasty Manager (Season 18+ career simulator).
+- **Genre:** Deep management & tactical simulation. Football Manager structure applied to MLBB esports (MPL Indonesia).
+- **Start point:** MPL Indonesia Season 18 (2026), using **real active rosters**.
+- **Forbidden in Career Mode:** gacha, spinning wheel, random roster drafting, and retired players as active career players.
+  - Legacy S1–S17 data may exist **only** in the read-only historical Database / Hall of Fame views, never in the career player pool.
+- **Classic Wheel Draft mode is deprecated.** Do not extend it. It is removed in UI Phase U0.
+
+## 2. Tech Stack (source of truth: this section, not older docs)
+- **Vite 6 + TypeScript 5 (strict)**, plain DOM rendering with template strings. No React/Vue/Tailwind.
+- Scripts: `npm run dev`, `npm run typecheck`, `npm run build` (runs `tsc --noEmit` then `vite build`).
+- **Every change must keep `npm run build` passing with zero TypeScript errors.**
+- Offline-first: save slots + Export/Import `.json` (see `src/core/persistence.ts`). No backend calls.
+- Fonts and assets must be bundled locally (e.g. `@fontsource-variable/inter`), never loaded from a CDN.
+- Bilingual UI: Bahasa Indonesia (default) and English via `src/core/i18n.ts` (`L(id, en)` helper). Never hardcode a user-facing string in one language only.
+
+## 3. Directory Structure (actual)
+```text
+index.html
+src/
+├── main.ts               # bootstrap, global action bindings (legacy), render()
+├── core/                 # i18n.ts, persistence.ts, rng.ts, state.ts (STATE), storage.ts
+├── data/                 # activeDatabase, clubs, heroes, rosters, tactics
+├── engine/               # game logic ONLY: ovr, calendar, draft/heroDraft, liveMatch, season,
+│                         # transferEngine, financeEngine, boardEngine, lockerRoom, mdlLeague, evolution, team
+├── styles/               # main.css (to be split: tokens.css, base.css, layout.css, components.css)
+├── types/index.ts
+└── ui/
+    ├── render.ts         # screen router (STATE.screen) -> view functions
+    ├── sidebar.ts        # FM shell (sidebar + main)
+    ├── seasonHub.ts      # hub tabs (STATE.hubTab)
+    ├── *View.ts / setupDraft.ts / postseason.ts / modals.ts
+    └── components/       # radarChart.ts, minimap2d.ts (+ new shared UI components)
+```
+
+## 4. Separation of Concerns (strict)
+- `src/engine/**` and `src/data/**` contain **no HTML and no CSS**.
+- `src/ui/**` contains **no game rules** (no OVR math, no transfer logic). It reads `STATE` and calls engine functions.
+- **UI-only tasks must not edit `src/engine/**` or `src/data/**`.** If a UI task seems to need an engine change, stop and report instead of editing.
+- Do not rename or change the signature of engine functions during UI work.
+
+## 4b. Game Rules That Must Never Break (details in `.agents/rules/01–03`)
+- Players use 6 attributes (`mechanics, macro, teamfight, heroPool, clutch, consistency`) with the role-weighted OVR formula.
+- **Import quota:** max 2 non-ID players in the starting 5, max 3 on the roster. Enforced in squad selection and transfers.
+- Transfers (inter-club, loans) are **off-season only**; MDL academy promotion is allowed in-season (max 2/season).
+- Real MPL ID S18 clubs: BTR, NAVI, TLID, AE, ONIC, EVOS, DEWA, RRQ, GEEK.
+
+## 5. UI/UX Direction
+- Visual language: dark, matte, data-dense management dashboard inspired by Football Manager's structure (persistent sidebar, top bar with Continue, tile grid, sortable tables, radar chart).
+- The binding spec is `.agents/rules/04-ui-ux-design-system.md`. **Read it before touching any UI file.**
+- Do not copy Football Manager (or Moonton/MLBB) logos, icons, fonts, or proprietary assets. Capture the design language only.
+
+## 6. Working Agreement for Agents
+1. Read this file and the rule files relevant to the task before editing.
+2. Work in small, verifiable steps. One phase per session (`UI_PHASE_PROMPTS.md`).
+3. After each phase: `npm run build`, run `npm run ui:audit` (once it exists), open the app in the browser, check desktop (1440×900) and mobile (390×844), and confirm **zero console errors**.
+4. Report: files changed, what was verified, anything left undone. Do not claim something works without running it.
+
+## 7. Manager Character, Coaching Carousel & Player Chat (added Dec 2026)
+- **Manager creation** (`src/ui/setupDraft.ts`): 2-step setup — create a manager (name, IGN, age, nationality, background, coaching philosophy = perk, attribute points), then pick a club. `STATE.managerProfile` holds it; `STATE.coach` is the user's own Coach (`id: 'USER'`) built by `buildUserCoach()`.
+- **Real S18 head coaches** (`src/data/rosters.ts` COACHES, `clubs.ts` coachId): K Dot (BTR), YnoT (NAVI), Honjaw (TLID), Xepher (AE), CW (ONIC), Aldo (EVOS), Right (DEWA), Adi (RRQ), Erpang (GEEK). Other well-known coaches start as free agents.
+- **Domino engine** (`src/engine/coachCarousel.ts`): `STATE.coachCarousel.assignments` maps club → coach. `appointUserToClub()` displaces the club's coach, who may fill a vacancy, poach another club's seat (chain continues) or become a free agent. `runEndOfSeasonCoachSackings()` runs in `finalizeSeason`. Always use `getClubHeadCoach(orgId)` instead of `club.coachId`.
+- **Player chat** (`src/engine/playerChat.ts`, text in `src/data/chatLines.ts`, UI `src/ui/playerChatView.ts`): hidden `Player.personality` (8 traits, deterministic per IGN) + `rapport`. Topic × tone × personality × form × manager attributes → POSITIVE/NEUTRAL/NEGATIVE reply with morale/sharpness/chemistry/rapport effects. One chat per player per day.
+
+## 8. AI Club Balance Layer (added Dec 2026)
+- AI clubs no longer use a frozen `avg OVR + 1.2` power. `src/engine/aiClubs.ts` keeps per-club dynamics in `STATE.aiClubs` (chemistry, morale, sharpness, trainBonus), runs the same BALANCED training template a default user gets, and applies the same post-match morale/sharpness/chemistry effects.
+- User and AI power share one formula (`team.ts`: `moraleSharpnessMod`, `chemistryPower`, `styleBonusFor`). AI head-coach perks (PLAYOFF, GAME3, stance boosts, LANE_FOCUS, STREAK, FLEX, MONEYBALL, CHEM) apply to AI sides in quick sim and live matches (`getAiSideMods`), and AI coaches pick the stance that best fits their roster + perk.
+- Chemistry gains have diminishing returns near 100 (`applyChemDelta`, shared). International seeds are shifted by the MPL AI readiness offset.
+- Check balance after any change to power/morale/chemistry/training: `npx tsx scripts/balance-sim.mts` (target: a passive user ranks within ~1 place of the same club under AI control).
+
+## 9. Individual Attributes in Matches (added Dec 2026)
+- `src/engine/playerPerformance.ts` is the single place where the 6 attributes act inside a match (live engine and quick sim):
+  - `consistency` → per-game form swing (`formSd`), rolled per game for every starter of both teams.
+  - Phase shape (`PHASE_BLEND`): early = mechanics/heroPool, mid = macro/teamfight, late = teamfight/clutch; edge is relative to the squad's own avg OVR.
+  - `clutch` → deciding games and late game; JGL/MID/ROAM `macro` (+ late clutch) → Turtle/Lord contests.
+  - Kills by role × mechanics × form; deaths weighted by low mechanics/consistency.
+  - Quick sim now writes per-player game ratings into `formHistory`/`seasonRatings` (feeds development) and picks the MVP from ratings.
+- Check after tuning: `npx tsx scripts/attribute-check.mts` and `npx tsx scripts/balance-sim.mts`.
+
+## 10. Live Match Calibration (added Dec 2026)
+- All amplifier constants of the live engine live in `LIVE_CAL` (`src/engine/liveMatch.ts`). Do not hardcode new multipliers elsewhere.
+- Draft impact saturates: `draftImpact(adv) = draftCap × tanh(adv / draftScale)` (≈ ±7 max) instead of `adv × 0.88` (up to ±22). Draft still decides close games (Rule 05) but no longer locks them.
+- Broken drafts are punished beyond that cap (`brokenDraftEdge`): every structural-penalty point below −10 (out-of-role heroes, no frontline, unplayable picks) costs 1.5 edge, both ways. Rational coach/AI drafts stay above ≈ −17, random drafts sit around −20 to −30. Check with `npx tsx scripts/troll-draft-check.mts` (TLID vs DEWA: coach draft ≈ 90%, random draft grade C ≈ 40%, D ≈ 5%, F ≈ 0%).
+- Per-phase hidden game flow (`live.flow`, SD `LIVE_CAL.flowSd`) keeps ~40 fights per game from all leaning the same way; strong swings are announced in live commentary.
+- Gold↔edge feedback is capped (`goldEdgeCap`, `incomeEdge*`) and a team behind in gold earns bounty gold when it wins a fight.
+- Target after any engine change (`npx tsx scripts/live-calibration.mts`): live win% within ~12 pts RMSE of quick sim for the same pair (deviations should follow draft advantage), and 15–30% comebacks from −2k gold at 8:00 in even matchups.
+
+## 11. Unpredictability (added Dec 2026)
+- Every simulated game (quick sim, Pre-Season Cup, MDL) uses `gameWinProb(diff)` with `GAME_WIN_TEMP = 7.5` (`src/engine/team.ts`), not a local logistic. A 16-point favourite still drops ~1 game in 10; a 9-point favourite ~1 in 4.
+- The live engine is calibrated against that curve (`LIVE_CAL` in `liveMatch.ts`: flowSd 14, fightTemp 10, pitTemp 7.5, draftCap 6, goldEdgeCap 2.5). Tactics, attributes and draft still move results (e.g. stance counter vs countered ≈ ±15 pts in an even match) but no longer lock them.
+- If you change `GAME_WIN_TEMP`, re-run `scripts/live-calibration.mts` and retune `LIVE_CAL` so live stays within ~12 pts RMSE of quick sim.
+
+## 12. Morale & Sharpness Dynamics (added Dec 2026)
+- Never write `p.morale = clamp(...)` / `p.sharpness = clamp(...)` directly: use `addMorale` / `addSharpness` from `src/engine/team.ts` (gains shrink near 100, losses apply in full). AI clubs (`aiClubs.ts`) use the same helpers.
+- Daily drift toward baseline (`driftMorale` → 62, `driftSharpness` → 55) runs once per calendar day in `overnightRecovery()` (user) and the AI daily tick.
+- Training moves morale at `TRAINING_MORALE_SCALE` (0.5); series results move it by `MORALE_WIN` (+6) / `MORALE_LOSS` (−8).
+- Expected season ranges: BALANCED ≈ morale 70 / sharpness 75–80; HARDCORE ≈ 56–65 / 85; RECOVERY ≈ 73–80 / 50–66; teams losing most series ≈ 64 morale, winning most ≈ 78.
+
+## 13. Living AI World (added Dec 2026)
+- `src/engine/aiWorld.ts` owns AI club management beyond power dynamics:
+  - `ensureAiSquads()` (run in `launchSeason`): every AI club fields all 5 roles and (from S19) ≥ 6 players, max 9; academy first, then free agents / independent MDL. S18 real rosters are only patched if a role is missing.
+  - `aiWeeklyManagement()` (weekly, from the AI daily tick): bench starters whose last-5 form < 6.4 when a comparable sub exists (`Player.aiBenched`, honoured by `getClubRosterFromWorld`), otherwise call up academy talent; promote academy players who outgrow the starter. Max 2 call-ups per season (same rule as the user).
+  - `aiAfterSeries()`: after 3 straight series losses the head coach switches stance. `aiMatchStance()`: before facing the user, AI coaches may counter the user's most-used league stance (`STATE.userStanceLog`), more likely with higher coach reputation and a predictable user.
+  - `runAiInterClubMoves()` (each off-season day): AI clubs buy +3 OVR upgrades from other AI clubs; players only move to an equally appealing club (`clubAppeal` = prestige + last finish), sellers part more easily with cover.
+- AI players train with the same development model as the user (`developSquadSession` in `development.ts`) and log game ratings/appearances (`recordAiPlayerGame`), so development uses real playing time for every MPL club.
+- Contract renewals: AI keeps prime starters (85%), but ambitious starters at bottom-half clubs often leave.
+- Check with `npx tsx scripts/world-dynamics.mts`: expect ~1–1.5 starters changed per AI club per off-season and season-to-season rank correlation ~0.5–0.7.
+
+## 14. Player Development (added Dec 2026)
+- `src/engine/development.ts` is the only place attributes grow (ageing decline stays in `evolution.ts`). Never call `applyAttrGrowth` from training code.
+- Yearly budget (OVR) = age base (16–18: 4.0 · 19–20: 3.0 · 21–22: 1.8 · 23–24: 0.9 · 25–26: 0.3 · 27+: 0) × gap to potential (gap/8, max 1.25) × professionalism (hidden 1–20 from personality, ×0.73–1.30) × environment (facilities, user "Pembinaan Muda" / AI coach rep, senior professional mentor) × playing time × form.
+- 60% is spent through in-season training (`developSquadSession`, per session: `SESSION_INTENSITY` decides how much, `SESSION_DIRECTION` + individual focus decide which attributes); 40% in the off-season (`offSeasonDevelopment`). Non-MPL players get their full budget in the off-season. Growth never exceeds potential.
+- Individual focus options: MECH, MACRO, TEAMFIGHT, OBJ, MENTAL (direction) and RECOVERY (−15% growth, more stamina).
+- The coaching staff posts a development report to the inbox on days 27, 55 and 69 (category SCOUT), with hints instead of hidden numbers.
+- Check with `npx tsx scripts/development-audit.mts`: young players grow fastest, nobody exceeds potential, MPL average OVR stays ~85–87 after 4 seasons.
+
+## 15. Scouting & Fog of War (added Dec 2026)
+- `src/engine/scouting.ts`: every non-owned player has a knowledge level 0–100 (`STATE.scoutKnowledge`). Own first team and own academy are always 100. Start values come from fame (MPL ~45–80, imports 20–60, LFT 35, MDL 15, newgens 5).
+- Knowledge grows by watching the league (MPL, daily), playing against a club (+12 for its starters), scout assignments (`STATE.scoutAssignments`, 1 slot + 1 per hired scout (staff.ts): one player ≈ full report in ~10 days with an inbox report; or a pool MDL / LFT / IMPORT), each off-season transfer day (= 7 scouting days), and wonderkid alerts (+25).
+- UI must never show hidden truth for non-owned players: use `scoutView` / `scoutOvrCell` / `scoutPaCell` / `scoutRangeValue` (`ui/components/scoutDisplay.ts`), `estOvr` / `estPa` for sorting & filters, `looksLikeWonderkid` for WK tags and `visibleTrait` for trait text. Personality, ambition/loyalty and training attitude show from 60% knowledge; condition (stamina, sharpness, morale) and Eff OVR only for own players.
+- Ranges always contain the true value (width shrinks with knowledge, exact from 95%); the centre is biased per player so estimates can mislead. AI clubs see everything.
+- Check with `npx tsx scripts/scouting-check.mts`.
+
+## 16. Staff & Facilities (added Dec 2026)
+- `src/engine/staff.ts` + `src/ui/staffView.ts` (hub tab `STAFF`, sidebar "Staf & Fasilitas"). State: `STATE.clubStaff` for the user's current club (rebuilt when the user changes club).
+- Staff roles (ability 1–20, monthly wage `1.5 + 0.06·ability²` Jt): ASSISTANT (development env), ANALYST (match prep → live `scoutLevel`), SCOUT ×2 (scout slots & speed), PHYSIO (nightly stamina, burnout risk), PSYCH (morale baseline). Empty post = ability 6. Candidates refresh each season; the best ability that agrees to join is `staffAbilityCap()` (club prestige + manager reputation). Hiring costs one month's wage; releasing costs three.
+- Facilities TRAINING / RECOVERY / ANALYTICS (Lv 1–5, start from club lore): upgrade costs `250 × level` Jt from the transfer budget, takes 21 days (an off-season window day = 7), upkeep 15 Jt/level/season.
+- All effects are centred on ability 10 / Lv 3 (neutral); season costs replace the old flat staff + gaming-house upkeep in `settleEndOfSeasonFinances`.
+
+## 17. Player & Opposition Instructions (added Dec 2026)
+- `src/engine/playerInstructions.ts` + `src/ui/instructionsView.ts` (tile in the Tactics tab). State: `STATE.playerInstructions` (per lane: 'AUTO' or an instruction id) and `STATE.oppTarget` (lane of the opponent to press).
+- Three instructions per lane (EXP Split/Frontline/Peel, JGL Farm/Gank/Invade, MID Roam/Control/Burst, GOLD Safe/Aggro/Siege, ROAM Engage/Vision/Bodyguard). Each has a roughly zero-sum phase vector, an attribute fit (scales the phase effect and adds `fit × 0.1`), stance coherence (+0.2), a lane-duel counter (±0.8) and kill/death multipliers.
+- 'AUTO' (and every AI club) picks the best fit for the stance, so a passive user plays at parity. In live matches an AI coach that lost the previous game may switch ~40% of lanes to counter the user's instructions.
+- Opponent instructions are shown in the UI only when `STATE.scout + staffMatchPrepBonus() ≥ 15`; the pressing target's star marker uses scout estimates, never true ratings.
+- Applied in quick sim (`simulateSeries`, phase-averaged) and live (`live.instrEdge`, per phase, ×0.72). Check with `npx tsx scripts/instructions-check.mts` (expected in an even match: countered in every lane ≈ −10 pts, perfect read ≈ +3–5 pts, misfit ≈ −4 pts).
+
+## 18. Post-Match Analysis (added Dec 2026)
+- `src/engine/matchAnalysis.ts` + `src/ui/analysisView.ts` (hub tab `ANALYSIS`, sidebar "Analisis Tim"). Every user game (live and quick sim) is logged in `STATE.matchLog` with a factor breakdown in live-edge points from the user's perspective: SQUAD, TACTICS, COACH, DRAFT (live only), INSTRUCTIONS, FORM, FLOW.
+- Quick sim factors are scaled ×0.72 to match the live engine; quick-sim FLOW = (result − expected win probability) × 8, live FLOW = average hidden game flow. FLOW is never ranked as the "main cause" in advice (it is a residual).
+- Reports: quick-sim match modal shows the top two factors per game; the live intermission breakdown adds the full factor model. The analysis tab shows wins-vs-losses factor averages, phase & objective control (live), player form (avg, last 5, trend), recent games and rule-based assistant advice (`buildInsights`).
+- When adding a new match system, add its contribution to the factor breakdown in both `simulateSeries` and `finishLiveGame`.
+- Check with `npx tsx scripts/analysis-check.mts`.
+
+## 19. Narrative & Media (added Dec 2026)
+- `src/engine/media.ts` + `src/ui/mediaView.ts` (hub tab `MEDIA`, sidebar "Media & Fans", inbox category `MEDIA`). State: `STATE.media` (fanMood, mediaRel, press, headlines, mindGames, told).
+- After every user series (regular, playoff, international) `onUserSeriesResult` updates fan mood (derbies ×2, upsets, knockouts ×1.5), nudges the board (±1 only when fans ≥70 or ≤30), writes headlines and opens a post-match press conference. The day before a derby (`getDerbyInfo`) a pre-match conference opens.
+- Press answers have real effects: squad morale (scaled by manager motivation), a named player's morale & rapport (personality changes how criticism lands), fans, media relations, board, or mind games — success chance from man-management/motivation and media relations; success lowers the next opponent's AI morale (−8), failure fires them up (+5). Unanswered conferences expire after 3 days (assistant attends, media −2).
+- League headlines: streak milestones (5/8/12/16), streaks ending, once-per-season crisis stories; one-off stories are deduped via `media.told`.
+- Season end (`settleMediaSeason` in `finalizeSeason`): fan mood → fanbase, media relations → manager reputation; both regress toward neutral.
+- Check with `npx tsx scripts/media-check.mts`.
+
+## 20. Draft Weight & Explainable Moments (revised Dec 2026, owner request)
+- The owner wants the draft to decide matches and every upset to have a visible cause. Current `LIVE_CAL`: draftCap 10, draftScale 14, brokenDraftThreshold 10, brokenDraftSlope 1.5, fightTemp 14, pitTemp 9, flowSd 6 (pure-random flow kept small on purpose).
+- `src/engine/liveMoments.ts` (`MOMENT_CAL`): 40% of skirmishes feature a named individual moment — OUTPLAY (weighted by mechanics+clutch and game-day form) or MISPLAY (weighted by low consistency and bad form), ±9 edge for that fight, scaled by clutch/consistency — plus Retribution steals of Turtle/Lord by the losing side's jungler (5% base, + mechanics/clutch/form). All are written to live commentary and affect that player's KDA/rating; the net effect counts toward the FORM factor in the analysis.
+- Do not reintroduce unexplained random swings; add uncertainty through attribute-driven moments instead. Live results deliberately diverge from quick sim by draft quality (quick sim has no draft).
