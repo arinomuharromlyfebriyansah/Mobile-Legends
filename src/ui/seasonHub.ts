@@ -78,7 +78,6 @@ import { getUnreadInboxCount, markAllInboxRead, markInboxRead, resolvePlayerComp
 import { getSortedMdlStandings, playPreSeasonCupLive, simPreSeasonCup } from '../engine/mdlLeague';
 import { calcRoleOvr, checkImportQuota, fmtIDR, natFlag } from '../engine/ovr';
 import {
-  advanceDay,
   demoteToAcademy,
   getSortedStandings,
   openPreMatchForRegular,
@@ -109,10 +108,11 @@ import {
 import { formStrip, ratingValue, roleTag, statBar } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
 import { renderTile, renderTileEmpty } from './components/tile';
+import { advanceOneDay } from './continueFlow';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
 import { handleFinanceTableSort, openRenewContractModal, renderFinancesTab } from './financesView';
 import { icon, stripEmoji } from './icons';
-import { getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal } from './modals';
+import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal } from './modals';
 import { handleOffSeasonTableSort } from './offSeasonView';
 import { renderFMShell } from './sidebar';
 
@@ -181,7 +181,7 @@ export function initOverviewBindings(): void {
       quickSimMatchToday(false);
     },
     'dash-advance-day': () => {
-      advanceDay(false);
+      advanceOneDay();
     },
     'dash-quick-sim-reg': () => {
       quickSimRegular();
@@ -213,6 +213,7 @@ export function initOverviewBindings(): void {
     },
     'dash-open-inbox-msg': (el) => {
       const msgId = el.dataset.msgId;
+      closeModal();
       if (msgId) {
         selectedInboxId = msgId;
         markInboxRead(msgId);

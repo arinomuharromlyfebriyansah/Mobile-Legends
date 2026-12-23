@@ -6,12 +6,12 @@ import { canNavBack, canNavForward, navBack, navForward, navigateToHubTab, openC
 import { getUnreadInboxCount } from '../engine/lockerRoom';
 import { calcRoleOvr } from '../engine/ovr';
 import {
-  continueToMatchday,
   finishOffSeasonAndStartSeason,
   openPreMatchForRegular
 } from '../engine/season';
 import { advanceOffSeasonDay } from '../engine/transferEngine';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
+import { getContinueTarget } from './continueFlow';
 import { icon, type IconName } from './icons';
 import { openDatabaseModal, openHallOfFame, openPlayerProfileModal, trapFocusInContainer } from './modals';
 
@@ -363,6 +363,20 @@ function executePaletteItem(index: number): void {
   item.run();
 }
 
+function renderContinueCta(): string {
+  const target = getContinueTarget();
+  const when = !target
+    ? ''
+    : target.days === 0
+      ? L('ke Cup', 'to the Cup')
+      : L(`${target.days} hari ke ${target.kind === 'CUP' ? 'Cup' : 'match'}`, `${target.days}d to ${target.kind === 'CUP' ? 'Cup' : 'match'}`);
+  return `<button type="button" class="topbar-cta" data-action="topbar-continue">
+           <span>${L('Lanjut', 'Continue')}</span>
+           ${when ? `<span class="topbar-cta-when num">${when}</span>` : ''}
+           ${icon('chevronRight', 15)}
+         </button>`;
+}
+
 export function initTopBarBindings(deps: {
   toggleLang: () => void;
   confirmReset: () => void;
@@ -405,10 +419,6 @@ export function initTopBarBindings(deps: {
     'main-menu': () => {
       closeOverflowMenu();
       deps.confirmReset();
-    },
-    'topbar-continue': () => {
-      closeOverflowMenu();
-      continueToMatchday();
     },
     'topbar-matchday': () => {
       closeOverflowMenu();
@@ -513,10 +523,7 @@ export function renderTopBar(): string {
            ${icon('swords', 14)}
            <span>${L('Matchday', 'Matchday')}</span>
          </button>`
-      : `<button type="button" class="topbar-cta" data-action="topbar-continue">
-           <span>${L('Continue', 'Continue')}</span>
-           ${icon('chevronRight', 15)}
-         </button>`;
+      : renderContinueCta();
   } else {
     leftHtml = `
       <div class="topbar-brand">

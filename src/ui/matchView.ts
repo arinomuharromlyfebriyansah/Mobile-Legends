@@ -1,4 +1,5 @@
 import type {
+  PlanCategory,
   ActiveMatchState,
   ClubInfoSubTab,
   GameResultRecord,
@@ -10,8 +11,9 @@ import { L, t } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
-import { INDIV_TALKS, INTER_TALKS, optLabel, PRE_TALKS, SHOUTS } from '../data/tactics';
+import { GAMEPLAN_OPTS, INDIV_TALKS, INTER_TALKS, optLabel, PRE_TALKS, SHOUTS } from '../data/tactics';
 import { openClubInfo } from '../engine/clubInfoEngine';
+import { applyStaffAdvice, counterOption, getStaffAdvice, VOD_REVEAL_LEVEL, type AdviceChange } from '../engine/gameplanAdvice';
 import { ensureSeasonalPatch } from '../engine/heroDraft';
 import {
   callTacticalTimeout,
@@ -22,6 +24,7 @@ import {
   finishMatchSeries,
   fmtClock,
   getCurrentPhase,
+  liveChangePlan,
   liveSkipToEnd,
   proceedToNextGame,
   proceedToNextGameAuto,
@@ -88,6 +91,26 @@ export function initMatchBindings(): void {
     'match-toggle-pause': () => {
       toggleLivePause();
     },
+    'match-decide': (el) => {
+      const cat = el.dataset.cat as PlanCategory | undefined;
+      const opt = el.dataset.opt;
+      if (!cat || !opt || !STATE.livePaused) return;
+      liveChangePlan(cat, opt);
+      toggleLivePause();
+    },
+    'match-toggle-detail': (el) => {
+      const key = el.dataset.detail as DetailKey | undefined;
+      if (!key) return;
+      if (openDetails.has(key)) openDetails.delete(key);
+      else openDetails.add(key);
+      requestRender();
+      document.querySelector<HTMLElement>(`[data-action="match-toggle-detail"][data-detail="${key}"]`)?.focus({ preventScroll: true });
+    },
+    'match-apply-advice': () => {
+      if (!STATE.match) return;
+      applyStaffAdvice(getStaffAdvice(STATE.match));
+      requestRender();
+    },
     'match-speed': (el) => {
       const speed = Number(el.dataset.speed);
       if (speed === 1 || speed === 2 || speed === 4) {
@@ -120,9 +143,180 @@ export function initMatchBindings(): void {
   });
 }
 
+type DetailKey = 'plan' | 'indiv';
+
+/** Which optional sections are expanded; reset for every new series. */
+const openDetails = new Set<DetailKey>();
+let detailsFor: ActiveMatchState | null = null;
+let lastPauseKey = '';
+
+/** When the live game pauses for a decision, make sure the choices are on screen. */
+export function revealPausePrompt(): void {
+  const m = STATE.match;
+  const live = m?.phase === 'LIVE' ? m.live : null;
+  if (!m || !live?.pauseNotice) return;
+  const key = `${m.gameNum}:${live.sec}`;
+  if (key === lastPauseKey) return;
+  lastPauseKey = key;
+  const el = document.getElementById('livePausePrompt');
+  if (!el) return;
+  const box = el.getBoundingClientRect();
+  if (box.top < 60 || box.bottom > window.innerHeight) window.scrollBy({ top: box.top - 68 });
+}
+
+/** The plan category the current automatic pause is asking about, if any. */
+function pauseCategory(live: LiveGameState): PlanCategory | null {
+  if (!live.pauseNotice) return null;
+  if (live.pitState?.status === 'UPCOMING') return live.pitState.type === 'LORD' ? 'lord' : 'turtle';
+  return live.sec === 720 ? 'late' : null;
+}
+
+function renderPausePrompt(m: ActiveMatchState, live: LiveGameState): string {
+  if (!live.pauseNotice) return '';
+  const cat = pauseCategory(live);
+  if (!cat) {
+    return `
+      <div class="live-pause-banner" id="livePausePrompt">
+        <span class="txt-warn txt-bold">${icon('alert', 14)} ${stripEmoji(live.pauseNotice)}</span>
+        <button type="button" class="btn-primary btn-compact" data-action="match-toggle-pause">
+          ${icon('play', 13)} ${L('Lanjutkan Match', 'Resume Match')}
+        </button>
+      </div>
+    `;
+  }
+
+  const title =
+    cat === 'turtle'
+      ? L(`Turtle ke-${live.nextTurtleIdx + 1} muncul 30 detik lagi`, `Turtle ${live.nextTurtleIdx + 1} spawns in 30 seconds`)
+      : cat === 'lord'
+        ? L('Lord muncul 30 detik lagi', 'Lord spawns in 30 seconds')
+        : L('Masuk late game', 'Entering late game');
+  const counter = cat === 'late' && m.scoutLevel >= VOD_REVEAL_LEVEL && m.gameNum === 1 ? counterOption('late', m.enemyPlan.late) : null;
+
+  return `
+    <section class="live-decision" id="livePausePrompt" aria-labelledby="liveDecisionTitle">
+      <div class="live-decision-head">
+        <h3 id="liveDecisionTitle">${icon('alert', 16)} ${title}</h3>
+        <span class="txt-sec">${L('Pilih satu, match langsung lanjut.', 'Pick one and the match resumes.')}</span>
+      </div>
+      <div class="live-decision-opts">
+        ${GAMEPLAN_OPTS[cat]
+          .map((o) => {
+            const isCurrent = STATE.plan[cat] === o.id;
+            const note = isCurrent
+              ? L('Rencana sekarang', 'Current plan')
+              : o.id === counter
+                ? L('Unggul lawan rencana mereka', 'Beats their plan')
+                : '';
+            return `
+          <button type="button" class="opt-btn live-decision-btn ${isCurrent ? 'active' : ''}" data-action="match-decide" data-cat="${cat}" data-opt="${o.id}">
+            <b>${stripEmoji(L(o.idName, o.enName))}</b>
+            <small>${stripEmoji(L(o.idDesc, o.enDesc))}</small>
+            ${note ? `<span class="live-decision-note ${isCurrent ? 'txt-info' : 'txt-win'}">${note}</span>` : ''}
+          </button>`;
+          })
+          .join('')}
+      </div>
+    </section>
+  `;
+}
+
+function detailToggle(key: DetailKey, closedLabel: string, openLabel: string): string {
+  const open = openDetails.has(key);
+  return `<button type="button" class="btn-sm" data-action="match-toggle-detail" data-detail="${key}" aria-expanded="${open}">
+    ${open ? openLabel : closedLabel} ${icon(open ? 'x' : 'chevronDown', 13)}
+  </button>`;
+}
+
+function planName(cat: PlanCategory, id: string): string {
+  return stripEmoji(optLabel(cat, id));
+}
+
+function adviceText(c: AdviceChange): { label: string; change: string; why: string } {
+  if (c.kind === 'stance') {
+    return {
+      label: 'Stance',
+      change: t('styles')[c.to].name,
+      why: L(`unggul lawan ${t('styles')[c.vs].name}`, `beats ${t('styles')[c.vs].name}`)
+    };
+  }
+  if (c.kind === 'focus') {
+    const pts = Math.abs(c.lead).toFixed(1);
+    return {
+      label: L('Fokus lane', 'Focus lane'),
+      change: c.to,
+      why:
+        c.lead >= 0
+          ? L(`lane ini unggul ${pts} poin dari lawan`, `we lead this lane by ${pts}`)
+          : L(`selisih terkecil dari lawan (${pts} poin)`, `smallest gap to them (${pts})`)
+    };
+  }
+  return {
+    label: c.kind === 'early' ? 'Early' : c.kind === 'mid' ? 'Mid' : 'Late',
+    change: planName(c.kind, c.to),
+    why: L(`unggul lawan ${planName(c.kind, c.vs)}`, `beats ${planName(c.kind, c.vs)}`)
+  };
+}
+
+/** One-glance gameplan: current choices, optional staff suggestion, full editor on demand. */
+function renderPlanTile(title: string, advice: AdviceChange[] | null, helper = ''): string {
+  const rows: [string, string][] = [
+    ['Stance', t('styles')[STATE.stance].name],
+    [L('Fokus lane', 'Focus lane'), STATE.focusRole],
+    ['Early', planName('early', STATE.plan.early)],
+    ['Mid', planName('mid', STATE.plan.mid)],
+    ['Late', planName('late', STATE.plan.late)],
+    ['Turtle', planName('turtle', STATE.plan.turtle)],
+    ['Lord', planName('lord', STATE.plan.lord)]
+  ];
+  const adviceHtml =
+    advice === null
+      ? ''
+      : advice.length === 0
+        ? `<p class="plan-advice-ok">${icon('check', 14)} ${L('Staf setuju dengan rencana ini.', 'Your staff agree with this plan.')}</p>`
+        : `
+      <div class="plan-advice">
+        <div class="plan-advice-head">
+          <h3>${L('Saran staf', 'Staff suggestion')}</h3>
+          <button type="button" class="btn-sm" data-action="match-apply-advice">${icon('check', 13)} ${L('Pakai saran', 'Use suggestion')}</button>
+        </div>
+        <ul>
+          ${advice
+            .map((c) => {
+              const a = adviceText(c);
+              return `<li><span class="txt-sec">${a.label}:</span> <b>${a.change}</b>, ${a.why}</li>`;
+            })
+            .join('')}
+        </ul>
+      </div>`;
+
+  return renderTile({
+    title,
+    iconName: 'map',
+    action: detailToggle('plan', L('Ubah rencana', 'Change plan'), L('Tutup detail', 'Close details')),
+    body: `
+      ${helper ? `<p class="match-helper-text">${helper}</p>` : ''}
+      <dl class="plan-summary">
+        ${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
+      </dl>
+      ${adviceHtml}
+      ${openDetails.has('plan') ? `<div class="plan-detail">${renderGameplanEditor(false)}</div>` : ''}
+    `
+  });
+}
+
+function renderStickyCta(main: string, quick: string): string {
+  return `<div class="match-sticky-cta"><div class="match-cta-bar">${main}${quick}</div></div>`;
+}
+
 export function renderMatch(): string {
   const m = STATE.match;
   if (!m) return '';
+  if (detailsFor !== m) {
+    detailsFor = m;
+    openDetails.clear();
+    lastPauseKey = '';
+  }
   if (m.phase === 'PREMATCH') return renderPreMatch(m);
   if (m.phase === 'HERO_DRAFT') return renderHeroDraftView(m);
   if (m.phase === 'LIVE') return renderLiveMatch(m);
@@ -240,14 +434,13 @@ function renderPreMatch(m: ActiveMatchState): string {
   });
 
   const talkTile = renderTile({
-    title: `1. ${L('Pre-Match Pep Talk (Ruang Ganti)', 'Pre-Match Team Talk')}`,
+    title: L('Pep talk (opsional)', 'Team talk (optional)'),
     iconName: 'message',
     body: `
       ${
         !m.preTalkDone
           ? `
-        <p class="match-helper-text">${L('Pilih pesan motivasi untuk membangun mental & bonus taktik Game 1:', 'Choose your locker room message to shape morale & Game 1 tactical focus:')}</p>
-        <div class="talk-grid">
+        <div class="talk-grid prematch-talks">
           ${PRE_TALKS.map(
             (tk) => `
             <button type="button" class="opt-btn" data-action="match-pre-talk" data-talk-id="${tk.id}">
@@ -281,8 +474,13 @@ function renderPreMatch(m: ActiveMatchState): string {
       ${
         !m.indivTalkUsed
           ? `
-        <div class="tile-divider"></div>
-        <div class="lbl-sm">${L('Individual Talk (Opsional — 1 Pemain)', 'Individual Talk (Optional — 1 Player)')}</div>
+        <div class="prematch-indiv-toggle">${detailToggle('indiv', L('Bicara ke satu pemain', 'Talk to one player'), L('Tutup', 'Close'))}</div>
+      `
+          : ''
+      }
+      ${
+        !m.indivTalkUsed && openDetails.has('indiv')
+          ? `
         <div class="indiv-talk-bar">
           <select id="preIndivSlot" class="indiv-talk-select" aria-label="${L('Pilih pemain untuk bicara 4 mata', 'Select player for individual talk')}">
             ${STATE.roster.map((p, i) => `<option value="${i}">${i < 5 ? ROLES[i] : 'SUB'}: ${p?.baseName ?? ''} (Morale ${p?.morale ?? 74})</option>`).join('')}
@@ -365,36 +563,26 @@ function renderPreMatch(m: ActiveMatchState): string {
     `
   });
 
-  const gameplanTile = renderTile({
-    title: `2. ${L('Rencana Gameplay (Early → Late + Turtle & Lord)', 'Gameplan (Early → Late + Turtle & Lord)')}`,
-    iconName: 'map',
-    body: renderGameplanEditor(false),
-    footer: `
-      <div class="match-cta-bar">
-        <button type="button" class="btn-primary match-cta-main" data-action="match-enter-draft">
-          ${icon('target', 15)} ${L('Lanjut ke 10-Ban Hero Draft (Game 1)', 'Enter 10-Ban Hero Draft (Game 1)')}
-        </button>
-        <button type="button" class="btn-sm match-cta-sec" data-action="match-quick-draft">
-          ${icon('zap', 14)} ${L('Auto-Draft & Live', 'Auto-Draft & Live')}
-        </button>
-      </div>
-    `
-  });
+  const planTile = renderPlanTile(L('Rencana main', 'Gameplan'), getStaffAdvice(m));
 
   return `
-    <div class="match-stack">
+    <div class="match-stack has-sticky-cta">
       <div class="tile-grid">
         ${heroTile}
       </div>
-      <div class="grid-season">
+      <div class="grid-prematch">
+        <div class="match-col-stack">
+          ${planTile}
+        </div>
         <div class="match-col-stack">
           ${talkTile}
           ${lineupTile}
         </div>
-        <div class="match-col-stack">
-          ${gameplanTile}
-        </div>
       </div>
+      ${renderStickyCta(
+        `<button type="button" class="btn-primary match-cta-main" data-action="match-enter-draft">${icon('target', 15)} ${L('Lanjut ke draft hero', 'Go to hero draft')}</button>`,
+        `<button type="button" class="btn-sm match-cta-sec" data-action="match-quick-draft">${icon('zap', 14)} ${L('Draft otomatis & main', 'Auto-draft & play')}</button>`
+      )}
     </div>
   `;
 }
@@ -526,18 +714,7 @@ function renderLiveMatch(m: ActiveMatchState): string {
         <span class="txt-sec num">${L('Seri', 'Series')} ${m.uTeam.short} ${m.uScore} – ${m.oScore} ${m.opp.short}</span>
       </div>
 
-      ${
-        live.pauseNotice
-          ? `
-        <div class="live-pause-banner">
-          <span class="txt-warn txt-bold">${icon('alert', 14)} ${stripEmoji(live.pauseNotice)}</span>
-          <button type="button" class="btn-primary btn-compact" data-action="match-toggle-pause">
-            ${icon('play', 13)} ${L('Lanjutkan Match', 'Resume Match')}
-          </button>
-        </div>
-      `
-          : ''
-      }
+      ${renderPausePrompt(m, live)}
 
       <div class="live-scoreboard">
         <div class="live-sb-team">
@@ -908,7 +1085,7 @@ function renderIntermission(m: ActiveMatchState): string {
   });
 
   const interTalkTile = renderTile({
-    title: `1. ${L('Intermission Pep Talk', 'Intermission Team Talk')}`,
+    title: L('Pep talk jeda (opsional)', 'Intermission talk (optional)'),
     iconName: 'message',
     body: `
       ${
@@ -970,7 +1147,7 @@ function renderIntermission(m: ActiveMatchState): string {
   });
 
   const subsTile = renderTile({
-    title: `2. ${L('Substitusi Starter ↔ Cadangan', 'Substitutions (Starter ↔ Bench)')}`,
+    title: L('Substitusi Starter ↔ Cadangan', 'Substitutions (Starter ↔ Bench)'),
     iconName: 'swap',
     action: `<span class="tag ${quota.ok ? 'cyan' : 'red'} num">${quota.starterForeign}/2 Imports</span>`,
     body: `
@@ -1035,29 +1212,14 @@ function renderIntermission(m: ActiveMatchState): string {
     `
   });
 
-  const nextStrategyTile = renderTile({
-    title: `3. ${L(`Atur Ulang Strategi Game ${m.gameNum + 1}`, `Adjust Strategy for Game ${m.gameNum + 1}`)}`,
-    iconName: 'sliders',
-    body: `
-      <p class="match-helper-text">
-        ${L(`Pelatih lawan juga beradaptasi setelah Game ${g.g}. Sesuaikan Stance, Early–Late plan, atau panggilan Turtle & Lord.`, `The enemy coach also adapts after Game ${g.g}. Adjust your Stance, Early–Late plan, or Turtle & Lord calls.`)}
-      </p>
-      ${renderGameplanEditor(false)}
-    `,
-    footer: `
-      <div class="match-cta-bar">
-        <button type="button" class="btn-primary match-cta-main" data-action="match-next-game">
-          ${icon('target', 14)} ${L(`Masuk 10-Ban Draft — Game ${m.gameNum + 1}`, `Enter 10-Ban Draft — Game ${m.gameNum + 1}`)}
-        </button>
-        <button type="button" class="btn-sm match-cta-sec" data-action="match-next-game-auto">
-          ${icon('zap', 14)} ${L('Auto-Draft & Live', 'Auto-Draft & Live')}
-        </button>
-      </div>
-    `
-  });
+  const planTile = renderPlanTile(
+    L(`Rencana main Game ${m.gameNum + 1}`, `Gameplan for Game ${m.gameNum + 1}`),
+    null,
+    L('Rencana Game sebelumnya tetap dipakai. Lawan mungkin sudah beradaptasi.', 'Your last plan carries over. The opponent may have adapted.')
+  );
 
   return `
-    <div class="match-stack">
+    <div class="match-stack has-sticky-cta">
       <div class="tile-grid">
         ${heroTile}
       </div>
@@ -1065,13 +1227,17 @@ function renderIntermission(m: ActiveMatchState): string {
         <div class="match-col-stack">
           ${renderTacticalBreakdownPanel(g)}
           ${coachTipsTile}
+        </div>
+        <div class="match-col-stack">
+          ${planTile}
           ${interTalkTile}
           ${subsTile}
         </div>
-        <div class="match-col-stack">
-          ${nextStrategyTile}
-        </div>
       </div>
+      ${renderStickyCta(
+        `<button type="button" class="btn-primary match-cta-main" data-action="match-next-game">${icon('target', 15)} ${L(`Lanjut ke draft Game ${m.gameNum + 1}`, `Go to Game ${m.gameNum + 1} draft`)}</button>`,
+        `<button type="button" class="btn-sm match-cta-sec" data-action="match-next-game-auto">${icon('zap', 14)} ${L('Draft otomatis & main', 'Auto-draft & play')}</button>`
+      )}
     </div>
   `;
 }

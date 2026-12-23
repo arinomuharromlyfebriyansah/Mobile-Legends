@@ -144,6 +144,7 @@ import { initOverviewBindings } from './ui/seasonHub';
 import { initSetupBindings } from './ui/setupDraft';
 import { initSidebarBindings } from './ui/sidebar';
 import { initTopBarBindings } from './ui/topbar';
+import { initContinueBindings } from './ui/continueFlow';
 
 // Connect core renderer hook
 setRenderer(render);
@@ -270,6 +271,7 @@ drawerBackdrop?.addEventListener('click', () => {
 });
 
 // Initialize delegated shell events & shortcuts (no inline onclick for shell controls)
+initContinueBindings();
 initTopBarBindings({ toggleLang, confirmReset });
 initSidebarBindings();
 initOverviewBindings();

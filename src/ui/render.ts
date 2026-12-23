@@ -3,7 +3,7 @@ import { STATE, stopLiveTimer } from '../core/state';
 import { drawWheel } from '../engine/draft';
 import { renderJobMarketScreen } from './boardView';
 import { drawLandOfDawnMinimap } from './components/minimap2d';
-import { renderMatch } from './matchView';
+import { renderMatch, revealPausePrompt } from './matchView';
 import { closeDrawer } from './modals';
 import { renderOffSeasonScreen } from './offSeasonView';
 import { renderIntl, renderPlayoffs, renderSummary } from './postseason';
@@ -53,6 +53,7 @@ export function render(): void {
     if (STATE.match?.phase === 'LIVE') {
       const cvs = document.getElementById('liveMinimapCanvas') as HTMLCanvasElement | null;
       if (cvs) drawLandOfDawnMinimap(cvs, STATE.match);
+      revealPausePrompt();
     }
   } else if (STATE.screen === 'PLAYOFFS') app.innerHTML = renderPlayoffs();
   else if (STATE.screen === 'INTL') app.innerHTML = renderIntl();
