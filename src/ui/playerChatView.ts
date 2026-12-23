@@ -1,3 +1,4 @@
+import { playerPhoto } from './components/packImage';
 import type { ChatTone, ChatTopic, Player } from '../types';
 import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
@@ -94,7 +95,7 @@ function renderPlayerList(cur: Player | null): string {
               <button type="button" class="chat-player ${active ? 'active' : ''}" role="option" aria-selected="${active}" data-action="chat-select" data-player-id="${p.id}">
                 <span class="chat-player-top">
                   ${roleTag(idx < 5 ? p.role : 'SUB', idx >= 5)}
-                  <span class="txt-bold">${p.baseName}</span>
+                  ${playerPhoto(p.baseName)}<span class="txt-bold">${p.baseName}</span>
                   ${p.unhappy ? `<span class="tag red">${L('Kecewa', 'Unhappy')}</span>` : ''}
                 </span>
                 <span class="chat-player-meta">

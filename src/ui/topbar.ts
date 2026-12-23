@@ -594,6 +594,10 @@ export function renderTopBar(): string {
             ${icon('trophy', 15)}
             <span>Hall of Fame</span>
           </button>
+          <button type="button" class="overflow-item" role="menuitem" data-action="open-image-pack">
+            ${icon('layers', 15)}
+            <span>${L('Paket gambar', 'Image pack')}</span>
+          </button>
           <button type="button" class="overflow-item" role="menuitem" data-action="toggle-lang">
             ${icon('globe', 15)}
             <span>${L('Bahasa', 'Language')}</span>

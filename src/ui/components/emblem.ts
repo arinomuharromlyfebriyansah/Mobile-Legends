@@ -1,3 +1,4 @@
+import { getPackImage } from '../../core/imagePack';
 import { STATE } from '../../core/state';
 import { S18_CLUBS } from '../../data/clubs';
 
@@ -52,6 +53,8 @@ export function clubColor(teamId: string): string | null {
 /** Decorative: always place it next to the club's name. */
 export function clubEmblem(teamId: string, size = 20): string {
   const id = resolveClubId(teamId);
+  const custom = getPackImage('club', id);
+  if (custom) return `<img class="club-emblem club-emblem-custom" src="${custom}" width="${size}" height="${size}" alt="" decoding="sync" />`;
   const hash = [...id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const [division, ink] = CLUB_DIVISION[id] ?? [DIVISIONS[hash % DIVISIONS.length], LIGHT];
   const clip = `emb${(clipSeq = (clipSeq + 1) % 100000)}`;

@@ -1,4 +1,5 @@
 import type { ActiveMatchState, CompGrade, HeroMetaTier, Role, TacticalStyle, TeamCompAnalysis } from '../types';
+import { heroImage } from './components/packImage';
 import { getLang, L } from '../core/i18n';
 import { STATE } from '../core/state';
 import {
@@ -341,7 +342,7 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
             <div class="pick-slot-top">
               <div class="pick-slot-main">
                 ${roleTag(pk.role)}
-                <span class="pick-hero-name">${h.name}</span>
+                ${heroImage(h.name, 28)}<span class="pick-hero-name">${h.name}</span>
                 ${tier ? `<span class="tier-badge ${tierClass(tier)}">${tier}</span>` : ''}
               </div>
               <div class="pick-slot-meta-right">
@@ -519,7 +520,7 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
                       ${isUsed ? 'disabled' : ''}
                     >
                       <div class="hero-tile-head">
-                        <span class="hero-tile-name">${h.name}</span>
+                        ${heroImage(h.name)}<span class="hero-tile-name">${h.name}</span>
                         <span class="tier-badge ${tierClass(tier)}">${tier}${isBuffed ? '+' : isNerfed ? '-' : ''}</span>
                       </div>
                       <div class="hero-tile-roles num">

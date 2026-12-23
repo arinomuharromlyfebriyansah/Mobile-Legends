@@ -106,6 +106,7 @@ import {
   type TableSortState
 } from './components/dataTable';
 import { clubEmblem } from './components/emblem';
+import { playerPhoto } from './components/packImage';
 import { formStrip, ratingValue, roleTag, statBar } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
 import { renderTile, renderTileEmpty } from './components/tile';
@@ -791,7 +792,7 @@ function buildFirstTeamColumns(subsCount: number, isCareer: boolean, isSubsTable
         return `
           <div class="dt-player-cell">
             ${natFlag(p.nationality)}
-            <button type="button" class="link-btn dt-player-name" data-action="dash-open-player" data-slot="${r.slotIdx}">${p.baseName}</button>
+            ${playerPhoto(p.baseName)}<button type="button" class="link-btn dt-player-name" data-action="dash-open-player" data-slot="${r.slotIdx}">${p.baseName}</button>
             <span class="dt-player-meta num">${isSubsTable ? `${p.role} · ` : ''}${p.age ?? 20}y</span>
             ${statusFlag}
           </div>
@@ -1009,7 +1010,7 @@ export function renderSquadTab(): string {
         render: (p) => `
           <div class="dt-player-cell">
             ${natFlag(p.nationality)}
-            <button type="button" class="link-btn dt-player-name" data-action="scout-open-player" data-player-id="${p.id}">${p.baseName}</button>
+            ${playerPhoto(p.baseName)}<button type="button" class="link-btn dt-player-name" data-action="scout-open-player" data-player-id="${p.id}">${p.baseName}</button>
             ${looksLikeWonderkid(p) ? '<span class="tag gold">WK</span>' : ''}
           </div>
         `
@@ -1113,7 +1114,7 @@ export function renderSquadTab(): string {
         render: (r) => `
           <div class="dt-player-cell">
             ${natFlag(r.player.nationality)}
-            <button type="button" class="link-btn dt-player-name" data-action="dash-open-player" data-slot="${r.slotIdx}">${r.player.baseName}</button>
+            ${playerPhoto(r.player.baseName)}<button type="button" class="link-btn dt-player-name" data-action="dash-open-player" data-slot="${r.slotIdx}">${r.player.baseName}</button>
             <span class="dt-player-meta num">${r.player.age ?? 20}y</span>
           </div>
         `
@@ -1342,7 +1343,7 @@ export function renderScoutingTab(): string {
         return `
           <div class="dt-player-cell">
             ${natFlag(p.nationality)}
-            <button type="button" class="link-btn dt-player-name" data-action="scout-open-player" data-player-id="${p.id}">${p.baseName}</button>
+            ${playerPhoto(p.baseName)}<button type="button" class="link-btn dt-player-name" data-action="scout-open-player" data-player-id="${p.id}">${p.baseName}</button>
             ${flag}
           </div>
         `;
@@ -2497,7 +2498,7 @@ function renderOverviewDashboard(
         <div class="squad-mini-row">
           <div>${roleTag(isSub ? 'SUB' : ROLES[i], isSub)}</div>
           <div class="squad-mini-player">
-            <button type="button" class="link-btn squad-mini-name" data-action="dash-open-player" data-slot="${i}">${p.baseName}</button>
+            ${playerPhoto(p.baseName)}<button type="button" class="link-btn squad-mini-name" data-action="dash-open-player" data-slot="${i}">${p.baseName}</button>
             ${flagTxt ? `<span class="squad-mini-flag">${flagTxt}</span>` : ''}
           </div>
           <div class="squad-mini-ovr">${ratingValue(p.attrs ? calcRoleOvr(p.attrs, p.role) : p.rating)}${conditionDelta(p)}</div>

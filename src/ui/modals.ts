@@ -12,6 +12,7 @@ import { INDIV_FOCUSES } from '../data/tactics';
 import { getAllSearchableClubs, openClubInfo } from '../engine/clubInfoEngine';
 import { ATTR_META, calcRoleOvr, fmtIDR, natFlag } from '../engine/ovr';
 import { signWorldPlayer } from '../engine/season';
+import { playerPhoto } from './components/packImage';
 import { avgForm, effRating, initPlayerDyn, moraleBadge } from '../engine/team';
 import { ratingValue, roleTag, statBar } from './components/primitives';
 import { renderRadarChart } from './components/radarChart';
@@ -477,6 +478,7 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
 
   return `
     <div class="drawer-header">
+      ${playerPhoto(p.baseName, 72)}
       <div class="drawer-head-info">
         <div class="drawer-head-meta">
           ${roleTag(slotLbl, rosterSlotIdx !== null && rosterSlotIdx >= 5)}

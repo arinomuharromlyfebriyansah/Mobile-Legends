@@ -38,6 +38,7 @@ import { checkImportQuota, natFlag } from '../engine/ovr';
 import { calcUserTeamStats, effRating, getTacticalMatchup, moraleBadge } from '../engine/team';
 import { renderGoldDiffChart } from './components/minimap2d';
 import { ratingValue, roleTag, statBar, type StatBarTone } from './components/primitives';
+import { heroImage, playerPhoto } from './components/packImage';
 import { teamPlate } from './components/scoreboard';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { renderHeroDraftView } from './draftView';
@@ -528,6 +529,7 @@ function renderPreMatch(m: ActiveMatchState): string {
                 <div class="match-row-identity">
                   ${roleTag(ROLES[i])}
                   ${natFlag(p.nationality)}
+                  ${playerPhoto(p.baseName)}
                   <span class="txt-bold">${p.baseName}</span>
                 </div>
                 <div class="match-lineup-stats num">
@@ -847,12 +849,14 @@ function renderLiveMatch(m: ActiveMatchState): string {
                   <tr>
                     <td>${roleTag(ps.role)}</td>
                     <td class="live-hero-cell">
+                      ${heroImage(ps.heroName ?? '', 32)}
                       <span class="txt-bold">${ps.name}</span>
                       <span class="live-hero-sub ${ps.isSig ? 'txt-warn' : 'tU'}">${ps.heroName || '–'}${ps.isSig ? ' · SIG' : ''}</span>
                     </td>
                     <td class="num-col live-kda-col">${ps.k}/${ps.d}/${ps.a}</td>
                     <td class="num-col live-rtg-col"><span class="txt-bold ${liveRatingClass(ps.rating)}">${ps.rating.toFixed(1)}</span></td>
                     <td class="live-hero-cell">
+                      ${heroImage(ops?.heroName ?? '', 32)}
                       <span class="txt-sec">${ops?.name ?? '–'}</span>
                       <span class="live-hero-sub tO">${ops?.heroName || '–'}</span>
                     </td>
@@ -1182,6 +1186,7 @@ function renderIntermission(m: ActiveMatchState): string {
                 <div class="match-row-identity">
                   ${roleTag(ROLES[i])}
                   ${natFlag(p.nationality)}
+                  ${playerPhoto(p.baseName)}
                   <span class="txt-bold">${p.baseName}</span>
                 </div>
                 <div class="match-lineup-stats num">
