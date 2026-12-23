@@ -28,6 +28,14 @@ export const NEWS: Record<string, string[]> = {
     'playoff :: {tim} lewati {lawan} di babak gugur | Tekanannya terlihat di wajah semua orang, kecuali di papan skor.',
     'intl :: {tim} menang di panggung internasional | {lawan} datang dengan nama besar. {tim} datang dengan persiapan.'
   ],
+  ex_haunts: [
+    '{mantan} tersenyum paling lebar | {lawan} mengalahkan {tim}, dan mantan pemain mereka ada di tengah hampir semua perkelahian penting.',
+    'Pembalasan kecil {mantan} | Dia dijual oleh {tim}. Malam ini dia menjawabnya bersama {lawan}.'
+  ],
+  ex_beaten: [
+    '{tim} redam {mantan} | Mantan pemain itu datang dengan sesuatu untuk dibuktikan. {lawan} tetap pulang tanpa kemenangan.',
+    'Reuni yang pahit untuk {mantan} | Dia menyalami bekas rekannya satu per satu setelah {lawan} kalah.'
+  ],
   result_loss: [
     '{tim} takluk dari {lawan} {oskor} | Ada saat ketika laga ini terlihat bisa dimenangkan. Saat itu tidak berlangsung lama.',
     '{lawan} terlalu rapi untuk {tim} | Setiap kesalahan {tim} dibalas, dan jumlah kesalahannya tidak sedikit.',

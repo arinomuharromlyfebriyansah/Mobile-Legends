@@ -18,6 +18,7 @@ import type {
   Team,
   TeamStats
 } from '../types';
+import { exPlayerEdge } from './exPlayers';
 import { I18N, L, t } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, setLiveTimer, STATE, stopLiveTimer } from '../core/state';
@@ -783,7 +784,7 @@ function calcLiveEdge(m: ActiveMatchState): LiveEdgeInfo {
   const draftEval = m.heroDraft?.evaluation ?? null;
 
   // Rule 05 Weighting: ~55% Player Quality/Chemistry/Form vs ~45% Draft + Strategy + Phase Curve
-  let edge = (uStats.total - m.opp.power) * 0.72;
+  let edge = (uStats.total - m.opp.power - exPlayerEdge(m.opp)) * 0.72;
 
   edge += getTacticalMatchup(STATE.stance, ep.stance).bonus;
 
@@ -1536,7 +1537,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
   // Rule 05 Post-Match Tactical Analyst Breakdown
   const draftEv = m.heroDraft?.evaluation ?? null;
   const uStatsFin = calcUserTeamStats();
-  const rosterDiff = +((uStatsFin.total - m.opp.power) * 0.72).toFixed(1);
+  const rosterDiff = +((uStatsFin.total - m.opp.power - exPlayerEdge(m.opp)) * 0.72).toFixed(1);
   const stanceDiff = +getTacticalMatchup(STATE.stance, m.enemyPlan.stance).bonus.toFixed(1);
   const goldAt6 = live.goldAt5 ?? 0;
   const goldAt12Point = live.goldHistory.find((pt) => pt.sec >= 720);

@@ -32,6 +32,7 @@ import {
   payReleaseClause,
   sendLoanOffer,
   sendOffer,
+  startAuction,
   toggleTransferList,
   type DealResult
 } from '../engine/deals';
@@ -42,6 +43,7 @@ import { futureLevel } from '../engine/playerFuture';
 import { paymentDate, payments, pendingAddOns } from '../engine/payments';
 import { getPlayerReleaseClauseJt, returnLoanPlayer, triggerLoanBuyout } from '../engine/transferEngine';
 import { scoutOvrText } from './components/scoutDisplay';
+import { renderOfferLetter, renderRumourLetter, renderRumourList, renderSquadQuestion } from './dramaView';
 import { bidFeelings, renderFutureLetter, renderPromiseList } from './futureView';
 import { roleTag } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
@@ -130,14 +132,15 @@ export function renderDealCard(d: TransferDeal): string {
 
   let actions = '';
   if (isOpen(d)) {
-    const stop = btn('deal-end', out ? L('Tolak', 'Refuse') : L('Akhiri pembicaraan', 'End the talks'), false, 'x');
+    const stop = btn('deal-end', d.rivalClub && !out ? L('Mundur dari perebutan', 'Drop out') : out ? L('Tolak', 'Refuse') : L('Akhiri pembicaraan', 'End the talks'), false, 'x');
     if (out && d.stage === 'CLUB_REPLY') {
       actions = `${btn('deal-accept-bid', L('Terima', 'Accept'), true)}
+        ${d.rivalClub && !d.auction ? btn('deal-auction', L('Adu penawaran', 'Ask both for their best'), false, 'swap') : ''}
         ${d.patience > 0 ? btn('deal-open-counter', L('Tawar balik', 'Counter'), false, 'edit') : ''}
         ${d.playerView ? '' : btn('deal-ask', L('Tanya pemainnya', 'Ask the player'), false, 'message')}
         ${stop}`;
     } else if (d.stage === 'CLUB_REPLY') {
-      actions = `${d.counter ? btn('deal-accept-counter', L('Setujui syarat mereka', 'Agree to their terms'), true) : ''}
+      actions = `${d.counter ? btn('deal-accept-counter', d.rivalClub ? L(`Naikkan ke ${fmtJt(d.counter.feeJt)}`, `Raise to ${fmtJt(d.counter.feeJt)}`) : L('Setujui syarat mereka', 'Agree to their terms'), true) : ''}
         ${btn('deal-revise', L('Ubah tawaran', 'Change the offer'), !d.counter, 'edit')} ${stop}`;
     } else if (d.stage === 'PLAYER_TERMS') {
       actions = `${btn('deal-contract', L('Tawarkan kontrak', 'Offer a contract'), true, 'fileText')} ${stop}`;
@@ -167,7 +170,7 @@ export function renderDealCard(d: TransferDeal): string {
             </div>`
           : d.clubId === 'LFT'
             ? ''
-            : `<h3 class="lbl-sm">${out ? (d.stage === 'CLUB_WAIT' ? L('Syarat yang kita minta', 'What we asked for') : L('Tawaran mereka', 'Their offer')) : d.counter && d.stage === 'CLUB_REPLY' ? L('Syarat yang mereka minta', 'What they ask for') : L('Tawaran kita', 'Our offer')}</h3>
+            : `<h3 class="lbl-sm">${out ? (d.stage === 'CLUB_WAIT' ? L('Syarat yang kita minta', 'What we asked for') : L('Tawaran mereka', 'Their offer')) : d.counter && d.stage === 'CLUB_REPLY' ? (d.rivalClub ? L('Yang dibutuhkan untuk unggul', 'What it takes to lead') : L('Syarat yang mereka minta', 'What they ask for')) : L('Tawaran kita', 'Our offer')}</h3>
               ${paymentPlan(shown, p, seller, buyer)}`
       }
       ${
@@ -185,6 +188,7 @@ export function renderDealCard(d: TransferDeal): string {
           ? `<p class="deal-note">${L(`${d.rivalBid.clubName} menawarinya gaji ${fmtJt(d.rivalBid.wageJt)} per bulan.`, `${d.rivalBid.clubName} offer him ${fmtJt(d.rivalBid.wageJt)} a month.`)}</p>`
           : ''
       }
+      ${out && d.rivalClub && isOpen(d) ? `<p class="deal-note">${L(`${d.rivalClub.clubName} juga berminat. Adu penawaran biasanya menaikkan harga, tetapi salah satu bisa mundur.`, `${d.rivalClub.clubName} are interested too. Asking both for their best usually raises the price, but one may walk away.`)}</p>` : ''}
       ${moveViewLine(d)}
       ${bidFeelings(d)}
       ${actions ? `<div class="nm-actions deal-actions">${actions}</div>` : ''}
@@ -206,6 +210,9 @@ function renderLoanCard(playerId: string): string {
 /** What belongs under a letter: a deal to answer or a loan to decide on. */
 export function renderLetterActions(m: InboxMessage): string {
   if (m.loanPlayerId) return renderLoanCard(m.loanPlayerId);
+  if (m.squadQuestionId) return renderSquadQuestion(m.squadQuestionId);
+  if (m.rumourId) return renderRumourLetter(m.rumourId);
+  if (m.offerPlayerId) return renderOfferLetter(m.offerPlayerId);
   if (m.futurePlayerId) return renderFutureLetter(m.futurePlayerId);
   const d = getDeal(m.dealId);
   return d ? renderDealCard(d) : '';
@@ -511,7 +518,7 @@ export function renderWindowNews(): string {
     title: L('Kabar bursa transfer', 'Transfer news'),
     iconName: 'swap',
     size: 'full',
-    body: os.newsFeed.length ? newsList(os.newsFeed) : renderTileEmpty(L('Belum ada perpindahan pemain.', 'No moves yet.'))
+    body: os.newsFeed.length || os.rumours?.length ? `${renderRumourList()}${os.newsFeed.length ? `<h3 class="lbl-sm window-news-head">${L('Perpindahan dan tawaran', 'Moves and bids')}</h3>${newsList(os.newsFeed)}` : ''}` : renderTileEmpty(L('Belum ada perpindahan pemain.', 'No moves yet.'))
   });
 }
 
@@ -615,6 +622,10 @@ export function initTransferBindings(): void {
       const d = getDeal(id(el));
       if (!d || !confirm(L(`Jual ${d.playerName} ke ${d.clubName} dengan biaya ${fmtJt(d.terms.feeJt)}?`, `Sell ${d.playerName} to ${d.clubName} for ${fmtJt(d.terms.feeJt)}?`))) return;
       afterCard(el, acceptBid(d.id), d.id);
+    },
+    'deal-auction': (el) => {
+      startAuction(id(el));
+      afterCard(el, { ok: true, msg: '' }, id(el));
     },
     'deal-ask': (el) => {
       askPlayer(id(el));

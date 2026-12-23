@@ -98,6 +98,7 @@ import {
   simulateSeries
 } from './team';
 import { onSeasonEnd, resetFutures, tickFutures } from './playerFuture';
+import { tickSquadQuestions } from './squadQuestions';
 import { settleAddOns, processPayments } from './payments';
 import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
 import { startSeasonStaff } from './staff';
@@ -150,6 +151,8 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   STATE.inbox = [];
   STATE.promises = [];
   STATE.managerTrust = null;
+  STATE.squadQuestions = [];
+  STATE.rumourRecord = {};
   STATE.media = null;
   STATE.matchLog = [];
   resetNarrative();
@@ -610,6 +613,7 @@ function nextDay(): void {
   STATE.calDay++;
   processPayments();
   tickFutures();
+  tickSquadQuestions();
   const season = STATE.seasonNum || 18;
   const cal = getSeasonCalendar(season);
   if (STATE.calDay === 7 && STATE.preSeasonCup && STATE.preSeasonCup.status !== 'COMPLETED') simPreSeasonCup(true);

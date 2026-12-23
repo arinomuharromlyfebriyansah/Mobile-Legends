@@ -11,6 +11,9 @@ import { calcExpectedWageJt, calcMarketValueJt, ensureClubFinances, fmtJt, recor
 import { sendLetter } from './inboxVoice';
 import { collectSellOn, processPayments } from './payments';
 import { forgetFuture, onWindowClosed, tickFutures, windowAmbitions } from './playerFuture';
+import { runDeadlineDay, windowReport } from './deadlineDay';
+import { tickRumours } from './rumours';
+import { tickSquadQuestions } from './squadQuestions';
 import { scoutTick } from './scouting';
 import { formatDate, getSeasonCalendar } from './seasonCalendar';
 import { staffDailyTick } from './staff';
@@ -322,6 +325,11 @@ export function returnLoanPlayer(playerId: string): void {
   requestRender();
 }
 
+/** Already changed clubs in this window. */
+export function justMoved(p: Player): boolean {
+  return Boolean(STATE.offSeason && p.movedFor === STATE.offSeason.toSeason);
+}
+
 export function movePlayerToAiClub(p: Player, clubId: string, wageJt: number, role: SquadRoleType): void {
   const club = getS18ClubProfile(clubId);
   p.clubId = club.orgId;
@@ -331,6 +339,7 @@ export function movePlayerToAiClub(p: Player, clubId: string, wageJt: number, ro
   p.orgColor = club.color;
   p.tier = 'MPL';
   p.transferListed = false;
+  p.movedFor = STATE.offSeason?.toSeason;
   forgetFuture(p);
   if (p.contract) {
     p.contract.wageMonthlyIDR = wageJt * 1_000_000;
@@ -365,7 +374,9 @@ function runAiMarketDay(os: OffSeasonState): void {
   const rng = STATE.rng;
   let total = 0;
   for (let d = 1; d <= os.maxDays; d++) total += dayWeight(os, d);
-  let expected = (leagueTarget(os) * dayWeight(os, os.day)) / total;
+  // Moves the press announced and races we lost belong to the same total
+  const announced = (os.rumours ?? []).filter((r) => r.real && !r.ours && r.status !== 'DROPPED').length + (os.racesLost ?? 0);
+  let expected = (Math.max(1, leagueTarget(os) - announced) * dayWeight(os, os.day)) / total;
   while (expected > 0) {
     if (rng() < expected) {
       const clubs = S18_CLUBS.map((c) => c.orgId)
@@ -393,7 +404,7 @@ function signOutsider(orgId: string): boolean {
   const affiliated = new Set(MDL_CLUBS.filter((m) => m.parentOrgId && m.parentOrgId !== orgId).map((m) => m.id));
   const pick = STATE.worldPlayers
     .filter((p) => {
-      if (taken.has(p.id) || p.clubId === orgId || p.role !== weakest.role || affiliated.has(p.clubId ?? '')) return false;
+      if (taken.has(p.id) || justMoved(p) || p.clubId === orgId || p.role !== weakest.role || affiliated.has(p.clubId ?? '')) return false;
       if ((p.nationality ?? 'ID') !== 'ID' && foreignCount >= 2) return false;
       if (p.tier === 'LFT') return p.rating >= weakest.ovr;
       if (p.tier === 'MPL') return Boolean(p.transferListed && p.rating >= weakest.ovr && p.clubId && clubMoves(p.clubId).out < moveLimits(p.clubId).out);
@@ -427,12 +438,15 @@ export function advanceOffSeasonDay(silent = false): void {
   if (scoutDayAt(os, os.day) > scoutDayAt(os, os.day - 1)) scoutTick(7);
   processPayments();
   tickFutures();
+  tickSquadQuestions();
   tickDeals();
   if (!os.seasonReady) {
+    tickRumours();
     runAiMarketDay(os);
     maybeReceiveBid();
   }
   if (os.day === os.maxDays && os.maxDays > 1) {
+    runDeadlineDay();
     sendLetter('window_last', {
       category: 'TRANSFER',
       facts: { talks: activeDeals().length > 0 },
@@ -458,6 +472,7 @@ export function closeWindow(): void {
   if (!os) return;
   os.loanReviews.filter((r) => !r.resolved).forEach((r) => returnLoanPlayer(r.playerId));
   closeAllDeals();
+  windowReport();
   onWindowClosed(os.toSeason);
   STATE.offSeason = null;
 }

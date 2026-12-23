@@ -138,6 +138,7 @@ export function forgetFuture(p: Player): void {
 /** A new club: old players and old promises are someone else's business. */
 export function resetFutures(): void {
   STATE.promises = [];
+  STATE.squadQuestions = [];
   STATE.worldPlayers.forEach((p) => (p.unrest = undefined));
 }
 
@@ -275,6 +276,12 @@ function excusePromise(x: PlayerPromise): void {
   drop(x);
   const p = STATE.roster.find((r) => r?.id === x.playerId);
   if (p) promiseLetter(p, x, 'promise_excused', false);
+}
+
+/** Promise a player a signing of this level before the window closes. */
+export function promiseSigning(p: Player, need: number): void {
+  if (promiseOf(p.id)) return;
+  promises().push({ id: `PROM_${STATE.seasonNum}_${today()}_${p.id}`, kind: 'STRENGTHEN', playerId: p.id, playerName: p.baseName, madeOn: today(), dueOn: null, season: STATE.seasonNum || 18, need, tried: 0, grace: false });
 }
 
 /** A signing may be the reinforcement somebody was promised. */

@@ -554,8 +554,68 @@ export interface TransferDeal {
   /** Why the last answer was not a yes. */
   noteId: string;
   noteEn: string;
+  /** Another club that bids for the same player. */
+  rivalClub?: RivalClub | null;
+  /** Whether a rival joins is decided only once. */
+  raced?: boolean;
+  /** Both clubs have been asked for their best offer. */
+  auction?: boolean;
   /** The player's opinion about the move, once asked. */
   playerView?: string;
+}
+
+export interface RivalClub {
+  clubId: string;
+  clubName: string;
+  /** What their bid is worth today. */
+  valueJt: number;
+  limitJt: number;
+  raises: number;
+}
+
+export interface TransferRumour {
+  id: string;
+  /** Day of the window. */
+  day: number;
+  playerId: string;
+  playerName: string;
+  clubId: string;
+  clubName: string;
+  outlet: string;
+  /** About one of our own players. */
+  ours: boolean;
+  /** Hidden from the user until it is settled. */
+  real: boolean;
+  dueDay: number;
+  status: 'OPEN' | 'TRUE' | 'FALSE' | 'DROPPED';
+  denied: boolean;
+  effect?: 'TEMPTED' | 'PLEASED';
+  textId: string;
+  textEn: string;
+}
+
+export type SquadAnswer = 'REINVEST' | 'HIS_WISH' | 'REPLACEMENT' | 'OWN_IT' | 'END_TALK';
+
+/** A teammate asks why a good player was sold. */
+export interface SquadQuestion {
+  id: string;
+  askerId: string;
+  askerName: string;
+  soldId: string;
+  soldName: string;
+  soldRole: Role;
+  soldOvr: number;
+  clubName: string;
+  /** The sold player wanted to go. */
+  willing: boolean;
+  /** Absolute day. */
+  dueOn: number;
+  answer?: SquadAnswer;
+  good?: boolean;
+  coachText?: string;
+  replyText?: string;
+  effects?: string[];
+  ignored?: boolean;
 }
 
 export type UnrestCause = 'BID_REJECTED' | 'BID_IGNORED' | 'LISTED' | 'BIGGER_CLUB' | 'PROMISE_BROKEN';
@@ -657,6 +717,13 @@ export interface OffSeasonState {
   /** Signings and departures per AI club, to keep squads recognisable. */
   clubMoves: Record<string, { in: number; out: number }>;
   bidsReceived: number;
+  rumours?: TransferRumour[];
+  /** Mainstays we sold in this window. */
+  starsSold?: number;
+  /** Players other clubs offered cheaply on deadline day. */
+  bargains?: string[];
+  /** Players other clubs won in a race against us. */
+  racesLost?: number;
 }
 
 /** Backroom staff & facilities (engine/staff.ts) */
@@ -712,6 +779,10 @@ export interface InboxMessage {
   loanPlayerId?: string;
   /** Player whose future can be discussed from the letter. */
   futurePlayerId?: string;
+  squadQuestionId?: string;
+  rumourId?: string;
+  /** Player of another club on offer. */
+  offerPlayerId?: string;
 }
 
 export interface MdlTeamStanding {
@@ -878,6 +949,8 @@ export interface Player {
   statsS18?: PlayerSeasonStats;
   transferListed?: boolean;
   unrest?: PlayerUnrest;
+  /** Season for which he last changed clubs in a window: one move per window. */
+  movedFor?: number;
   /** Sold against his will: he does not come back to that club before the season given. */
   grudge?: { clubId: string; untilSeason: number };
   /** Share of the next sale's profit owed to a former club. */
@@ -1663,6 +1736,9 @@ export interface GameState {
   promises: PlayerPromise[];
   /** Promises to players over the whole career: players talk. */
   managerTrust: { kept: number; broken: number } | null;
+  squadQuestions: SquadQuestion[];
+  /** How often each outlet's transfer rumours came true. */
+  rumourRecord: Record<string, { right: number; wrong: number }>;
   inbox: InboxMessage[];
   inboxFilter: InboxCategory;
   mdlLeague: MdlLeagueState | null;

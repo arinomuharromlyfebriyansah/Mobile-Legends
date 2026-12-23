@@ -10,7 +10,7 @@ const chatText = await import(SRC + '/data/text/chat.ts');
 const talkText = await import(SRC + '/data/text/talks.ts');
 const { TRAINING_NOTES } = await import(SRC + '/data/text/training.ts');
 const { LIVE_LINES, LIVE_PAIRS } = await import(SRC + '/data/text/live.ts');
-const { CONVINCE_LINES } = await import(SRC + '/data/text/future.ts');
+const { CONVINCE_LINES, SQUAD_ANSWERS, RUMOUR_LINES } = await import(SRC + '/data/text/future.ts');
 const newsText = await import(SRC + '/data/text/news.ts');
 const tactics = await import(SRC + '/data/tactics.ts');
 const chat = await import(SRC + '/engine/playerChat.ts');
@@ -45,7 +45,7 @@ const addRaw = (id: string, raw: string[], oppNeedsFact: boolean): void => {
 const walk = (id: string, o: any, opp: boolean): void => { if (Array.isArray(o)) addRaw(id, o, opp); else for (const [k, v] of Object.entries(o)) walk(`${id}.${k}`, v, opp); };
 walk('coach', chatText.COACH_LINES, true); walk('reply', chatText.PLAYER_REPLIES, true); walk('shared', chatText.SHARED_REPLIES, true);
 walk('talk', talkText.TALK_LINES, false); walk('react', talkText.TALK_REACTIONS, false); walk('private', talkText.PRIVATE_REACTIONS, false);
-addRaw('training', TRAINING_NOTES, true); walk('future', CONVINCE_LINES, false);
+addRaw('training', TRAINING_NOTES, true); walk('future', CONVINCE_LINES, false); walk('squad', SQUAD_ANSWERS, false); walk('rumour', RUMOUR_LINES, false);
 walk('live', LIVE_LINES, false); walk('pair', LIVE_PAIRS, false); walk('news', newsText.NEWS, false); walk('fans', newsText.FAN_VOICES, false); walk('fansq', newsText.FAN_ON_QUOTES, false);
 for (const l of lines) if (l.id.startsWith('lint.news.') && l.text.split(' | ').length !== 2) { console.log(`LINT ${l.id}: needs "judul | isi"`); process.exitCode = 1; }
 

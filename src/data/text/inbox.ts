@@ -175,6 +175,94 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { when: 'trait=LOYAL', title: 'Aku mengira ini rumah', body: 'Aku membayangkan pensiun dengan jersey ini. Sekarang aku mengemasi loker untuk pindah ke {klub}. Aku butuh waktu lama untuk memaafkan ini.' }
     ]
   },
+  squad_question: {
+    sender: 'player',
+    lines: [
+      { title: 'Kenapa {rekan} pergi?', body: 'Kami baru tahu {rekan} pindah ke {klub}. Dia bagian penting dari cara kami bermain. Aku bertanya mewakili beberapa orang di ruang ganti: apa rencana Coach sekarang?' },
+      { title: 'Soal {rekan}', body: 'Kursi {rekan} kosong di latihan pagi ini, dan tidak ada yang menjelaskan apa pun. Aku lebih suka mendengarnya dari Coach daripada dari media.' },
+      { when: 'forced', title: '{rekan} tidak ingin pergi', body: 'Aku berbicara dengan {rekan} sebelum dia berangkat ke {klub}. Dia ingin bertahan, Coach. Sekarang yang lain bertanya siapa berikutnya.' },
+      { when: 'second', title: 'Satu lagi pergi', body: 'Belum lama kami kehilangan satu pemain, sekarang {rekan}. Sulit meyakinkan yang lain bahwa tim ini masih mengejar sesuatu. Tolong jelaskan arahnya.' },
+      { when: 'trait=LEADER', title: 'Ruang ganti butuh jawaban', body: 'Aku bisa menenangkan yang lain untuk sehari, bukan untuk sebulan. {rekan} pergi ke {klub}, dan mereka menunggu alasannya. Apa yang boleh kusampaikan?' },
+      { when: 'trait=AMBITIOUS', title: 'Apakah kita masih mengejar piala?', body: '{rekan} salah satu alasan aku percaya pada tim ini. Tanpa dia, aku ingin tahu apakah target kita masih sama.' },
+      { when: 'trait=SENSITIVE', title: 'Aku kehilangan teman', body: 'Aku duduk di sebelah {rekan} setiap hari. Mungkin ini hal biasa bagi klub. Bagiku tidak. Bisakah Coach menjelaskan kenapa harus dia?' }
+    ]
+  },
+  squad_ignored: {
+    sender: 'assistant',
+    lines: [
+      { title: '{pemain} tidak mendapat jawaban', body: '{pemain} bertanya tentang {rekan}, dan sampai hari ini belum ada penjelasan. Yang lain mulai membuat penjelasan sendiri, dan versinya tidak menguntungkan Coach.' },
+      { title: 'Diam juga sebuah jawaban', body: 'Aku mendengar pembicaraan di ruang makan. {pemain} berhenti menunggu penjelasan soal {rekan}. Suasananya tidak rusak, tetapi terasa lebih dingin.' }
+    ]
+  },
+  rumour_ours: {
+    sender: 'pr',
+    lines: [
+      { title: '{media} menyebut nama {pemain}', body: '{media} menulis bahwa {klub} memantau {pemain}. Belum ada yang menghubungi kita. Coach bisa membantahnya di depan media atau membiarkannya lewat.' },
+      { title: 'Kabar soal {pemain} dan {klub}', body: 'Teleponku berdering sejak pagi karena tulisan {media}. Mereka bilang {klub} tertarik pada {pemain}. Aku tidak tahu seberapa benar kabar ini.' },
+      { when: 'again>=1', title: '{pemain} lagi', body: 'Nama {pemain} muncul lagi di {media}, kali ini dengan {klub}. Bila kita diam terus, orang akan menganggapnya benar.' }
+    ]
+  },
+  club_war: {
+    sender: 'finance',
+    lines: [
+      { title: '{saingan} masuk ke perebutan {pemain}', body: '{klub} sudah hampir setuju ketika {saingan} menelepon dengan angka yang lebih tinggi. Kita diberi waktu singkat untuk menjawab. Bila kita mundur, {pemain} pergi ke sana.' },
+      { title: 'Kita tidak sendirian mengejar {pemain}', body: '{klub} dengan senang hati memberi tahu bahwa {saingan} juga menawar {pemain}. Angkanya ada di bawah. Kita bisa menaikkan tawaran atau membiarkannya.' },
+      { when: 'more', title: '{saingan} menaikkan tawaran lagi', body: 'Aku mengira {saingan} akan berhenti. Ternyata belum. {klub} menunggu jawaban kita soal {pemain}, dan harganya sudah tidak murah. Pikirkan batas kita sebelum menjawab.' }
+    ]
+  },
+  war_won: {
+    sender: 'finance',
+    lines: [
+      { title: '{saingan} mundur, {pemain} mau bicara', body: '{saingan} menyerah setelah tawaran terakhir kita. {klub} sudah setuju, jadi tinggal kontrak {pemain} yang perlu disepakati.' },
+      { title: 'Perebutan {pemain} selesai', body: 'Telepon dari {klub} akhirnya membawa kabar baik. {saingan} tidak menawar lagi. Sekarang kita bisa berbicara dengan {pemain}.' }
+    ]
+  },
+  war_lost: {
+    sender: 'finance',
+    lines: [
+      { title: '{pemain} pergi ke {saingan}', body: '{saingan} menang dalam perebutan {pemain}. {klub} tidak menunggu lebih lama. Uang kita masih utuh, dan masih ada nama lain.' },
+      { title: '{saingan} lebih cepat', body: '{pemain} sudah berfoto dengan jersey {saingan}. Aku tidak menyesal kita berhenti di angka itu, tetapi rasanya tetap tidak enak.' }
+    ]
+  },
+  auction_result: {
+    sender: 'finance',
+    lines: [
+      { title: 'Penawaran terbaik untuk {pemain}', body: 'Kedua klub mengirim angka terakhir. {klub} menang atas {saingan}. Tidak ada ruang untuk menawar lagi, jadi tinggal diterima atau ditolak.' },
+      { when: 'scared', title: '{saingan} tidak suka diadu', body: 'Begitu mendengar ada klub lain, {saingan} menutup telepon. Untungnya {klub} masih memegang tawaran awal mereka untuk {pemain}.' }
+    ]
+  },
+  deadline_bid: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} panik dan menelepon', body: 'Bursa ditutup malam ini, dan {klub} belum mendapat pemain yang mereka cari. Mereka menawar {pemain} jauh di atas harga biasa, dibayar penuh. Jawabannya harus hari ini.' },
+      { title: 'Telepon larut dari {klub}', body: '{klub} kehilangan incaran utamanya siang tadi. Sekarang mereka menginginkan {pemain} dan tidak lagi memikirkan harga. Mencari pengganti dalam beberapa jam akan sulit, jadi pertimbangkan baik-baik.' }
+    ]
+  },
+  deadline_bargain: {
+    sender: 'scout',
+    lines: [
+      { title: '{klub} ingin melepas {pemain} hari ini', body: '{klub} kelebihan pemain dan ingin {pemain} pergi sebelum tengah malam. Harganya turun banyak. Aku sudah menonton beberapa laganya, dan dia layak dipertimbangkan.' },
+      { title: 'Peluang di jam terakhir', body: 'Agen {pemain} menelepon langsung. {klub} mau menerima tawaran yang pekan lalu pasti mereka tolak. Peluang ini hilang bersama bursanya malam ini.' }
+    ]
+  },
+  window_closed: {
+    sender: 'finance',
+    lines: [
+      { title: 'Bursa sudah ditutup', body: 'Roster sudah dikunci. Di bawah ini ringkasan keluar masuk pemain kita, juga langkah klub lain yang perlu diperhatikan.' },
+      { when: 'quiet', title: 'Bursa yang tenang untuk kita', body: 'Kita menutup bursa dengan skuad yang sama. Klub lain tidak diam. Langkah mereka ada di bawah.' },
+      { when: 'sold', title: 'Lebih banyak yang pergi', body: 'Kas kita lebih sehat, tetapi ruang gantinya lebih sepi. Ringkasan bursa ada di bawah. Pemain akademi mungkin perlu mulai bersiap.' },
+      { when: 'bought', title: 'Wajah baru di ruang ganti', body: 'Bursa ditutup dan skuad kita bertambah kuat di atas kertas. Sekarang tugas Coach membuat mereka bermain sebagai satu tim.' }
+    ]
+  },
+  ex_meeting: {
+    sender: 'analyst',
+    lines: [
+      { title: '{pemain} menunggu laga ini', body: 'Besok kita bertemu {lawan}, dan {pemain} ada di sana. Dia pergi dari sini bukan karena keinginannya. Pemain seperti itu biasanya tampil di atas kemampuan biasa.' },
+      { title: 'Mantan yang belum lupa', body: '{pemain} mengenal kebiasaan kita lebih baik daripada siapa pun di {lawan}. Menurutku dia akan bermain untuk membuktikan sesuatu. Kita perlu rencana khusus untuknya.' },
+      { when: 'prevLost', title: '{pemain} sudah menang sekali', body: 'Pertemuan terakhir dengan {lawan} berakhir buruk, dan {pemain} menikmatinya. Jangan beri dia awal yang nyaman kali ini.' },
+      { when: 'many', title: 'Lebih dari satu wajah lama', body: '{lawan} diperkuat beberapa mantan pemain kita, termasuk {pemain}. Mereka pergi dengan perasaan yang belum selesai. Laga ini akan terasa pribadi.' }
+    ]
+  },
   new_hero: {
     sender: 'assistant',
     lines: [
@@ -448,7 +536,8 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { title: 'Tawaran untuk {pemain}', body: '{klub} menghubungi kami soal {pemain}. Angkanya layak dipertimbangkan. Sebelum memutuskan, mungkin ada baiknya menanyakan pendapat pemainnya lebih dulu.' },
       { when: 'mainstay', title: '{klub} mengincar pemain kunci', body: '{klub} menawar {pemain}. Aku tahu jawabannya mungkin tidak. Tetap saja, tawaran sebesar ini harus Coach lihat sendiri.' },
       { when: 'listed', title: 'Ada peminat untuk {pemain}', body: '{pemain} sudah kita tawarkan, dan {klub} yang pertama kali menelepon dengan angka yang masuk akal. Mereka tahu kita ingin menjual, jadi jangan heran bila harganya agak ditekan.' },
-      { when: 'back', title: '{klub} kembali untuk {pemain}', body: '{klub} belum menyerah. Setelah ditolak, mereka kembali dengan tawaran yang lebih besar untuk {pemain}. Menurutku mereka tidak akan datang untuk ketiga kalinya.' }
+      { when: 'back', title: '{klub} kembali untuk {pemain}', body: '{klub} belum menyerah. Setelah ditolak, mereka kembali dengan tawaran yang lebih besar untuk {pemain}. Menurutku mereka tidak akan datang untuk ketiga kalinya.' },
+      { when: 'second', title: 'Dua klub menginginkan {pemain}', body: '{klub} mengirim tawaran untuk {pemain}, dan {saingan} juga sudah bertanya soal harganya. Kita bisa meminta keduanya memberi penawaran terbaik.' }
     ]
   },
   bid_agreed: {

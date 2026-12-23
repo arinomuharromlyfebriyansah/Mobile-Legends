@@ -6300,6 +6300,38 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 }
 
 .talk-effects {
-  margin: 0;
+  margin: 10px 0 0;
   padding: 0;
+}
+
+/* ===== Rumours ===== */
+.rumour-list {
+  display: grid;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.rumour-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rumour-source {
+  grid-column: 1 / -1;
+  font-size: var(--fs-small);
+}
+
+/* The card belongs right under its letter, not at the bottom of the pane */
+.inbox-detail-body:has(~ .deal-card),
+.inbox-chips:has(~ .deal-card) {
+  flex: 0 0 auto;
+}
+
+.inbox-detail-pane > .deal-card {
+  flex: 1 0 auto;
 }

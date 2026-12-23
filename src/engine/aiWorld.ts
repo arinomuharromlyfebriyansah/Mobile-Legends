@@ -12,7 +12,7 @@ import { applyChemDelta } from './lockerRoom';
 import { styleBonusFor } from './team';
 import { activeDeals } from './deals';
 import { collectSellOn } from './payments';
-import { addTransferNews, clubMoves, moveLimits } from './transferEngine';
+import { addTransferNews, clubMoves, justMoved, moveLimits } from './transferEngine';
 
 /**
  * Living AI world (in addition to aiClubs.ts dynamics):
@@ -343,8 +343,13 @@ export function clubAppeal(orgId: string): number {
  * Squads are topped up at season launch.
  */
 export function tryInterClubMove(buyerId: string): boolean {
-  if (!isCareer() || !STATE.offSeason || mplOf(buyerId).length >= MAX_SQUAD) return false;
-  const rng = STATE.rng;
+  const p = findInterClubMove(buyerId);
+  return Boolean(p && STATE.rng() < sellProbability(p, buyerId) && completeInterClubMove(p, buyerId));
+}
+
+/** The player this club would go for now, if he is willing to come. */
+export function findInterClubMove(buyerId: string): Player | null {
+  if (!isCareer() || !STATE.offSeason || mplOf(buyerId).length >= MAX_SQUAD) return null;
   const taken = new Set([...userOwnedIds(), ...activeDeals().map((d) => d.playerId)]);
   const buyerAppeal = clubAppeal(buyerId);
   const starters = getClubRosterFromWorld(STATE.worldPlayers, buyerId).slice(0, 5);
@@ -352,7 +357,7 @@ export function tryInterClubMove(buyerId: string): boolean {
   let best: { p: Player; gain: number; sellerId: string } | null = null;
   starters.forEach((s) => {
     STATE.worldPlayers.forEach((p) => {
-      if (p.tier !== 'MPL' || p.role !== s.role || taken.has(p.id)) return;
+      if (p.tier !== 'MPL' || p.role !== s.role || taken.has(p.id) || justMoved(p)) return;
       const sellerId = p.clubId ?? '';
       if (sellerId === buyerId || sellerId === STATE.config.franchiseId || clubMoves(sellerId).out >= moveLimits(sellerId).out) return;
       if (!foreignOk && isForeign(p)) return;
@@ -362,21 +367,30 @@ export function tryInterClubMove(buyerId: string): boolean {
       if (!best || gain > best.gain) best = { p, gain, sellerId };
     });
   });
-  if (!best) return false;
+  if (!best) return null;
   const { p, sellerId } = best as { p: Player; gain: number; sellerId: string };
   // Player willingness: only to an equally/more appealing club; ambition amplifies the pull of success
   const appealGap = buyerAppeal - clubAppeal(sellerId);
   const willing = appealGap >= -2 + ((p.ambition ?? 5) >= 8 ? -2 : 0) || (p.contract?.seasonsLeft ?? 2) <= 1;
-  if (!willing) return false;
+  return willing ? p : null;
+}
+
+function sellProbability(p: Player, buyerId: string): number {
+  const sellerId = p.clubId ?? '';
+  const appealGap = clubAppeal(buyerId) - clubAppeal(sellerId);
   // Seller: easier with cover in that role, or when the player is about to expire
   const cover = mplOf(sellerId).some((x) => x.id !== p.id && x.role === p.role && x.rating >= p.rating - 6);
-  const sellProb = (cover ? 0.55 : 0.2) + ((p.contract?.seasonsLeft ?? 2) <= 1 ? 0.25 : 0) + clamp(appealGap * 0.02, -0.1, 0.15);
-  if (rng() > sellProb) return false;
+  return (cover ? 0.55 : 0.2) + ((p.contract?.seasonsLeft ?? 2) <= 1 ? 0.25 : 0) + clamp(appealGap * 0.02, -0.1, 0.15);
+}
+
+export function completeInterClubMove(p: Player, buyerId: string): boolean {
+  const sellerId = p.clubId ?? '';
   const fromName = getS18ClubProfile(sellerId).name;
   const buyer = getS18ClubProfile(buyerId);
   const fee = calcMarketValueJt(p);
   collectSellOn(p, fee);
   assignToAiClub(p, buyerId, 'STARTER');
+  p.movedFor = STATE.offSeason?.toSeason;
   clubMoves(buyerId).in++;
   clubMoves(sellerId).out++;
   addTransferNews(

@@ -68,6 +68,8 @@ export const STATE: GameState = {
   narrative: null,
   promises: [],
   managerTrust: null,
+  squadQuestions: [],
+  rumourRecord: {},
   inbox: [],
   inboxFilter: 'ALL',
   mdlLeague: null,

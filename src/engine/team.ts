@@ -24,6 +24,7 @@ import { getAiSideMods } from './aiClubs';
 import { aiMatchStance, recordAiPlayerGame } from './aiWorld';
 import { attributeEdge, buildTeamPerfProfile, getMatchStarters, quickSimGameRating } from './playerPerformance';
 import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio } from './ovr';
+import { exPlayerEdge, exPlayersOf } from './exPlayers';
 import { instructionEdge, targetEdge, teamInstructions } from './playerInstructions';
 import { recordMatchLog } from './matchAnalysis';
 
@@ -335,6 +336,9 @@ export function simulateSeries(
   // AI coach may set up to counter the user's habitual stance (engine/aiWorld.ts)
   const userOpp = teamA.isUser ? teamB : teamB.isUser ? teamA : null;
   const aiRead = userOpp && !userOpp.isUser ? aiMatchStance(userOpp) : null;
+  // Former players of ours with something to prove (engine/exPlayers.ts)
+  const exEdge = userOpp ? exPlayerEdge(userOpp) : 0;
+  const exNote = exEdge && userOpp ? L(`${exPlayersOf(userOpp).map((p) => p.baseName).join(', ')} tampil lebih kuat melawan mantan klubnya`, `${exPlayersOf(userOpp).map((p) => p.baseName).join(', ')} raised his game against his old club`) : '';
   // Player instructions (engine/playerInstructions.ts): user's choices vs AI auto-fit
   const stanceOf = (tm: Team): TacticalStyle => (tm.isUser ? STATE.stance : tm === userOpp && aiRead ? aiRead.style : tm.style || 'BALANCED');
   const instrA = teamInstructions(teamA, stanceOf(teamA));
@@ -397,12 +401,22 @@ export function simulateSeries(
       powA += am.mod;
       if (teamB.isUser) fAiMods = am.mod;
       if (teamB.isUser) triggers.push(...am.triggers);
+      if (teamB.isUser && exEdge) {
+        powA += exEdge;
+        fAiMods += exEdge;
+        triggers.push(exNote);
+      }
     }
     if (!teamB.isUser) {
       const bm = getAiSideMods(teamB, teamA.isUser ? userRR : teamA.roleRatings, powA, context, isDecider);
       powB += bm.mod;
       if (teamA.isUser) fAiMods = bm.mod;
       if (teamA.isUser) triggers.push(...bm.triggers);
+      if (teamA.isUser && exEdge) {
+        powB += exEdge;
+        fAiMods += exEdge;
+        triggers.push(exNote);
+      }
     }
     if (!teamA.isUser && !teamB.isUser) powA += getTacticalMatchup(teamA.style || 'BALANCED', teamB.style || 'BALANCED').bonus;
 

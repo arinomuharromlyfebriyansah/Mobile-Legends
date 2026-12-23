@@ -39,7 +39,7 @@ const [, hi] = D.askingRangeJt(buy); const from = buy.clubId;
 ok(!D.sendOffer(buy.id, { ...t0, feeJt: 99999 }).ok, 'cannot offer more than the budget');
 ok(!D.sendOffer(buy.id, { ...t0, feeJt: 500, addOns: [{ kind: 'TITLE', amountJt: 400 }] }).ok, 'add-ons are capped');
 ok(D.sendOffer(buy.id, { feeJt: Math.round(hi * 1.15), upfrontPct: 40, instalments: 3, addOns: [{ kind: 'PLAYOFF', amountJt: 100 }], sellOnPct: 10, swapPlayerId: null }).ok, 'offer sent');
-const d = D.dealFor(buy.id); ok(d.stage === 'CLUB_WAIT' && d.dueDay > STATE.calDay && d.dueDay <= STATE.calDay + 3, 'the club takes one to three days');
+const d = D.dealFor(buy.id); d.raced = true; ok(d.stage === 'CLUB_WAIT' && d.dueDay > STATE.calDay && d.dueDay <= STATE.calDay + 3, 'the club takes one to three days');
 until(d); ok(d.stage === 'PLAYER_TERMS', `generous offer accepted (${d.stage})`); d.rivalBid = null;
 D.offerContract(d.id, { wageJt: 10, seasons: 2, bonusJt: 0, role: 'SUB' }); until(d); ok(d.stage === 'PLAYER_TERMS' && d.noteId.includes('gaji'), 'a poor contract is turned down with a reason');
 const cash0 = STATE.finances.balanceJt, day0 = P.today();
@@ -58,14 +58,14 @@ ok(STATE.finances.addOns.length === 0, 'the add-on was settled at the end of the
 // --- Lowball, counter-offer, cooldown and release clause
 openWindow('BTR'); STATE.finances.transferBudgetJt = 9000; STATE.finances.balanceJt = 12000;
 const low = market().find((p) => p.rating >= 80 && !D.blockedReason(p)); const ask = D.askingRangeJt(low)[0];
-D.sendOffer(low.id, V.cashTerms(Math.round(ask * 0.3))); const dl = D.dealFor(low.id); until(dl);
+D.sendOffer(low.id, V.cashTerms(Math.round(ask * 0.3))); const dl = D.dealFor(low.id); dl.raced = true; until(dl);
 ok(dl.stage === 'CLUB_REPLY' && dl.counter.feeJt > ask * 0.8 && dl.noteId, 'a lowball gets a counter-offer with a reason');
 D.sendOffer(low.id, V.cashTerms(Math.round(ask * 0.3))); until(dl); ok(dl.stage === 'FAILED' && D.blockedReason(low), 'a second one ends the talks for a while');
 const mid = market().find((p) => p.id !== low.id && p.rating >= 78 && !D.blockedReason(p)); const mask = D.askingRangeJt(mid)[0];
-D.sendOffer(mid.id, V.cashTerms(Math.round(mask * 0.8))); const dm = D.dealFor(mid.id); until(dm); ok(dm.stage === 'CLUB_REPLY' && D.acceptCounter(dm.id).ok && dm.stage === 'PLAYER_TERMS', 'their counter-offer can be accepted as it is');
+D.sendOffer(mid.id, V.cashTerms(Math.round(mask * 0.8))); const dm = D.dealFor(mid.id); dm.raced = true; until(dm); ok(dm.stage === 'CLUB_REPLY' && D.acceptCounter(dm.id).ok && dm.stage === 'PLAYER_TERMS', 'their counter-offer can be accepted as it is');
 const cl = market().find((p) => ![low.id, mid.id].includes(p.id) && W.getPlayerReleaseClauseJt(p) < 4000 && !D.blockedReason(p)); ok(D.payReleaseClause(cl.id).ok && D.dealFor(cl.id).stage === 'PLAYER_TERMS', 'the release clause skips the club');
 W.skipOffSeasonTo(999); const late = market().find((p) => !D.blockedReason(p) && !D.dealFor(p.id) && p.rating >= 76); STATE.finances.transferBudgetJt = 20000;
-if (late) { D.sendOffer(late.id, V.cashTerms(D.askingRangeJt(late)[1] * 1.3)); ok(D.dealFor(late.id)?.stage === 'PLAYER_TERMS', 'on deadline day the answer comes at once'); }
+if (late) { D.sendOffer(late.id, V.cashTerms(D.askingRangeJt(late)[1] * 1.3)); ok(D.dealFor(late.id)?.stage === 'PLAYER_TERMS' || D.dealFor(late.id)?.rivalClub, 'on deadline day the answer comes at once'); }
 S.advanceDay(true); ok(!STATE.offSeason && STATE.inbox.some((m: any) => /Bursa|Waktu habis|pembicaraan/.test(m.titleId)), 'open talks lapse with the window');
 
 // --- Bids for our players

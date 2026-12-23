@@ -2,7 +2,7 @@
  * Talks about a player's future (Indonesian, standard register, first person "aku").
  * 'conditions :: text' lines, see engine/narrative.ts. No digits: figures are shown beside the talk.
  */
-import type { ConvinceOption } from '../../types';
+import type { ConvinceOption, SquadAnswer } from '../../types';
 
 interface OptionLines {
   coach: string[];
@@ -117,4 +117,92 @@ export const CONVINCE_LINES: Record<ConvinceOption, OptionLines> = {
       'trait=SENSITIVE :: Aku datang untuk bicara, dan yang kudapat perintah. Aku tidak tahu harus menjawab apa.'
     ]
   }
+};
+
+/** Answers to a teammate who asks why a good player was sold. {rekan} is the one who left. */
+export const SQUAD_ANSWERS: Record<SquadAnswer, OptionLines> = {
+  REINVEST: {
+    coach: [
+      'Uang dari {rekan} akan kembali ke skuad ini, {nama}. Sebelum bursa ditutup, kamu akan melihat hasilnya.',
+      'Aku menjual {rekan} untuk membangun tim yang lebih kuat. Tunggu sampai bursa ditutup, lalu nilai aku.'
+    ],
+    yes: [
+      'Itu yang ingin kudengar. Aku akan menyampaikannya kepada yang lain, dan kami akan menagihnya.',
+      'trait=LEADER :: Baik. Aku memegang ucapan itu di depan seluruh tim, Coach.',
+      'trait=AMBITIOUS :: Asalkan yang datang tidak lebih lemah daripada {rekan}, aku setuju.'
+    ],
+    no: ['Aku ingin percaya, tetapi aku menunggu buktinya.']
+  },
+  HIS_WISH: {
+    coach: [
+      '{rekan} yang ingin pergi, {nama}. Aku tidak mau menahan orang yang hatinya sudah di tempat lain.',
+      'Ini keinginan {rekan} sendiri. {klub} memberinya kesempatan, dan aku tidak menghalanginya.'
+    ],
+    yes: [
+      'Aku mengerti. Bila itu pilihannya, kami harus menghormatinya.',
+      'trait=LOYAL :: Aku sedih mendengarnya, tetapi lebih baik begitu daripada dia dipaksa pergi.',
+      'trait=EASYGOING :: Kalau dia senang, aku ikut senang. Kita lanjutkan saja latihannya.'
+    ],
+    no: [
+      'Aneh. {rekan} meneleponku semalam dan ceritanya berbeda. Kenapa Coach tidak jujur saja?',
+      'trait=TEMPERAMENTAL :: Itu bohong, dan Coach tahu itu. {rekan} sudah menceritakan semuanya.'
+    ]
+  },
+  REPLACEMENT: {
+    coach: [
+      'Penggantinya sudah ada di skuad ini, {nama}. Aku tidak akan menjual {rekan} tanpa rencana.',
+      'Posisi {rekan} tidak akan kosong. Kamu melihat sendiri siapa yang siap mengisinya di latihan.'
+    ],
+    yes: [
+      'Benar juga. Dia memang bermain bagus belakangan ini. Baiklah, kita beri dia kesempatan.',
+      'trait=PROFESSIONAL :: Masuk akal. Aku akan membantu penggantinya menyesuaikan diri.'
+    ],
+    no: [
+      'Dengan segala hormat, aku berlatih dengan mereka setiap hari. Tidak ada yang setara dengan {rekan}.',
+      'trait=ARROGANT :: Pengganti yang mana? Aku tidak melihatnya.'
+    ]
+  },
+  OWN_IT: {
+    coach: [
+      'Ini keputusan yang berat, {nama}, dan aku yang menanggungnya. Aku tidak meminta kamu menyukainya.',
+      'Tidak ada jawaban yang membuatnya terasa lebih baik. Aku memilih ini untuk klub, dan aku siap dinilai karenanya.'
+    ],
+    yes: [
+      'Aku menghargai kejujuran itu. Aku tidak setuju, tetapi aku tetap di belakang Coach.',
+      'trait=SENSITIVE :: Terima kasih sudah tidak menutupinya. Itu membantu, walau sedikit.',
+      'trait=LEADER :: Baik. Orang yang mau menanggung keputusannya layak didengar.'
+    ],
+    no: [
+      'Aku mendengar Coach. Aku hanya belum tahu harus merasa bagaimana.',
+      'Jujur, ya. Tetapi {rekan} tetap tidak ada di sini.'
+    ]
+  },
+  END_TALK: {
+    coach: [
+      'Urusan transfer bukan urusan pemain, {nama}. Fokus pada latihanmu.',
+      'Keputusannya sudah dibuat, {nama}. Aku tidak akan membahasnya lagi.'
+    ],
+    yes: ['trait=PROFESSIONAL :: Dimengerti. Aku hanya perlu tahu bahwa masalah ini sudah selesai.', 'Baik, Coach. Aku tidak akan menanyakannya lagi.'],
+    no: [
+      'Jadi begitu. Akan kusampaikan kepada yang lain, persis seperti yang Coach katakan.',
+      'trait=TEMPERAMENTAL :: Jangan heran bila besok tidak ada yang mau bicara dengan Coach.',
+      'trait=LEADER :: Aku datang sebagai jembatan, dan Coach baru saja membakarnya.'
+    ]
+  }
+};
+
+/** Transfer rumours as the outlets print them. {asal} is the player's present club. */
+export const RUMOUR_LINES: Record<'ours' | 'league', string[]> = {
+  ours: [
+    '{klub} disebut memantau {pemain} dalam beberapa pekan terakhir.',
+    'Orang dekat {klub} mengatakan nama {pemain} masuk daftar mereka.',
+    '{pemain} dikabarkan menjadi incaran {klub} pada bursa ini.',
+    'Seseorang dari staf {klub} terlihat menonton latihan {pemain}.'
+  ],
+  league: [
+    '{klub} dikabarkan mendekati {pemain} dari {asal}.',
+    '{pemain} disebut sudah berbicara dengan {klub}, sementara {asal} memilih diam.',
+    'Agen {pemain} terlihat di kantor {klub}. {asal} belum memberi komentar.',
+    '{asal} bisa kehilangan {pemain}. {klub} disebut siap membayar.'
+  ]
 };

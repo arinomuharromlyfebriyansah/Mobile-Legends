@@ -4,6 +4,7 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { ensureAiClubs } from './aiClubs';
 import { adjustBoardConfidence, getDerbyInfo } from './boardEngine';
+import { exPlayerEdge, exPlayersOf } from './exPlayers';
 import { sendLetter } from './inboxVoice';
 import { numberWord, remember, type Facts, type Slots } from './narrative';
 import { fanVoices, fanVoicesOnQuote, resultTopic, writeStory } from './news';
@@ -112,7 +113,7 @@ function publishQuote(conf: PressConference): void {
   if (items.length) ensureMedia().voices = { about: 'Tentang ucapan Coach', day: STATE.calDay, season: STATE.seasonNum || 18, items };
 }
 
-function adjustFans(delta: number): void {
+export function adjustFans(delta: number): void {
   const m = ensureMedia();
   m.fanMood = clamp(Math.round(m.fanMood + delta), 0, 100);
 }
@@ -265,6 +266,8 @@ export function onUserSeriesResult(opp: Team, won: boolean, uScore: number, oSco
     aboutUser: true,
     letter: Boolean(derby) || upset || milestone
   });
+  const ex = exPlayersOf(opp)[0];
+  if (ex && !toldOnce(`EXRES:${ex.id}:${won}`)) publish(won ? 'ex_beaten' : 'ex_haunts', { tone: won ? 'good' : 'bad', titleEn: won ? `${team} hold off ${ex.baseName}` : `${ex.baseName} beats his old club`, slots: { ...slots, mantan: ex.baseName }, aboutUser: true, letter: !won });
   if (!won && !derby && (STATE.board?.confidence ?? 60) < 35 && !toldOnce(`PRESSURE:${Math.floor(STATE.calDay / 21)}`)) {
     publish('pressure', { tone: 'bad', titleEn: `Pressure mounts on the ${team} coach`, slots, aboutUser: true, letter: true });
   }
@@ -315,6 +318,18 @@ export function onUpcomingBigMatch(opp: Team, context: 'REGULAR' | 'PLAYOFF' | '
   if (STATE.config.gameType !== 'CAREER_S18') return;
   const derby = getDerbyInfo(STATE.config.franchiseId, opp.id);
   if (!toldOnce(`PREVIEW:${opp.id}:${STATE.calDay + 1}`)) sendOpponentPreview(opp);
+  const ex = exPlayersOf(opp);
+  if (ex.length && !toldOnce(`EX:${opp.id}:${STATE.calDay + 1}`)) {
+    sendLetter('ex_meeting', {
+      category: 'MORALE',
+      key: ex[0].id,
+      facts: { many: ex.length > 1, prevLost: lastMeeting(opp.id) === 'lost' },
+      slots: { pemain: ex[0].baseName, lawan: opp.name },
+      chips: [`${ex.map((p) => p.baseName).join(', ')} tampil lebih kuat`, `Kekuatan ${opp.short} +${exPlayerEdge(opp).toFixed(1)}`],
+      titleEn: `${ex[0].baseName} Has Not Forgotten`,
+      bodyEn: `${ex.map((p) => p.baseName).join(', ')} will be extra motivated against you.`
+    });
+  }
   if (!derby && context === 'REGULAR') return;
   // Matches on consecutive days: today's conference about the last match comes first
   const open = ensureMedia().press;

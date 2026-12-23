@@ -46,6 +46,7 @@ import { renderHeroDraftView } from './draftView';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
 import { renderGameplanEditor } from './seasonHub';
+import { exPlayerNote } from './dramaView';
 import { renderFactorList } from './analysisView';
 
 let matchBindingsReady = false;
@@ -431,6 +432,7 @@ function renderPreMatch(m: ActiveMatchState): string {
             : `<span class="txt-sec">Scouting <span class="num txt-bold">${m.scoutLevel}%</span> — ${L('Pola lawan masih samar (butuh ≥40% untuk membuka VOD)', 'Enemy calls hidden (requires ≥40% to reveal VOD)')}</span>`
         }
       </div>
+      ${exPlayerNote(m.opp)}
     `
   });
 
