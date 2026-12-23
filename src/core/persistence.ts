@@ -3,6 +3,7 @@ import type { GameState, SaveSlotMeta } from '../types';
 import { L } from './i18n';
 import { hashSeed } from './rng';
 import { requestRender, setSaveSlotsCache, STATE, stopLiveTimer } from './state';
+import { migrateCalendar } from './saveMigration';
 import { fmtDay } from '../engine/calendar';
 import { ensureBoardState, ensureManagerCareer } from '../engine/boardEngine';
 import { ensureClubFinances } from '../engine/financeEngine';
@@ -120,14 +121,7 @@ function buildSaveRecord(slotId: string, label: string): SaveRecord {
   const clone = JSON.parse(JSON.stringify(rest)) as SerializedState;
   const userTeam = STATE.teams.find((tm) => tm.isUser);
   const record = userTeam ? `${userTeam.wins}-${userTeam.losses}` : '0-0';
-  const dayLabel =
-    STATE.screen === 'PLAYOFFS'
-      ? `Playoffs R${STATE.playoffs?.round ?? 1}`
-      : STATE.screen === 'INTL'
-        ? `Global R${STATE.intl?.round ?? 1}`
-        : STATE.screen === 'SUMMARY'
-          ? 'Season End'
-          : fmtDay(STATE.calDay);
+  const dayLabel = STATE.summary && !STATE.offSeason ? L('Akhir musim', 'Season end') : fmtDay(STATE.calDay, true);
 
   return {
     id: slotId,
@@ -150,6 +144,7 @@ function applyLoadedState(rec: SaveRecord): void {
   stopLiveTimer();
   const s = rec.state;
   Object.assign(STATE, s);
+  STATE.calendarVersion = s.calendarVersion ?? 1;
   if (!STATE.seasonNum) STATE.seasonNum = 18;
   if (!STATE.config.gameType) STATE.config.gameType = 'WHEEL_DRAFT';
   if (typeof STATE.teamChemistry !== 'number') STATE.teamChemistry = 72;
@@ -171,12 +166,13 @@ function applyLoadedState(rec: SaveRecord): void {
   if (!STATE.playerChats || typeof STATE.playerChats !== 'object') STATE.playerChats = {};
   if (STATE.managerProfile === undefined) STATE.managerProfile = null;
   if (STATE.config.gameType === 'CAREER_S18') ensureCoachCarousel();
+  // Avoid landing mid-live-tick if someone exported during match
+  if (STATE.screen === 'MATCH' && !STATE.match) STATE.screen = 'SEASON';
+  migrateCalendar();
   ensureManagerCareer();
   ensureSeasonalPatch();
   STATE.livePaused = true;
   STATE.rng = hashSeed(`${STATE.seed || 'SAVE'}_${STATE.calDay}_${STATE.playoffs?.round || 0}_${STATE.intl?.round || 0}`);
-  // Avoid landing mid-live-tick if someone exported during match
-  if (STATE.screen === 'MATCH' && !STATE.match) STATE.screen = 'SEASON';
   requestRender();
 }
 

@@ -3048,7 +3048,149 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
   margin-top: 4px;
 }
 
+.ko-headline {
+  max-width: 78ch;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.ko-date {
+  font-size: var(--fs-small);
+  margin-bottom: 10px;
+}
+
+.ko-section-title {
+  grid-column: 1 / -1;
+  font-size: var(--fs-title);
+  margin: 8px 0 0;
+}
+
+.match-team-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cal-date {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.cal-event {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Season timeline: the real order of the year, filled up to today */
+.season-line {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.season-line li {
+  position: relative;
+  padding: 16px 12px 0 0;
+  border-top: 2px solid var(--border-strong);
+}
+
+.season-line li::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+}
+
+.season-line li.done,
+.season-line li.live {
+  border-top-color: var(--accent-club);
+}
+
+.season-line li.done::before,
+.season-line li.live::before {
+  border-color: var(--accent-club);
+}
+
+.season-line li.done::before {
+  background: var(--accent-club);
+}
+
+.season-line li.live .season-line-label {
+  color: var(--accent-club);
+}
+
+.season-line button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+
+.season-line button:not(:disabled):hover .season-line-label {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.season-line-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.season-line-date,
+.season-line-note {
+  font-size: var(--fs-micro);
+  color: var(--text-secondary);
+}
+
+.season-line-note {
+  margin-top: 14px;
+}
+
+@media (max-width: 900px) {
+  .season-line {
+    grid-auto-flow: row;
+  }
+
+  .season-line li {
+    padding: 0 0 14px 18px;
+    border-top: 0;
+    border-left: 2px solid var(--border-strong);
+    margin-left: 5px;
+  }
+
+  .season-line li.done {
+    border-left-color: var(--accent-club);
+  }
+
+  .season-line li::before {
+    top: 3px;
+    left: -6px;
+  }
+}
+
 /* Season Summary */
+.summary-next {
+  text-align: center;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+  margin: 14px 0 0;
+}
+
 .summary-shell {
   max-width: 840px;
   margin: 0 auto;

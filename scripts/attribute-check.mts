@@ -16,7 +16,7 @@ const corr = (xs: number[], ys: number[]) => { const n = xs.length, mx = xs.redu
 const ovr: number[] = [], avgR: number[] = [], mech: number[] = [];
 for (const c of ['BTR','NAVI','TLID','AE','ONIC','EVOS','DEWA','RRQ','GEEK']) {
   season.startCareerS18(c); STATE.screen = 'SEASON'; STATE.rng = hashSeed('Q'+c);
-  while (STATE.calDay < 70) { const b = STATE.calDay; season.quickSimRegular(); if (b === STATE.calDay) break; }
+  while (!STATE.playoffs) { const b = STATE.calDay; season.quickSimRegular(); if (b === STATE.calDay) break; }
   STATE.roster.slice(0,5).forEach((p: any) => { if (p.seasonRatings.length) { ovr.push(calcRoleOvr(p.attrs, p.role)); avgR.push(p.seasonRatings.reduce((a:number,b:number)=>a+b,0)/p.seasonRatings.length); } });
 }
 console.log(`QUICK SIM: ${ovr.length} starters, corr(OVR, season avg rating) = ${corr(ovr, avgR).toFixed(2)}; rating range ${Math.min(...avgR).toFixed(2)}..${Math.max(...avgR).toFixed(2)}; players >=7.5: ${avgR.filter(r=>r>=7.5).length}`);

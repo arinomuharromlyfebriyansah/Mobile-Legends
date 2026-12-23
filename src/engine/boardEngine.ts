@@ -1,4 +1,5 @@
 import type { BoardObjective, BoardState, JobMarketOffer, JobMarketState, ManagerCareerState, MatchContext } from '../types';
+import { formatDate } from './seasonCalendar';
 import { sendLetter } from './inboxVoice';
 import { numberWord } from './narrative';
 import { currentRuns } from './pressRoom';
@@ -151,9 +152,8 @@ export function adjustBoardConfidence(delta: number, noteId: string, noteEn: str
   const b = ensureBoardState();
   const prev = b.confidence;
   b.confidence = clamp(Math.round(b.confidence + delta), 0, 100);
-  const w = Math.floor(STATE.calDay / 7);
   b.logs.unshift({
-    dayLabel: w === 0 ? `S${STATE.seasonNum} Pre` : `S${STATE.seasonNum} W${Math.min(9, w)}`,
+    dayLabel: `S${STATE.seasonNum}, ${formatDate(STATE.seasonNum || 18, STATE.calDay)}`,
     delta,
     noteId,
     noteEn

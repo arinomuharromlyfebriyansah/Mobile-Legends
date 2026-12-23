@@ -2,8 +2,11 @@ import { estOvr, estPa } from '../engine/scouting';
 import { scoutOvrCell, scoutPaCell } from './components/scoutDisplay';
 import type { Player, SquadRoleType, TransferNegotiationState } from '../types';
 import { L } from '../core/i18n';
+import { autoSaveCareer } from '../core/persistence';
 import { requestRender, STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
+import { fmtDay } from '../engine/calendar';
+import { getSeasonCalendar } from '../engine/seasonCalendar';
 import { openClubInfo } from '../engine/clubInfoEngine';
 import {
   calcCurrentMonthlyWageBillJt,
@@ -14,16 +17,14 @@ import {
 } from '../engine/financeEngine';
 import { checkImportQuota, natFlag } from '../engine/ovr';
 import {
-  finishOffSeasonAndStartSeason
-} from '../engine/season';
-import {
   acceptIncomingOffer,
-  advanceOffSeasonDay,
   cancelTransferNegotiation,
   counterIncomingOffer,
+  nextMarketDay,
   rejectIncomingOffer,
   returnLoanPlayer,
   setOffSeasonFilter,
+  skipOffSeasonTo,
   startTransferNegotiation,
   submitClubOffer,
   submitContractOffer,
@@ -58,11 +59,9 @@ export function initOffSeasonBindings(): void {
   offSeasonBindingsReady = true;
 
   registerActions({
-    'off-advance-day': () => {
-      advanceOffSeasonDay();
-    },
-    'off-finish': () => {
-      finishOffSeasonAndStartSeason();
+    'off-skip': (el) => {
+      skipOffSeasonTo(Number(el.dataset.day));
+      void autoSaveCareer();
     },
     'off-loan-buyout': (el) => {
       const pid = el.dataset.playerId;
@@ -331,27 +330,37 @@ export function renderOffSeasonScreen(): string {
   const pendingLoans = os.loanReviews.filter((r) => !r.resolved);
   const pendingIncoming = os.incomingOffers.filter((o) => o.status === 'PENDING');
 
+  const dateOf = (day: number): number => STATE.calDay - os.day + day;
+  const market = nextMarketDay();
+  const cal = getSeasonCalendar(os.toSeason);
   const heroTile = renderTile({
-    title: `OFF-SEASON TRANSFER WINDOW · SEASON ${os.toSeason} · ${L(`HARI ${os.day}/${os.maxDays}`, `DAY ${os.day}/${os.maxDays}`)}`,
+    title: L(`Bursa transfer Season ${os.toSeason}`, `Season ${os.toSeason} transfer window`),
     iconName: 'swap',
     size: 'full',
     accent: 'club',
     action: `
       <div class="nm-actions">
         ${
-          os.day < os.maxDays
-            ? `<button type="button" class="btn-sm" data-action="off-advance-day">${icon('skipForward', 14)} ${L(`Hari ${os.day + 1}/${os.maxDays}`, `Day ${os.day + 1}/${os.maxDays}`)}</button>`
+          market && market > os.day + 1 && market < os.maxDays
+            ? `<button type="button" class="btn-sm" data-action="off-skip" data-day="${market}">${icon('skipForward', 14)} ${L('Lompat ke kabar berikutnya', 'Skip to the next news')}, ${fmtDay(dateOf(market))}</button>`
             : ''
         }
-        <button type="button" class="btn-primary" data-action="off-finish">
-          ${icon('play', 13)} ${L(`Tutup Bursa & Mulai S${os.toSeason}`, `Close Window & Start S${os.toSeason}`)}
-        </button>
+        ${
+          os.day < os.maxDays
+            ? `<button type="button" class="btn-sm" data-action="off-skip" data-day="${os.maxDays}">${icon('skipForward', 14)} ${L('Lompat ke hari terakhir', 'Skip to deadline day')}, ${fmtDay(dateOf(os.maxDays))}</button>`
+            : ''
+        }
       </div>
     `,
     body: `
       <h1 class="page-title">${STATE.config.teamName} — ${L('Bursa Transfer & Perpanjangan Kontrak', 'Transfer Market & Contract Hub')}</h1>
       <p class="page-subtitle off-hero-sub">
-        ${L('Negosiasi 2-Tahap (Cash / Swap / Release Clause), Loan 1 Musim, Bosman Free Agent & Bidding War AI.', '2-Stage Negotiations (Cash / Swap / Release Clause), 1-Season Loans, Bosman Free Agents & AI Bidding Wars.')}
+        ${
+          os.day < os.maxDays
+            ? L(`Ditutup ${fmtDay(dateOf(os.maxDays), true)}, ${os.maxDays - os.day} hari lagi.`, `Closes ${fmtDay(dateOf(os.maxDays), true)}, in ${os.maxDays - os.day} days.`)
+            : L('Hari terakhir bursa. Setelah hari ini roster dikunci.', 'Deadline day. Rosters are locked after today.')
+        }
+        ${L(`Pramusim dimulai ${fmtDay(0, true)}, musim reguler ${fmtDay(cal.regularStart, true)}.`, `Pre-season starts ${fmtDay(0, true)}, the regular season ${fmtDay(cal.regularStart, true)}.`)}
       </p>
 
       <div class="stat-row off-kpi-row">
@@ -647,7 +656,7 @@ export function renderOffSeasonScreen(): string {
             .map(
               (n) => `
             <div class="log-entry ${n.kind === 'OFFICIAL' ? 'win' : n.kind === 'BIDDING_WAR' ? 'coach' : 'info'}">
-              <span class="txt-muted num">[D${n.day}]</span> ${stripEmoji(L(n.textId, n.textEn))}
+              <span class="txt-muted num">${fmtDay(dateOf(n.day))}</span> ${stripEmoji(L(n.textId, n.textEn))}
             </div>
           `
             )

@@ -6,6 +6,7 @@ import { ROLES } from '../data/rosters';
 import { TRAIN_SESSIONS, TRAIN_TEMPLATES } from '../data/tactics';
 import { aiAfterSeries, aiWeeklyManagement } from './aiWorld';
 import { getDow } from './calendar';
+import { phaseOn } from './seasonCalendar';
 import { developSquadSession } from './development';
 import { getClubHeadCoach, getCoachPowerBonus } from './coachCarousel';
 import { applyChemDelta, calcInitialChemistry, trainingChemDelta } from './lockerRoom';
@@ -116,11 +117,11 @@ export function initAiClubsForSeason(teams: Team[]): void {
   refreshAiTeamPowers(teams);
 }
 
-function applySession(d: AiClubDyn, sessId: TrainSessionId, squad: Player[]): void {
+function applySession(d: AiClubDyn, sessId: TrainSessionId, squad: Player[], day: number): void {
   const s = TRAIN_SESSIONS[sessId];
   if (!s) return;
   // Same development model per session as the user's squad (development.ts)
-  developSquadSession(squad, sessId);
+  developSquadSession(squad, sessId, undefined, day);
   d.sharpness = addSharpness(d.sharpness, s.sharp);
   d.morale = addMorale(d.morale, s.mor * TRAINING_MORALE_SCALE);
   if (s.ovr > 0) d.trainBonus = +clamp(d.trainBonus + s.ovr, 0, MAX_TRAIN_BONUS).toFixed(2);
@@ -137,9 +138,9 @@ export function tickAiClubsToToday(): void {
     const squad = day < today ? getClubRosterFromWorld(STATE.worldPlayers, d.orgId) : [];
     while (day < today) {
       const [am, pm] = AI_TRAIN_TEMPLATE.days[getDow(day)];
-      applySession(d, am, squad);
-      applySession(d, pm, squad);
-      if (day > 0 && day < 70 && day % 7 === 0) weeksCrossed.add(day);
+      applySession(d, am, squad, day);
+      applySession(d, pm, squad, day);
+      if (day > 0 && day % 7 === 0 && phaseOn(STATE.seasonNum || 18, day) === 'REGULAR') weeksCrossed.add(day);
       // Same daily drift as the user's players (team.ts)
       d.morale = driftMorale(d.morale);
       d.sharpness = driftSharpness(d.sharpness);

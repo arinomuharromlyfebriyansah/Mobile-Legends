@@ -82,7 +82,7 @@ for (let seed = 0; seed < SEEDS; seed++) {
   STATE.screen = 'SEASON';
   const qLog: { text: string; n: number }[] = []; const mail: string[] = [];
   let n = 0; let lastPress: any = null; const seenMail = new Set<string>();
-  for (let guard = 0; guard < 140 && STATE.calDay < 70 && STATE.screen === 'SEASON'; guard++) {
+  for (let guard = 0; guard < 140 && !STATE.playoffs && STATE.screen === 'SEASON'; guard++) {
     const p = media.ensureMedia().press;
     if (p && p !== lastPress) {
       lastPress = p; n++;
@@ -124,7 +124,7 @@ for (let seed = 0; seed < 12; seed++) {
   season.startCareerS18(clubs[seed % clubs.length]); STATE.screen = 'SEASON';
   for (const k of Object.keys(history)) delete history[k];
   let k = seed;
-  for (let guard = 0; guard < 140 && STATE.calDay < 70 && STATE.screen === 'SEASON'; guard++) {
+  for (let guard = 0; guard < 140 && !STATE.playoffs && STATE.screen === 'SEASON'; guard++) {
     // two or three talks a week, spread over players, topics and tones
     if (STATE.calDay % 3 === 0) {
       const idx = k % STATE.roster.filter(Boolean).length; const topic = TOPICS[(k * 5 + seed) % TOPICS.length] as any; const tone = TONES[(k * 2 + (k >> 2)) % 3] as any;
@@ -154,7 +154,7 @@ for (let seed = 0; seed < 5; seed++) {
   season.startCareerS18(clubs[seed]); STATE.screen = 'SEASON'; STATE.autoPause = false;
   for (const k of Object.keys(history)) delete history[k];
   const newsSeen = new Set<any>(); let voiceRef: any = null;
-  for (let guard = 0; guard < 900 && STATE.calDay < 70 && STATE.screen !== 'PLAYOFFS'; guard++) {
+  for (let guard = 0; guard < 900 && !STATE.playoffs; guard++) {
     if (STATE.screen === 'MATCH') {
       const m = STATE.match;
       if (m.phase === 'PREMATCH') live.quickDraftAndStartLive();

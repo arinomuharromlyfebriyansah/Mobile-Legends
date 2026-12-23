@@ -1,4 +1,5 @@
 import type { AttrKey, Player, TrainSessionId } from '../types';
+import { developmentShare } from './seasonCalendar';
 import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
@@ -194,14 +195,16 @@ export function applyGrowth(p: Player, ovrGain: number, weights: Partial<Record<
  * One training session for a squad (user roster or AI club): each player spends his slice of
  * the yearly budget in the session's direction (plus his individual focus).
  */
-export function developSquadSession(squad: Player[], sessId: TrainSessionId, only?: (p: Player) => boolean): void {
+export function developSquadSession(squad: Player[], sessId: TrainSessionId, only?: (p: Player) => boolean, day = STATE.calDay): void {
+  const share = developmentShare(STATE.seasonNum || 18, day);
+  if (share <= 0) return;
   const intensity = SESSION_INTENSITY[sessId] ?? 0.5;
   const dir = SESSION_DIRECTION[sessId] ?? {};
   const starters = new Set(squad.slice(0, 5).map((p) => p.id));
   squad.forEach((p) => {
     if (!p.attrs || (only && !only(p))) return;
     const pt = starters.has(p.id) ? 1 : 0.75;
-    const slice = (annualGrowth(p, squad, pt) * IN_SEASON_SHARE * intensity) / SEASON_INTENSITY_UNITS;
+    const slice = (annualGrowth(p, squad, pt) * IN_SEASON_SHARE * intensity * share) / SEASON_INTENSITY_UNITS;
     const focus = FOCUS_DIRECTION[p.indivFocus ?? 'NONE'] ?? {};
     const weights: Partial<Record<AttrKey, number>> = { ...dir };
     (Object.entries(focus) as [AttrKey, number][]).forEach(([k, v]) => (weights[k] = (weights[k] ?? 0) + v));

@@ -1,4 +1,5 @@
 import type { MatchContext, MatchFactorKey, Player, PressQuestion, Team } from '../types';
+import { leagueWeek } from './seasonCalendar';
 import { STATE } from '../core/state';
 import { getHeroById } from '../data/heroes';
 import { PRESS_SITUATIONS, REPORTERS, type PressSituation, type PressSubject } from '../data/text/press';
@@ -166,7 +167,7 @@ function baseBrief(opp: Team): PressBrief {
   const derby = getDerbyInfo(STATE.config.franchiseId, opp.id);
   return {
     facts: {
-      week: Math.max(1, Math.floor(STATE.calDay / 7)),
+      week: Math.max(1, leagueWeek(STATE.seasonNum || 18, STATE.calDay)),
       derby: Boolean(derby),
       winStreak: runs.wins,
       lossStreak: runs.losses,

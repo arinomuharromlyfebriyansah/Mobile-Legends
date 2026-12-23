@@ -1,4 +1,5 @@
 import type { Player, TrainSessionId } from '../types';
+import { getSeasonCalendar } from './seasonCalendar';
 import { L } from '../core/i18n';
 import { STATE } from '../core/state';
 import { TRAIN_SESSIONS } from '../data/tactics';
@@ -41,7 +42,7 @@ export function trainingNote(day: number, am: TrainSessionId, pm: TrainSessionId
     nextSoon: away <= 3,
     nextTomorrow: away === 1,
     bigNext: Boolean(next) && away <= 7 && Boolean(getDerbyInfo(STATE.config.franchiseId, next!.opp.id)),
-    camp: day < 7,
+    camp: day < getSeasonCalendar(STATE.seasonNum || 18).regularStart,
     hasYoung: Boolean(young),
     hasFocus: Boolean(focus),
     benchSore: Boolean(sore)

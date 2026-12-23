@@ -1,13 +1,7 @@
 import type { ManagerProfile } from '../types';
 import type {
   CalendarRound,
-  IntlSpec,
-  IntlState,
-  MatchFinishTarget,
-  MatchModalResult,
   Player,
-  PlayoffSpec,
-  PlayoffsState,
   SeriesResult,
   Team,
   UserMatchInfo
@@ -40,6 +34,9 @@ import {
   getWeekOfDay,
   overnightRecovery
 } from './calendar';
+import { knockoutOn, type KnockoutToday } from './knockout';
+import { formatDate, getSeasonCalendar, leagueWeek } from './seasonCalendar';
+import { knockoutLabel, nextEvent, pendingScreen, registrationOpen, seasonOver } from './seasonFlow';
 import {
   buildJobMarket,
   createDefaultManagerCareer,
@@ -199,9 +196,9 @@ export function acceptManagerJob(clubOrgId: string): void {
 
   sendLetter('board_welcome', {
 category: 'BOARD',
-slots: { tim: club.name, target: club.expectationId.charAt(0).toLowerCase() + club.expectationId.slice(1) }, chips: ['Bursa transfer: 6 hari'],
+slots: { tim: club.name, target: club.expectationId.charAt(0).toLowerCase() + club.expectationId.slice(1) }, chips: [`Bursa ditutup ${formatDate(STATE.seasonNum, STATE.calDay + STATE.offSeason!.maxDays - 1, true)}`],
  titleEn: `Appointed Head Manager of ${club.name} (Season ${STATE.seasonNum})!`,
- bodyEn: `Welcome to ${club.name}! The Board handed you full Transfer Budget control for the 6-Day Off-Season Window. Target: ${club.expectationEn}.`
+ bodyEn: `Welcome to ${club.name}! The Board handed you full Transfer Budget control until the window closes. Target: ${club.expectationEn}.`
 });
 
   STATE.screen = 'OFFSEASON';
@@ -241,7 +238,7 @@ export function finishOffSeasonAndStartSeason(): void {
   if (STATE.config.gameType === 'CAREER_S18') {
     startNewSeasonFinances(STATE.seasonNum || 19);
   }
-  launchSeason();
+  launchSeason(STATE.calDay + 1);
 }
 
 export function continueToNextSeason(): void {
@@ -254,11 +251,16 @@ export function continueToNextSeason(): void {
   const report = runOffSeasonEvolution();
   startNewSeasonFinances(report.toSeason);
   STATE.offSeason = null;
-  launchSeason();
+  launchSeason(getSeasonCalendar(report.toSeason).rosterLock + 1);
   showOffSeasonReportModal(report);
 }
 
-export function launchSeason(): void {
+/**
+ * Set up a season and put the club on `startDay` (0 = pre-season Monday). A new career starts on
+ * the roster deadline, later seasons the day after their transfer window.
+ */
+export function launchSeason(startDay = STATE.config.gameType === 'CAREER_S18' ? getSeasonCalendar(STATE.seasonNum || 18).rosterLock : 0): void {
+  STATE.calDay = Math.min(0, startDay);
   if (STATE.config.gameType === 'CAREER_S18') {
     // Living AI world: refill AI squads after retirements/expiries & reset per-season state
     ensureAiSquads();
@@ -291,20 +293,19 @@ export function launchSeason(): void {
     streak: 0
   };
   STATE.teams = [userTeam, ...rivals];
-  STATE.schedule = buildSchedule(STATE.teams);
+  STATE.schedule = buildSchedule(STATE.teams, STATE.seasonNum || 18);
   STATE.week = 1;
   STATE.transferUsed = false;
-  STATE.calDay = 0;
   // AI clubs get the same club dynamics & power formula as the user (engine/aiClubs.ts)
   initAiClubsForSeason(STATE.teams);
-  STATE.calView = 0;
+  STATE.calView = getWeekOfDay(STATE.calDay);
   STATE.hubTab = 'OVERVIEW';
   STATE.training = {};
   STATE.dayLog = {};
   STATE.scout = 0;
   STATE.fam = { early: 45, mid: 45, late: 45, obj: 45 };
   STATE.match = null;
-  STATE.prepDone = null;
+  STATE.summary = null;
   STATE.playoffs = null;
   STATE.intl = null;
   const patch = generateSeasonalPatch(STATE.seasonNum || 18, STATE.seed || `S${STATE.seasonNum || 18}`);
@@ -347,8 +348,8 @@ chips: ['Chemistry dan morale bertambah'],
     {
       type: 'info',
       text: L(
-        `🏕️ Pra-musim Season ${STATE.seasonNum} dimulai (${fmtDay(0, true)}). 1 minggu latihan sebelum Week 1 — atur kalender latihanmu!`,
-        `🏕️ Season ${STATE.seasonNum} pre-season begins (${fmtDay(0, true)}). One training week before Week 1 — plan your calendar!`
+        `Pramusim Season ${STATE.seasonNum} dimulai ${fmtDay(0, true)}. Musim reguler dibuka ${fmtDay(getSeasonCalendar(STATE.seasonNum || 18).regularStart, true)}.`,
+        `Season ${STATE.seasonNum} pre-season starts ${fmtDay(0, true)}. The regular season opens ${fmtDay(getSeasonCalendar(STATE.seasonNum || 18).regularStart, true)}.`
       )
     },
     {
@@ -392,7 +393,7 @@ export function swapStarterWithSub(starterIdx: number, subIdx = 5): void {
 export function promoteFromAcademy(playerId: string): void {
   const p = STATE.worldPlayers.find((x) => x.id === playerId);
   if (!p) return;
-  const isRegSeasonLocked = STATE.config.gameType === 'CAREER_S18' && STATE.screen === 'SEASON' && STATE.calDay >= 7;
+  const isRegSeasonLocked = STATE.screen === 'SEASON' && !registrationOpen();
   const fin = STATE.config.gameType === 'CAREER_S18' ? ensureClubFinances() : null;
   if (isRegSeasonLocked && fin && fin.academyCallUpsUsed >= 2) {
     if (typeof alert !== 'undefined') {
@@ -458,14 +459,14 @@ export function signWorldPlayer(playerId: string): void {
   if (!p) return;
   if (STATE.roster.some((r) => r && r.id === p.id)) return;
   // Rule 02 Sec 2: Strictly Off-Season Only during Regular Season (except emergency FA if roster < 5!)
-  if (STATE.config.gameType === 'CAREER_S18' && STATE.screen === 'SEASON' && STATE.calDay >= 7) {
+  if (STATE.screen === 'SEASON' && !registrationOpen()) {
     const isEmergency = STATE.roster.length < 5 && p.tier === 'LFT';
     if (!isEmergency) {
       if (typeof alert !== 'undefined') {
         alert(
           L(
-            '🔒 Bursa Transfer DIKUNCI selama Regular Season! Gunakan Promosi MDL Academy (maks 2/musim) atau tunggu Bursa Transfer Off-Season (6 Hari).',
-            '🔒 Transfer Window is LOCKED during Regular Season! Use MDL Academy call-ups (max 2/season) or wait for the 6-Day Off-Season Transfer Window.'
+            'Bursa transfer sudah ditutup. Promosikan pemain akademi (maksimal 2 per musim) atau tunggu bursa berikutnya setelah musim berakhir.',
+            'The transfer window is closed. Call up academy players (max 2 per season) or wait for the next window after the season.'
           )
         );
       }
@@ -558,7 +559,7 @@ export function simRoundMatches(r: CalendarRound, userRes: SeriesResult | null):
       STATE.dayLog[STATE.calDay] = { kind: 'match', won, txt: `${won ? 'W' : 'L'} ${uScore}-${oScore}` };
       STATE.logs.unshift({
         type: won ? 'win' : 'loss',
-        text: `W${r.w}${r.ri ? 'B' : 'A'}: ${won ? 'WIN' : 'LOSS'} ${uScore}-${oScore} vs ${opp.name} (${games.map((g) => `${g.killsA}-${g.killsB}`).join(', ')})`
+        text: `W${r.w}, ${fmtDay(STATE.calDay)}: ${won ? 'WIN' : 'LOSS'} ${uScore}-${oScore} vs ${opp.name} (${games.map((g) => `${g.killsA}-${g.killsB}`).join(', ')})`
       });
       games.forEach((g) => {
         if (g.triggers.length) {
@@ -573,7 +574,7 @@ export function simRoundMatches(r: CalendarRound, userRes: SeriesResult | null):
   if (!userInRound) {
     STATE.logs.unshift({
       type: 'info',
-      text: `W${r.w}${r.ri ? 'B' : 'A'}: BYE — ${L('tim kamu libur di ronde ini (latihan tetap berjalan).', 'your team has a bye this round (training continues).')}`
+      text: `W${r.w}, ${fmtDay(STATE.calDay)}: ${L('tim kamu tidak bertanding, latihan tetap berjalan.', 'no match for your team, training continues.')}`
     });
   }
 }
@@ -594,72 +595,97 @@ export function openPreMatchForRegular(um: UserMatchInfo | null): void {
   });
 }
 
+/** Move to the next date and start whatever it brings. */
+function nextDay(): void {
+  STATE.calDay++;
+  const season = STATE.seasonNum || 18;
+  const cal = getSeasonCalendar(season);
+  if (STATE.calDay === 7 && STATE.preSeasonCup && STATE.preSeasonCup.status !== 'COMPLETED') simPreSeasonCup(true);
+  const calWeek = getWeekOfDay(STATE.calDay);
+  if (calWeek >= 1 && calWeek <= 8 && STATE.calDay % 7 === 0) simMdlWeek(calWeek);
+  STATE.week = clamp(leagueWeek(season, STATE.calDay), 1, 9);
+  STATE.calView = calWeek;
+  if (!STATE.playoffs && STATE.calDay > cal.regularEnd) initPlayoffs();
+  const po = STATE.playoffs;
+  if (po && po.round >= 6 && !STATE.intl && (po.champion?.isUser || po.runnerUp?.isUser)) initInternational();
+}
+
+/**
+ * One day on the calendar. Stops (returns false) when the date needs the manager: his own match,
+ * or a season that is over.
+ */
 export function advanceDay(silent = false): boolean {
-  if (STATE.screen !== 'SEASON' || STATE.calDay >= 70) return false;
+  if (STATE.screen !== 'SEASON' || pendingScreen() || seasonOver()) return false;
   const um = getUserMatchOnDay(STATE.calDay);
-  if (um) {
-    if (!silent) openPreMatchForRegular(um);
+  const ko = knockoutOn(STATE.calDay);
+  if (um || ko?.user) {
+    if (!silent) openTodayMatch();
     return false;
   }
-  const r = getRoundForDay(STATE.calDay);
-  const [am, pm] = executeDayTraining(STATE.calDay, false);
-  if (r) {
-    simRoundMatches(r, null);
-    STATE.dayLog[STATE.calDay] = { ...STATE.dayLog[STATE.calDay], kind: 'bye', txt: 'BYE' };
-  } else if (!silent) {
-    STATE.logs.unshift({
-      type: 'info',
-      text: `${fmtDay(STATE.calDay)}: ${L(TRAIN_SESSIONS[am].idName, TRAIN_SESSIONS[am].enName)}, ${L(TRAIN_SESSIONS[pm].idName, TRAIN_SESSIONS[pm].enName)}`
-    });
+  if (STATE.calDay < 0) {
+    // Between the roster lock and pre-season the team is on holiday
+    overnightRecovery();
+  } else {
+    const r = getRoundForDay(STATE.calDay);
+    const [am, pm] = executeDayTraining(STATE.calDay, false);
+    if (r) simRoundMatches(r, null);
+    if (ko) settleKnockoutRound(ko, null);
+    if (r || ko) STATE.dayLog[STATE.calDay] = { ...STATE.dayLog[STATE.calDay], kind: 'bye', txt: '' };
+    else if (!silent) {
+      STATE.logs.unshift({
+        type: 'info',
+        text: `${fmtDay(STATE.calDay)}: ${L(TRAIN_SESSIONS[am].idName, TRAIN_SESSIONS[am].enName)}, ${L(TRAIN_SESSIONS[pm].idName, TRAIN_SESSIONS[pm].enName)}`
+      });
+    }
   }
-  STATE.calDay++;
-  if (STATE.calDay === 7 && STATE.preSeasonCup && STATE.preSeasonCup.status !== 'COMPLETED') {
-    simPreSeasonCup(true);
+  nextDay();
+  if (!silent) {
+    void autoSaveCareer();
+    requestRender();
   }
-  const newW = getWeekOfDay(STATE.calDay);
-  if (newW >= 1 && newW <= 8 && STATE.calDay % 7 === 0) {
-    simMdlWeek(newW);
-  }
-  STATE.week = Math.max(1, Math.min(9, newW));
-  STATE.calView = Math.min(9, newW);
-  if (STATE.calDay >= 70) initPlayoffs();
-  if (!silent) requestRender();
   return true;
 }
 
-export function continueToMatchday(): void {
-  if (STATE.screen !== 'SEASON') return;
-  let guard = 0;
-  while (STATE.calDay < 70 && guard++ < 14) {
-    if (getUserMatchOnDay(STATE.calDay)) break;
-    advanceDay(true);
-  }
-  STATE.calView = Math.min(9, getWeekOfDay(STATE.calDay));
-  if (STATE.calDay >= 70) {
-    requestRender();
-    return;
-  }
+/** Open the pre-match of today's league or knockout series. */
+export function openTodayMatch(): void {
   const um = getUserMatchOnDay(STATE.calDay);
   if (um) {
-    STATE.logs.unshift({
-      type: 'coach',
-      text: L(`Hari laga, ${fmtDay(STATE.calDay)}. Lawan: ${um.opp.name}`, `🏟️ Arrived at Matchday ${fmtDay(STATE.calDay)}! Opponent: ${um.opp.name}`)
-    });
+    openPreMatchForRegular(um);
+    return;
   }
+  const ko = knockoutOn(STATE.calDay);
+  if (!ko?.user) return;
+  const sp = ko.user;
+  const isA = sp.a.isUser;
+  refreshAiTeamPowers(STATE.teams);
+  startMatchExperience({
+    context: ko.stage === 'intl' ? 'INTL' : 'PLAYOFF',
+    label: `${knockoutLabel(sp, ko.stage)} (Bo${sp.bo})`,
+    bestOf: sp.bo,
+    uTeam: isA ? sp.a : sp.b,
+    opp: isA ? sp.b : sp.a,
+    isA,
+    onFinish:
+      'key' in sp
+        ? { type: 'PLAYOFF', key: sp.key, a: sp.a, b: sp.b, round: STATE.playoffs!.round }
+        : { type: 'INTL', arr: sp.arr, idx: sp.idx, a: sp.a, b: sp.b, round: STATE.intl!.round }
+  });
+}
+
+/** Play the days up to the next date that matters (match, knockout round, new phase, urgent letter). */
+export function skipToNextEvent(): void {
+  const target = nextEvent();
+  if (STATE.screen !== 'SEASON' || !target) return;
+  const seen = new Set((STATE.inbox || []).map((m) => m.id));
+  while (STATE.calDay < target.day && advanceDay(true)) {
+    if ((STATE.inbox || []).some((m) => m.urgent && !m.read && !seen.has(m.id))) break;
+  }
+  void autoSaveCareer();
   requestRender();
 }
 
-export function quickSimMatchToday(silent = false): void {
-  const um = getUserMatchOnDay(STATE.calDay);
-  if (!um) return;
-  executeDayTraining(STATE.calDay, true);
-  refreshAiTeamPowers(STATE.teams);
-  const teamMap = Object.fromEntries(STATE.teams.map((x) => [x.id, x]));
-  const a = teamMap[um.pair[0]];
-  const b = teamMap[um.pair[1]];
-  const res = simulateSeries(a, b, 3, 'REGULAR');
-  const userWon = res.winner.isUser;
-  const gCount = res.games.length;
+/** What a simulated series does to the squad, as the live match would. */
+function applyQuickSimLoad(gCount: number, userWon: boolean): void {
   STATE.roster.forEach((p, i) => {
     if (!p) return;
     initPlayerDyn(p);
@@ -678,14 +704,26 @@ export function quickSimMatchToday(silent = false): void {
   adjustChemistry(userWon ? 2 : 1);
   evaluatePlayingTimePromises();
   STATE.scout = Math.max(0, Math.round(STATE.scout * 0.25));
+}
+
+export function quickSimMatchToday(silent = false): void {
+  const um = getUserMatchOnDay(STATE.calDay);
+  if (!um) {
+    quickSimKnockoutToday(silent);
+    return;
+  }
+  executeDayTraining(STATE.calDay, true);
+  refreshAiTeamPowers(STATE.teams);
+  const teamMap = Object.fromEntries(STATE.teams.map((x) => [x.id, x]));
+  const a = teamMap[um.pair[0]];
+  const b = teamMap[um.pair[1]];
+  const res = simulateSeries(a, b, 3, 'REGULAR');
+  const userWon = res.winner.isUser;
+  const gCount = res.games.length;
+  applyQuickSimLoad(gCount, userWon);
   simRoundMatches(um.roundObj, res);
   overnightRecovery();
-  STATE.calDay++;
-  const qW = getWeekOfDay(STATE.calDay);
-  if (qW >= 1 && qW <= 8 && STATE.calDay % 7 === 0) simMdlWeek(qW);
-  STATE.week = Math.max(1, Math.min(9, qW));
-  STATE.calView = Math.min(9, qW);
-  if (STATE.calDay >= 70) initPlayoffs();
+  nextDay();
   if (!silent) {
     void autoSaveCareer();
     requestRender();
@@ -695,12 +733,36 @@ export function quickSimMatchToday(silent = false): void {
   }
 }
 
+function quickSimKnockoutToday(silent: boolean): void {
+  const ko = knockoutOn(STATE.calDay);
+  const sp = ko?.user;
+  if (!ko || !sp) return;
+  refreshAiTeamPowers(STATE.teams);
+  const res = simulateSeries(sp.a, sp.b, sp.bo, ko.stage === 'intl' ? 'INTL' : 'PLAYOFF');
+  applyQuickSimLoad(res.games.length, res.winner.isUser);
+  const label = knockoutLabel(sp, ko.stage);
+  settleKnockoutRound(ko, res);
+  overnightRecovery();
+  nextDay();
+  if (silent) return;
+  STATE.hubTab = 'KNOCKOUT';
+  void autoSaveCareer();
+  requestRender();
+  const isA = sp.a.isUser;
+  showMatchModal(label, [
+    { opp: isA ? sp.b : sp.a, won: res.winner.isUser, uScore: isA ? res.scoreA : res.scoreB, oScore: isA ? res.scoreB : res.scoreA, games: res.games }
+  ]);
+}
+
+/** Simulate to the middle of the regular season, then to its end. */
 export function quickSimRegular(): void {
-  const targetDay = STATE.calDay < 35 ? 35 : 70;
+  const { matchDays, regularEnd } = getSeasonCalendar(STATE.seasonNum || 18);
+  const half = matchDays[4][0] - 4;
+  const targetDay = STATE.calDay < half ? half : regularEnd + 1;
   let guard = 0;
-  while (STATE.calDay < targetDay && STATE.calDay < 70 && guard++ < 80) {
+  while (STATE.calDay < targetDay && guard++ < 120) {
     if (getUserMatchOnDay(STATE.calDay)) quickSimMatchToday(true);
-    else advanceDay(true);
+    else if (!advanceDay(true)) break;
   }
   void autoSaveCareer();
   requestRender();
@@ -796,7 +858,7 @@ export function confirmTransfer(idx: number): void {
 }
 
 export function initPlayoffs(): void {
-  // Ensure MDL finished all 8 weeks by end of Regular Season
+  // The academy league is complete by the end of the regular season
   for (let mw = 1; mw <= 8; mw++) simMdlWeek(mw);
   refreshAiTeamPowers(STATE.teams);
   const top6 = getSortedStandings().slice(0, 6);
@@ -814,112 +876,56 @@ export function initPlayoffs(): void {
     champion: null,
     runnerUp: null
   };
-  STATE.prepDone = {};
+}
+
+/**
+ * Play every series of a knockout round. `userRes` is the user's own series when he is in it;
+ * the bracket moves on once the whole round is known.
+ */
+function settleKnockoutRound(ko: KnockoutToday, userRes: SeriesResult | null): void {
+  const context = ko.stage === 'intl' ? 'INTL' : 'PLAYOFF';
+  refreshAiTeamPowers(STATE.teams);
+  ko.specs.forEach((sp) => {
+    const res = sp === ko.user && userRes ? userRes : simulateSeries(sp.a, sp.b, sp.bo, context);
+    const entry = { a: sp.a, b: sp.b, ...res };
+    if ('key' in sp) STATE.playoffs![sp.key] = entry;
+    else if (sp.arr === 'gf') STATE.intl!.gf = entry;
+    else STATE.intl![sp.arr][sp.idx] = entry;
+    recordClubMatchTracking(sp.a, sp.b, res.scoreA, res.scoreB, res.winner.id);
+    if (sp === ko.user) {
+      const isA = sp.a.isUser;
+      const opp = isA ? sp.b : sp.a;
+      const won = res.winner.isUser;
+      const uScore = isA ? res.scoreA : res.scoreB;
+      const oScore = isA ? res.scoreB : res.scoreA;
+      recordBoardMatchReaction(opp.id, opp.name, won, context, 1, 1);
+      onUserSeriesResult(opp, won, uScore, oScore, context);
+      STATE.dayLog[STATE.calDay] = { kind: 'match', won, txt: `${won ? 'W' : 'L'} ${uScore}-${oScore}` };
+    }
+    STATE.logs.unshift({
+      type: sp === ko.user ? (res.winner.isUser ? 'win' : 'loss') : 'info',
+      text: `${knockoutLabel(sp, ko.stage)}, ${fmtDay(STATE.calDay)}: ${sp.a.name} ${res.scoreA}-${res.scoreB} ${sp.b.name}`
+    });
+  });
+  if (ko.stage === 'intl') {
+    const it = STATE.intl!;
+    if (it.gf) it.champion = it.gf.winner;
+    it.round++;
+  } else {
+    const po = STATE.playoffs!;
+    if (po.gf) {
+      po.champion = po.gf.winner;
+      po.runnerUp = po.gf.loser;
+    }
+    po.round++;
+  }
+  // Knockout rounds are played on consecutive days: the staff keeps the squad fresh in between
   STATE.roster.forEach((p) => {
     if (p) {
       initPlayerDyn(p);
       p.stamina = clamp((p.stamina ?? 92) + 18, 20, 100);
     }
   });
-  STATE.screen = 'PLAYOFFS';
-}
-
-export function getPlayoffSpecs(po: PlayoffsState): PlayoffSpec[] {
-  const s = po.seeds;
-  if (po.round === 1) return [{ key: 'p1', a: s[2], b: s[5], bo: 5, label: 'Play-In 1' }, { key: 'p2', a: s[3], b: s[4], bo: 5, label: 'Play-In 2' }];
-  if (po.round === 2 && po.p1 && po.p2) return [{ key: 'ub1', a: s[0], b: po.p2.winner, bo: 5, label: 'Upper Semi 1' }, { key: 'ub2', a: s[1], b: po.p1.winner, bo: 5, label: 'Upper Semi 2' }];
-  if (po.round === 3 && po.ub1 && po.ub2) return [{ key: 'ubf', a: po.ub1.winner, b: po.ub2.winner, bo: 5, label: 'Upper Bracket Final' }, { key: 'lbs', a: po.ub1.loser, b: po.ub2.loser, bo: 5, label: 'Lower Bracket Semi' }];
-  if (po.round === 4 && po.ubf && po.lbs) return [{ key: 'lbf', a: po.ubf.loser, b: po.lbs.winner, bo: 5, label: 'Lower Bracket Final' }];
-  if (po.round === 5 && po.ubf && po.lbf) return [{ key: 'gf', a: po.ubf.winner, b: po.lbf.winner, bo: 7, label: 'MPL ID GRAND FINAL' }];
-  return [];
-}
-
-export function advancePlayoffs(quickSim = false): void {
-  const po = STATE.playoffs;
-  if (!po) return;
-  if (po.round >= 6) {
-    if (po.champion?.isUser || po.runnerUp?.isUser) initInternational();
-    else finalizeSeason(false);
-    requestRender();
-    return;
-  }
-  const specs = getPlayoffSpecs(po);
-  const userSpec = specs.find((sp) => sp.a.isUser || sp.b.isUser);
-
-  if (!quickSim && userSpec) {
-    specs.forEach((sp) => {
-      if (sp.key !== userSpec.key && !po[sp.key]) {
-        po[sp.key] = { a: sp.a, b: sp.b, ...simulateSeries(sp.a, sp.b, sp.bo, 'PLAYOFF') };
-      }
-    });
-    const isA = userSpec.a.isUser;
-    startMatchExperience({
-      context: 'PLAYOFF',
-      label: `${userSpec.label} (Bo${userSpec.bo})`,
-      bestOf: userSpec.bo,
-      uTeam: isA ? userSpec.a : userSpec.b,
-      opp: isA ? userSpec.b : userSpec.a,
-      isA,
-      onFinish: { type: 'PLAYOFF', key: userSpec.key, a: userSpec.a, b: userSpec.b, round: po.round }
-    });
-    return;
-  }
-
-  const userHighlights: MatchModalResult[] = [];
-  specs.forEach((sp) => {
-    if (po[sp.key]) return;
-    const res = simulateSeries(sp.a, sp.b, sp.bo, 'PLAYOFF');
-    po[sp.key] = { a: sp.a, b: sp.b, ...res };
-    recordClubMatchTracking(sp.a, sp.b, res.scoreA, res.scoreB, res.winner.id);
-    if (sp.a.isUser || sp.b.isUser) {
-      const opp = sp.a.isUser ? sp.b : sp.a;
-      recordBoardMatchReaction(opp.id, opp.name, res.winner.isUser, 'PLAYOFF', 1, 1);
-      userHighlights.push({
-        opp,
-        won: res.winner.isUser,
-        uScore: sp.a.isUser ? res.scoreA : res.scoreB,
-        oScore: sp.a.isUser ? res.scoreB : res.scoreA,
-        games: res.games,
-        label: sp.label
-      });
-    }
-  });
-  if (po.round === 5 && po.gf) {
-    po.champion = po.gf.winner;
-    po.runnerUp = po.gf.loser;
-  }
-  po.round++;
-  STATE.roster.forEach((p) => {
-    if (p) {
-      initPlayerDyn(p);
-      p.stamina = clamp((p.stamina ?? 92) + 10, 20, 100);
-    }
-  });
-  requestRender();
-  if (userHighlights.length) showMatchModal('MPL ID Playoffs', userHighlights);
-}
-
-export function commitPlayoffUserMatch(
-  fin: Extract<MatchFinishTarget, { type: 'PLAYOFF' }>,
-  seriesRes: SeriesResult
-): void {
-  const po = STATE.playoffs;
-  if (!po) return;
-  po[fin.key] = { a: fin.a, b: fin.b, ...seriesRes };
-  recordClubMatchTracking(fin.a, fin.b, seriesRes.scoreA, seriesRes.scoreB, seriesRes.winner.id);
-  const oppPo = fin.a.isUser ? fin.b : fin.a;
-  recordBoardMatchReaction(oppPo.id, oppPo.name, seriesRes.winner.isUser, 'PLAYOFF', 1, 1);
-  onUserSeriesResult(oppPo, seriesRes.winner.isUser, fin.a.isUser ? seriesRes.scoreA : seriesRes.scoreB, fin.a.isUser ? seriesRes.scoreB : seriesRes.scoreA, 'PLAYOFF');
-  if (fin.round === 5 && po.gf) {
-    po.champion = po.gf.winner;
-    po.runnerUp = po.gf.loser;
-  }
-  po.round = fin.round + 1;
-  STATE.roster.forEach((p) => {
-    if (p) p.stamina = clamp((p.stamina ?? 92) + 14, 20, 100);
-  });
-  STATE.screen = 'PLAYOFFS';
-  requestRender();
 }
 
 export function initInternational(): void {
@@ -958,124 +964,13 @@ facts: { userIn: po.champion.isUser || po.runnerUp.isUser }, slots: { tim: STATE
  titleEn: `Qualified for ${evInfo.eventName}!`,
  bodyEn: `${po.champion.name} & ${po.runnerUp.name} officially represent Indonesia at ${evInfo.eventName} against top PH, MY, EECA, and MENA champions!`
 });
-  STATE.prepDone = {};
-  STATE.roster.forEach((p) => {
-    if (p) {
-      initPlayerDyn(p);
-      p.stamina = clamp((p.stamina ?? 92) + 20, 20, 100);
-    }
-  });
-  STATE.screen = 'INTL';
 }
 
-export function getIntlSpecs(it: IntlState): IntlSpec[] {
-  const f = it.field;
-  if (it.round === 1) {
-    return [
-      { arr: 'qf', idx: 0, a: f[0], b: f[1], bo: 5, label: 'World QF 1' },
-      { arr: 'qf', idx: 1, a: f[2], b: f[3], bo: 5, label: 'World QF 2' },
-      { arr: 'qf', idx: 2, a: f[4], b: f[5], bo: 5, label: 'World QF 3' },
-      { arr: 'qf', idx: 3, a: f[6], b: f[7], bo: 5, label: 'World QF 4' }
-    ];
-  }
-  if (it.round === 2 && it.qf.length >= 4) {
-    return [
-      { arr: 'sf', idx: 0, a: it.qf[0].winner, b: it.qf[1].winner, bo: 5, label: 'World SF 1' },
-      { arr: 'sf', idx: 1, a: it.qf[2].winner, b: it.qf[3].winner, bo: 5, label: 'World SF 2' }
-    ];
-  }
-  if (it.round === 3 && it.sf.length >= 2) {
-    return [{ arr: 'gf', idx: 0, a: it.sf[0].winner, b: it.sf[1].winner, bo: 7, label: 'WORLD GRAND FINAL' }];
-  }
-  return [];
-}
-
-export function advanceIntl(quickSim = false): void {
-  const it = STATE.intl;
-  if (!it) return;
-  if (it.round >= 4) {
-    finalizeSeason(true);
-    requestRender();
-    return;
-  }
-  const specs = getIntlSpecs(it);
-  const userSpec = specs.find((sp) => sp.a.isUser || sp.b.isUser);
-
-  if (!quickSim && userSpec) {
-    specs.forEach((sp) => {
-      if (sp !== userSpec) {
-        const res = { a: sp.a, b: sp.b, ...simulateSeries(sp.a, sp.b, sp.bo, 'INTL') };
-        if (sp.arr === 'gf') it.gf = res;
-        else it[sp.arr][sp.idx] = res;
-      }
-    });
-    const isA = userSpec.a.isUser;
-    startMatchExperience({
-      context: 'INTL',
-      label: `${userSpec.label} (Bo${userSpec.bo})`,
-      bestOf: userSpec.bo,
-      uTeam: isA ? userSpec.a : userSpec.b,
-      opp: isA ? userSpec.b : userSpec.a,
-      isA,
-      onFinish: { type: 'INTL', arr: userSpec.arr, idx: userSpec.idx, a: userSpec.a, b: userSpec.b, round: it.round }
-    });
-    return;
-  }
-
-  const userHighlights: MatchModalResult[] = [];
-  specs.forEach((sp) => {
-    const res = simulateSeries(sp.a, sp.b, sp.bo, 'INTL');
-    const entry = { a: sp.a, b: sp.b, ...res };
-    recordClubMatchTracking(sp.a, sp.b, res.scoreA, res.scoreB, res.winner.id);
-    if (sp.arr === 'gf') it.gf = entry;
-    else it[sp.arr][sp.idx] = entry;
-    if (sp.a.isUser || sp.b.isUser) {
-      const opp = sp.a.isUser ? sp.b : sp.a;
-      recordBoardMatchReaction(opp.id, opp.name, res.winner.isUser, 'INTL', 1, 1);
-      userHighlights.push({
-        opp,
-        won: res.winner.isUser,
-        uScore: sp.a.isUser ? res.scoreA : res.scoreB,
-        oScore: sp.a.isUser ? res.scoreB : res.scoreA,
-        games: res.games,
-        label: sp.label
-      });
-    }
-  });
-  if (it.round === 3 && it.gf) it.champion = it.gf.winner;
-  it.round++;
-  STATE.roster.forEach((p) => {
-    if (p) {
-      initPlayerDyn(p);
-      p.stamina = clamp((p.stamina ?? 92) + 10, 20, 100);
-    }
-  });
-  requestRender();
-  if (userHighlights.length) showMatchModal('Global Championship', userHighlights);
-}
-
-export function commitIntlUserMatch(
-  fin: Extract<MatchFinishTarget, { type: 'INTL' }>,
-  seriesRes: SeriesResult
-): void {
-  const it = STATE.intl;
-  if (!it) return;
-  const entry = { a: fin.a, b: fin.b, ...seriesRes };
-  recordClubMatchTracking(fin.a, fin.b, seriesRes.scoreA, seriesRes.scoreB, seriesRes.winner.id);
-  onUserSeriesResult(fin.a.isUser ? fin.b : fin.a, seriesRes.winner.isUser, fin.a.isUser ? seriesRes.scoreA : seriesRes.scoreB, fin.a.isUser ? seriesRes.scoreB : seriesRes.scoreA, 'INTL');
-  if (fin.arr === 'gf') {
-    it.gf = entry;
-    it.champion = entry.winner;
-  } else {
-    it[fin.arr][fin.idx] = entry;
-  }
-  const oppIntl = fin.a.isUser ? fin.b : fin.a;
-  recordBoardMatchReaction(oppIntl.id, oppIntl.name, seriesRes.winner.isUser, 'INTL', 1, 1);
-  it.round = fin.round + 1;
-  STATE.roster.forEach((p) => {
-    if (p) p.stamina = clamp((p.stamina ?? 92) + 14, 20, 100);
-  });
-  STATE.screen = 'INTL';
+/** Close a season whose last event has been played and open its report. */
+export function concludeSeason(): void {
+  if (!seasonOver() || pendingScreen()) return;
+  finalizeSeason(Boolean(STATE.intl));
+  void autoSaveCareer();
   requestRender();
 }
 
@@ -1172,23 +1067,17 @@ registerSeriesFinishHandler((fin, seriesRes) => {
   if (fin.type === 'PRESEASON') {
     commitPreSeasonUserMatch(fin.stage, fin.opp, seriesRes.scoreA, seriesRes.scoreB);
     void autoSaveCareer();
-  } else if (fin.type === 'REGULAR') {
-    simRoundMatches(fin.roundObj, seriesRes);
-    overnightRecovery();
-    STATE.calDay++;
-    const rw = getWeekOfDay(STATE.calDay);
-    if (rw >= 1 && rw <= 8 && STATE.calDay % 7 === 0) simMdlWeek(rw);
-    STATE.week = Math.max(1, Math.min(9, rw));
-    STATE.calView = Math.min(9, rw);
+  } else {
     STATE.screen = 'SEASON';
-    if (STATE.calDay >= 70) initPlayoffs();
+    if (fin.type === 'REGULAR') simRoundMatches(fin.roundObj, seriesRes);
+    else {
+      const ko = knockoutOn(STATE.calDay);
+      if (ko) settleKnockoutRound(ko, seriesRes);
+      STATE.hubTab = 'KNOCKOUT';
+    }
+    overnightRecovery();
+    nextDay();
     void autoSaveCareer();
     requestRender();
-  } else if (fin.type === 'PLAYOFF') {
-    commitPlayoffUserMatch(fin, seriesRes);
-    void autoSaveCareer();
-  } else if (fin.type === 'INTL') {
-    commitIntlUserMatch(fin, seriesRes);
-    void autoSaveCareer();
   }
 });

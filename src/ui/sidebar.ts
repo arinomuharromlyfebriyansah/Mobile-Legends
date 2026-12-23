@@ -4,7 +4,7 @@ import { STATE } from '../core/state';
 import { getSidebarCollapsed, setSidebarCollapsed } from '../core/storage';
 import { getS18ClubProfile } from '../data/clubs';
 import { ensureBoardState } from '../engine/boardEngine';
-import { getUserMatchOnDay } from '../engine/calendar';
+import { todayUserMatch } from '../engine/seasonFlow';
 import { navigateToHubTab, openClubInfo } from '../engine/clubInfoEngine';
 import { ensureClubFinances, fmtJt } from '../engine/financeEngine';
 import { getUnreadInboxCount } from '../engine/lockerRoom';
@@ -177,7 +177,7 @@ export function renderFMShell(mainContent: string): string {
   const club = getS18ClubProfile(STATE.config.franchiseId);
   const uTeam = STATE.teams.find((x) => x.isUser);
   const uStats = calcUserTeamStats();
-  const todayMatch = STATE.screen === 'SEASON' ? getUserMatchOnDay(STATE.calDay) : null;
+  const todayMatch = STATE.screen === 'SEASON' ? todayUserMatch() : null;
   const unreadInbox = getUnreadInboxCount();
   const hasUrgent = (STATE.inbox || []).some((m) => !m.read && m.urgent);
   const isCareer = STATE.config.gameType === 'CAREER_S18';
@@ -210,6 +210,7 @@ export function renderFMShell(mainContent: string): string {
       items: [
         { id: 'CALENDAR', ic: 'calendar', idLbl: 'Kalender', enLbl: 'Calendar' },
         { id: 'LEAGUE', ic: 'trophy', idLbl: 'Kompetisi', enLbl: 'Competitions' },
+        { id: 'KNOCKOUT', ic: 'swords', idLbl: 'Playoff & Internasional', enLbl: 'Playoffs & International', liveDot: Boolean(todayMatch?.knockout) },
         { id: 'ANALYSIS', ic: 'activity', idLbl: 'Analisis Tim', enLbl: 'Team Analysis' },
         { id: 'COACHES', ic: 'briefcase', idLbl: 'Bursa Pelatih', enLbl: 'Coach Carousel' }
       ]

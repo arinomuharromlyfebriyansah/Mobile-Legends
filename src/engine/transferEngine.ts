@@ -8,6 +8,7 @@ import type {
   TransferNegotiationState,
   TransferNewsItem
 } from '../types';
+import { formatDate, getSeasonCalendar } from './seasonCalendar';
 import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
@@ -125,6 +126,25 @@ export function processWorldContractExpiries(): number {
   return bosmanCount;
 }
 
+/** Shortest window: a finalist's season can end after the usual closing date. */
+const MIN_WINDOW_DAYS = 7;
+/** Days on which clubs do business, spread evenly over the window. */
+const MARKET_DAYS = 6;
+
+/** Which market day (1-6) the window has reached. */
+function marketDayAt(os: OffSeasonState, day: number): number {
+  return 1 + Math.floor(((day - 1) * (MARKET_DAYS - 1)) / Math.max(1, os.maxDays - 1));
+}
+
+/** The next window day with transfer business, or null after the last one. */
+export function nextMarketDay(): number | null {
+  const os = STATE.offSeason;
+  if (!os) return null;
+  for (let d = os.day + 1; d <= os.maxDays; d++) if (marketDayAt(os, d) > marketDayAt(os, d - 1)) return d;
+  return null;
+}
+
+/** Opens on the current date (STATE.calDay) and closes at the roster lock of the new season. */
 export function initOffSeasonWindow(fromSeason: number, toSeason: number): OffSeasonState {
   ensureClubFinances();
 
@@ -144,11 +164,12 @@ export function initOffSeasonWindow(fromSeason: number, toSeason: number): OffSe
     }
   });
 
+  const closes = Math.min(-1, Math.max(getSeasonCalendar(toSeason).rosterLock, STATE.calDay + MIN_WINDOW_DAYS - 1));
   const os: OffSeasonState = {
     fromSeason,
     toSeason,
     day: 1,
-    maxDays: 6,
+    maxDays: Math.max(1, closes - STATE.calDay + 1),
     activeNegotiation: null,
     incomingOffers: [],
     newsFeed: [],
@@ -167,8 +188,8 @@ export function initOffSeasonWindow(fromSeason: number, toSeason: number): OffSe
   const bosmans = processWorldContractExpiries();
   addTransferNews(
     'RUMOR',
-    `📢 Bursa Transfer Off-Season S${toSeason} RESMI DIBUKA (6 Hari)! ${bosmans > 0 ? `${bosmans} pemain baru masuk daftar Bosman Free Agent.` : 'Semua 9 klub MPL ID mulai memburu pemain.'}`,
-    `📢 Season ${toSeason} Off-Season Transfer Window OPEN (6 Days)! ${bosmans > 0 ? `${bosmans} new Bosman Free Agents hit the market.` : 'All 9 MPL ID franchises are active.'}`
+    `Bursa transfer Season ${toSeason} dibuka sampai ${formatDate(toSeason, closes, true)}. ${bosmans > 0 ? `${bosmans} pemain habis kontrak dan bebas direkrut.` : 'Semua klub MPL ID mulai mencari pemain.'}`,
+    `The Season ${toSeason} transfer window is open until ${formatDate(toSeason, closes, true)}. ${bosmans > 0 ? `${bosmans} players are out of contract and free to sign.` : 'All MPL ID clubs are looking for players.'}`
   );
 
   // Check expiring user players
@@ -842,16 +863,27 @@ facts: { mainstay: target.rating >= 84 }, slots: { pemain: target.baseName, klub
   }
 }
 
-export function advanceOffSeasonDay(): void {
+/** One day of the window. Clubs do business on market days; other days only let offers settle. */
+export function advanceOffSeasonDay(silent = false): void {
+  const os = STATE.offSeason;
+  if (!os || os.day >= os.maxDays) return;
+  os.day++;
+  STATE.calDay++;
+  os.collapsedPlayerIds = [];
+  os.activeNegotiation = null;
+  staffDailyTick(1);
+  if (marketDayAt(os, os.day) > marketDayAt(os, os.day - 1)) {
+    scoutTick(7);
+    runAutonomousAiMarketDay(marketDayAt(os, os.day));
+  }
+  if (!silent) requestRender();
+}
+
+/** Let the days pass until window day `day`. */
+export function skipOffSeasonTo(day: number): void {
   const os = STATE.offSeason;
   if (!os) return;
-  if (os.day >= os.maxDays) return;
-  os.day++;
-  os.collapsedPlayerIds = [];
-  scoutTick(7); // each transfer-window day ≈ a week of scouting
-  staffDailyTick(7);
-  os.activeNegotiation = null;
-  runAutonomousAiMarketDay(os.day);
+  while (os.day < Math.min(day, os.maxDays)) advanceOffSeasonDay(true);
   requestRender();
 }
 

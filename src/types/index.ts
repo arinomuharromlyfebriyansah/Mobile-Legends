@@ -4,7 +4,7 @@ export type TacticalStyle = 'AGGRO' | 'OBJ' | 'SCALE' | 'BALANCED';
 export type DifficultyMode = 'NORMAL' | 'HARD' | 'OPEN';
 export type EraPool = 'ALL' | 'MODERN';
 export type SeedMode = 'RANDOM' | 'DAILY' | 'CUSTOM';
-export type Screen = 'SETUP' | 'DRAFT' | 'SEASON' | 'MATCH' | 'PLAYOFFS' | 'INTL' | 'SUMMARY' | 'OFFSEASON' | 'JOB_MARKET';
+export type Screen = 'SETUP' | 'DRAFT' | 'SEASON' | 'MATCH' | 'SUMMARY' | 'OFFSEASON' | 'JOB_MARKET';
 export type HubTab =
   | 'OVERVIEW'
   | 'CLUB_INFO'
@@ -19,6 +19,7 @@ export type HubTab =
   | 'FINANCES'
   | 'BOARD'
   | 'LEAGUE'
+  | 'KNOCKOUT'
   | 'COACHES'
   | 'CHAT'
   | 'SAVES';
@@ -534,6 +535,7 @@ export interface TransferNewsItem {
 export interface OffSeasonState {
   fromSeason: number;
   toSeason: number;
+  /** Day of the window, 1-based. The date itself is STATE.calDay, which is negative here. */
   day: number;
   maxDays: number;
   activeNegotiation: TransferNegotiationState | null;
@@ -1041,7 +1043,8 @@ export interface TacticalMatchup {
 }
 
 export type MatchPair = [string, string];
-export type WeekRounds = [MatchPair[], MatchPair[]];
+/** The matchdays of one league week, in date order. */
+export type WeekRounds = MatchPair[][];
 
 export interface CalendarRound {
   w: number;
@@ -1523,7 +1526,8 @@ export interface GameState {
   liveSpeed: 1 | 2 | 4;
   livePaused: boolean;
   autoPause: boolean;
-  prepDone: Record<string, number> | null;
+  /** Save format of the day counter: 2 = real dates (engine/seasonCalendar.ts). */
+  calendarVersion: number;
   // Rule 01 multi-season active world database & scouting UI state
   worldPlayers: Player[];
   coachesPool: Coach[];

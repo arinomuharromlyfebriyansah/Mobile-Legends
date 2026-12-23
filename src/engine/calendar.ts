@@ -1,4 +1,6 @@
 import { trainingNote } from './trainingNotes';
+import { developmentShare, formatDate, getSeasonCalendar } from './seasonCalendar';
+import { knockoutOn } from './knockout';
 import type {
   CalendarRound,
   Familiarity,
@@ -9,12 +11,10 @@ import type {
   UpcomingUserMatch,
   UserMatchInfo
 } from '../types';
-import { getLang, L } from '../core/i18n';
+import { getLang } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import {
-  DAY_FULL_EN,
-  DAY_FULL_ID,
   DAY_SHORT_EN,
   DAY_SHORT_ID,
   TRAIN_SESSIONS,
@@ -35,31 +35,30 @@ import { adjustChemistry, tickDailyBurnoutRecovery, trainingChemDelta, tryHeroPo
 import { staffDailyTick, staffMoraleBaseShift, staffRecoveryBonus } from './staff';
 import { mediaDailyTick, onUpcomingBigMatch } from './media';
 
+/** Calendar week counted from the pre-season Monday; negative before it. */
 export function getWeekOfDay(d: number): number {
   return Math.floor(d / 7);
 }
 
 export function getDow(d: number): number {
-  return d % 7;
+  return ((d % 7) + 7) % 7;
 }
 
+/** "Jum 14 Agu", or "Jumat, 14 Agustus 2026" in full. */
 export function fmtDay(d: number, full = false): string {
-  const w = getWeekOfDay(d);
-  const dow = getDow(d);
-  const wLbl = w === 0 ? L('Pra-Musim', 'Pre-Season') : `Week ${w}`;
-  const isId = getLang() === 'id';
-  const dLbl = full ? (isId ? DAY_FULL_ID[dow] : DAY_FULL_EN[dow]) : isId ? DAY_SHORT_ID[dow] : DAY_SHORT_EN[dow];
-  return `${wLbl} • ${dLbl}`;
+  const season = STATE.seasonNum || 18;
+  if (full) return formatDate(season, d, true);
+  return `${(getLang() === 'id' ? DAY_SHORT_ID : DAY_SHORT_EN)[getDow(d)]} ${formatDate(season, d)}`;
 }
 
 export function getRoundForDay(d: number): CalendarRound | null {
-  const w = getWeekOfDay(d);
-  const dow = getDow(d);
-  if (w < 1 || w > 9) return null;
-  if (dow !== 4 && dow !== 6) return null;
-  const ri = dow === 4 ? 0 : 1;
-  const matches = STATE.schedule[w - 1]?.[ri] ?? null;
-  return matches ? { w, ri, matches } : null;
+  const { matchDays } = getSeasonCalendar(STATE.seasonNum || 18);
+  for (let w = 0; w < matchDays.length; w++) {
+    const ri = matchDays[w].indexOf(d);
+    const matches = ri >= 0 ? STATE.schedule[w]?.[ri] : undefined;
+    if (matches?.length) return { w: w + 1, ri, matches };
+  }
+  return null;
 }
 
 export function getUserMatchOnDay(d: number): UserMatchInfo | null {
@@ -77,12 +76,13 @@ export function getUserMatchOnDay(d: number): UserMatchInfo | null {
     isA,
     pair,
     roundObj: r,
-    label: `Week ${r.w} — ${r.ri === 0 ? L('Match Jumat', 'Friday Match') : L('Match Minggu', 'Sunday Match')}`
+    label: `Week ${r.w}`
   };
 }
 
 export function getNextUserMatch(fromDay = STATE.calDay): UpcomingUserMatch | null {
-  for (let d = fromDay; d < 70; d++) {
+  const { regularEnd } = getSeasonCalendar(STATE.seasonNum || 18);
+  for (let d = Math.max(0, fromDay); d <= regularEnd; d++) {
     const um = getUserMatchOnDay(d);
     if (um) return { ...um, day: d, daysAway: d - fromDay };
   }
@@ -124,6 +124,7 @@ export function applyTrainTemplate(tplId: TrainTemplateId, weekOnly = false): vo
 export function applyTrainingSlot(sessId: TrainSessionId, isSubOnly = false): void {
   const s = TRAIN_SESSIONS[sessId];
   if (!s) return;
+  const growing = developmentShare(STATE.seasonNum || 18, STATE.calDay) > 0;
   STATE.roster.forEach((p, idx) => {
     if (!p) return;
     initPlayerDyn(p);
@@ -143,7 +144,7 @@ export function applyTrainingSlot(sessId: TrainSessionId, isSubOnly = false): vo
     p.sharpness = addSharpness(p.sharpness ?? 62, dSharp);
     p.morale = addMorale(p.morale ?? 74, dMor * TRAINING_MORALE_SCALE);
     if (dOvr > 0) p.trainBonus = +clamp((p.trainBonus ?? 0) + dOvr, 0, 2.5).toFixed(2);
-    if (sessId === 'HEROPOOL') tryHeroPoolExpansion(p, STATE.currentPatch);
+    if (sessId === 'HEROPOOL' && growing) tryHeroPoolExpansion(p, STATE.currentPatch);
   });
   // Attribute development: each session spends a slice of every player's yearly budget
   // (age, potential, professionalism, facilities, coaching, mentor) — engine/development.ts
@@ -177,10 +178,12 @@ export function overnightRecovery(): void {
   mediaDailyTick();
   if (STATE.screen === 'SEASON' && STATE.config.gameType === 'CAREER_S18') {
     const tomorrow = getUserMatchOnDay(STATE.calDay + 1);
+    const knockout = knockoutOn(STATE.calDay + 1);
     if (tomorrow) onUpcomingBigMatch(tomorrow.opp, 'REGULAR');
+    else if (knockout?.user) onUpcomingBigMatch(knockout.user.a.isUser ? knockout.user.b : knockout.user.a, knockout.stage === 'intl' ? 'INTL' : 'PLAYOFF');
   }
   // Monthly coaching-staff development report (regular season)
-  if (STATE.screen === 'SEASON' && [27, 55, 69].includes(STATE.calDay)) postDevelopmentReport();
+  if (STATE.screen === 'SEASON' && [27, 55, getSeasonCalendar(STATE.seasonNum || 18).regularEnd].includes(STATE.calDay)) postDevelopmentReport();
   tickDailyBurnoutRecovery(0);
 }
 
@@ -193,21 +196,4 @@ export function executeDayTraining(d: number, morningOnly = false): [TrainSessio
     STATE.dayLog[d] = { kind: 'train', txt: '', sess: [am, pm], note: trainingNote(d, am, pm) };
   }
   return [am, pm];
-}
-
-export function runPostseasonPrep(sessId: TrainSessionId): void {
-  const key =
-    STATE.screen === 'PLAYOFFS' && STATE.playoffs
-      ? `PO_${STATE.playoffs.round}`
-      : STATE.intl
-        ? `INTL_${STATE.intl.round}`
-        : null;
-  if (!key) return;
-  if (!STATE.prepDone) STATE.prepDone = {};
-  const used = STATE.prepDone[key] || 0;
-  if (used >= 2) return;
-  applyTrainingSlot(sessId);
-  overnightRecovery();
-  STATE.prepDone[key] = used + 1;
-  requestRender();
 }

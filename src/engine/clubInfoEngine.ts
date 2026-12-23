@@ -1,4 +1,5 @@
 import { getClubHeadCoach } from './coachCarousel';
+import { pendingScreen } from './seasonFlow';
 import type {
   ClubH2HRecord,
   ClubInfoSubTab,
@@ -484,7 +485,8 @@ export function navBack(): void {
   STATE.navIndex = (STATE.navIndex ?? 1) - 1;
   const entry = STATE.navHistory![STATE.navIndex];
   if (!entry) return;
-  STATE.screen = entry.screen;
+  // A full screen that has been left behind (an old transfer window) opens the club pages instead
+  STATE.screen = entry.screen === pendingScreen() ? entry.screen : 'SEASON';
   STATE.hubTab = entry.hubTab;
   if (entry.clubId !== undefined) STATE.selectedClubId = entry.clubId;
   if (entry.clubSubTab) STATE.clubInfoTab = entry.clubSubTab;
@@ -496,7 +498,8 @@ export function navForward(): void {
   STATE.navIndex = (STATE.navIndex ?? 0) + 1;
   const entry = STATE.navHistory![STATE.navIndex];
   if (!entry) return;
-  STATE.screen = entry.screen;
+  // A full screen that has been left behind (an old transfer window) opens the club pages instead
+  STATE.screen = entry.screen === pendingScreen() ? entry.screen : 'SEASON';
   STATE.hubTab = entry.hubTab;
   if (entry.clubId !== undefined) STATE.selectedClubId = entry.clubId;
   if (entry.clubSubTab) STATE.clubInfoTab = entry.clubSubTab;

@@ -28,9 +28,9 @@ const target = STATE.worldPlayers.filter((p: any) => p.tier === 'MDL' && !sc.isO
 console.log('target', target.baseName, 'k', sc.scoutKnowledge(target), 'view OVR', sc.fmtScoutRange(sc.scoutView(target).ovr), 'PA', sc.fmtScoutRange(sc.scoutView(target).pa), '| truth', calcRoleOvr(target.attrs, target.role).toFixed(1), target.potential);
 sc.assignScoutToPlayer(target.id); sc.assignScoutToPool('MDL');
 let reportDay = -1;
-while (STATE.calDay < 70) {
+while (!STATE.playoffs) {
   const before = STATE.inbox.filter((m: any) => m.titleId.startsWith('🔎')).length;
-  season.quickSimMatchToday?.(true); if (STATE.calDay < 70) season.advanceDay(true);
+  season.quickSimMatchToday?.(true); if (!STATE.playoffs) season.advanceDay(true);
   if (reportDay < 0 && STATE.inbox.some((m: any) => m.titleId.startsWith('🔎'))) { reportDay = STATE.calDay; console.log('scout report day', reportDay, '→', STATE.inbox.find((m: any) => m.titleId.startsWith('🔎')).bodyId); }
   if (STATE.calDay === 35) snap('Mid-season');
 }

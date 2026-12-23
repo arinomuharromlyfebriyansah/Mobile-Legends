@@ -1,15 +1,12 @@
-import type { HubTab } from '../types';
+import type { HubTab, Screen } from '../types';
 import { getLang, L } from '../core/i18n';
 import { STATE } from '../core/state';
-import { fmtDay, getUserMatchOnDay, getWeekOfDay } from '../engine/calendar';
+import { fmtDay } from '../engine/calendar';
 import { canNavBack, canNavForward, navBack, navForward, navigateToHubTab, openClubInfo } from '../engine/clubInfoEngine';
 import { getUnreadInboxCount } from '../engine/lockerRoom';
 import { calcRoleOvr } from '../engine/ovr';
-import {
-  finishOffSeasonAndStartSeason,
-  openPreMatchForRegular
-} from '../engine/season';
-import { advanceOffSeasonDay } from '../engine/transferEngine';
+import { openTodayMatch } from '../engine/season';
+import { pendingScreen, phaseLabel, seasonOver, todayUserMatch } from '../engine/seasonFlow';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
 import { icon, type IconName } from './icons';
 import { openDatabaseModal, openHallOfFame, openPlayerProfileModal, trapFocusInContainer } from './modals';
@@ -32,6 +29,7 @@ const TAB_SEARCH_ITEMS: { tab: HubTab; ic: IconName; idLbl: string; enLbl: strin
   { tab: 'TACTICS', ic: 'map', idLbl: 'Taktik & Lord Dance', enLbl: 'Tactics & Lord Dance', kw: 'gameplan strategi stance lord' },
   { tab: 'CALENDAR', ic: 'calendar', idLbl: 'Kalender & Latihan', enLbl: 'Calendar & Training', kw: 'jadwal scrim schedule training' },
   { tab: 'LEAGUE', ic: 'trophy', idLbl: 'Kompetisi MPL & MDL', enLbl: 'Competitions MPL & MDL', kw: 'standings klasemen playoff bracket' },
+  { tab: 'KNOCKOUT', ic: 'swords', idLbl: 'Playoff & Internasional', enLbl: 'Playoffs & International', kw: 'bracket grand final msc m series dunia' },
   { tab: 'SCOUTING', ic: 'search', idLbl: 'Scouting & Bursa', enLbl: 'Scouting & Pool', kw: 'scout transfer market player pool' },
   { tab: 'MEDIA', ic: 'megaphone', idLbl: 'Media & Fans', enLbl: 'Media & Fans', kw: 'pers press konferensi fans berita headline' },
   { tab: 'ANALYSIS', ic: 'activity', idLbl: 'Analisis Tim', enLbl: 'Team Analysis', kw: 'analisis statistik faktor form insight report' },
@@ -59,21 +57,11 @@ function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function getSeasonPhaseAndDate(): { phase: string; date: string } {
-  const week = getWeekOfDay(STATE.calDay);
-  const fullDay = fmtDay(STATE.calDay, true);
-  if (week === 0) {
-    const parts = fullDay.split('•');
-    const dayName = parts[1]?.trim() || fullDay;
-    return {
-      phase: `S${STATE.seasonNum} · ${L('Pra-Musim', 'Pre-Season')}`,
-      date: `${dayName} (${L(`Hari ${STATE.calDay + 1}`, `Day ${STATE.calDay + 1}`)})`
-    };
-  }
-  return {
-    phase: `S${STATE.seasonNum} · ${L('Musim Reguler', 'Regular Season')}`,
-    date: fullDay
-  };
+/** Label of the full screen the career is waiting on, for the button that leads back to it. */
+function pendingLabel(screen: Screen): string {
+  if (screen === 'OFFSEASON') return L('Bursa transfer', 'Transfer window');
+  if (screen === 'JOB_MARKET') return L('Lowongan pelatih', 'Job market');
+  return L('Laporan musim', 'Season report');
 }
 
 function getScreenContextLabel(): string {
@@ -82,12 +70,8 @@ function getScreenContextLabel(): string {
       return L('Setup Karier Baru', 'New Career Setup');
     case 'MATCH':
       return STATE.match?.label || 'Matchday';
-    case 'PLAYOFFS':
-      return `MPL ID S${STATE.seasonNum} Playoffs`;
-    case 'INTL':
-      return STATE.intl?.eventName || 'International Stage';
     case 'OFFSEASON':
-      return `Off-Season S${STATE.offSeason?.toSeason ?? STATE.seasonNum} · ${L('Hari', 'Day')} ${STATE.offSeason?.day ?? 1}/6`;
+      return `S${STATE.seasonNum} · ${L('Bursa transfer', 'Transfer window')}`;
     case 'JOB_MARKET':
       return L('Bursa Lowongan Pelatih', 'Manager Job Market');
     case 'SUMMARY':
@@ -95,6 +79,11 @@ function getScreenContextLabel(): string {
     default:
       return L('Musim Berjalan', 'Active Season');
   }
+}
+
+function dateHtml(): string {
+  return `<span class="topbar-date-dot" aria-hidden="true"></span>
+    <span class="topbar-date num"><span class="topbar-date-full">${fmtDay(STATE.calDay, true)}</span><span class="topbar-date-short">${fmtDay(STATE.calDay)}</span></span>`;
 }
 
 export function closeOverflowMenu(): void {
@@ -407,16 +396,7 @@ export function initTopBarBindings(deps: {
     },
     'topbar-matchday': () => {
       closeOverflowMenu();
-      const um = getUserMatchOnDay(STATE.calDay);
-      if (um) openPreMatchForRegular(um);
-    },
-    'offseason-advance': () => {
-      closeOverflowMenu();
-      advanceOffSeasonDay();
-    },
-    'offseason-finish': () => {
-      closeOverflowMenu();
-      finishOffSeasonAndStartSeason();
+      openTodayMatch();
     }
   });
 
@@ -471,8 +451,8 @@ export function renderTopBar(): string {
   let rightCta = '';
 
   if (isSeason) {
-    const { phase, date } = getSeasonPhaseAndDate();
-    const todayMatch = getUserMatchOnDay(STATE.calDay);
+    const pending = pendingScreen();
+    const todayMatch = todayUserMatch();
     const backOk = canNavBack();
     const fwdOk = canNavForward();
 
@@ -497,13 +477,17 @@ export function renderTopBar(): string {
       </div>
       <span class="topbar-sep"></span>
       <div class="topbar-date-phase">
-        <span class="topbar-phase">${phase}</span>
-        <span class="topbar-date-dot" aria-hidden="true"></span>
-        <span class="topbar-date num">${date}</span>
+        <span class="topbar-phase">S${STATE.seasonNum} · ${phaseLabel()}</span>
+        ${dateHtml()}
       </div>
     `;
 
-    rightCta = todayMatch
+    rightCta = pending || seasonOver()
+      ? `<button type="button" class="topbar-cta" data-action="topbar-continue">
+           <span>${pendingLabel(pending ?? 'SUMMARY')}</span>
+           ${icon('chevronRight', 15)}
+         </button>`
+      : todayMatch
       ? `<button type="button" class="topbar-cta matchday" data-action="topbar-matchday">
            ${icon('swords', 14)}
            <span>${L('Matchday', 'Matchday')}</span>
@@ -519,20 +503,17 @@ export function renderTopBar(): string {
         <span class="topbar-brand-name">MPL ID Dynasty Manager</span>
       </div>
       <span class="topbar-sep"></span>
-      <span class="topbar-phase">${getScreenContextLabel()}</span>
+      <div class="topbar-date-phase">
+        <span class="topbar-phase">${getScreenContextLabel()}</span>
+        ${STATE.screen === 'OFFSEASON' ? dateHtml() : ''}
+      </div>
     `;
 
     if (STATE.screen === 'OFFSEASON' && STATE.offSeason) {
-      rightCta =
-        STATE.offSeason.day < STATE.offSeason.maxDays
-          ? `<button type="button" class="topbar-cta" data-action="offseason-advance">
-               <span>${L(`Hari ${STATE.offSeason.day + 1}/6`, `Day ${STATE.offSeason.day + 1}/6`)}</span>
-               ${icon('chevronRight', 15)}
-             </button>`
-          : `<button type="button" class="topbar-cta" data-action="offseason-finish">
-               <span>${L(`Mulai S${STATE.offSeason.toSeason}`, `Start S${STATE.offSeason.toSeason}`)}</span>
-               ${icon('play', 14)}
-             </button>`;
+      rightCta = `<button type="button" class="topbar-cta" data-action="topbar-continue">
+           <span>${L('Lanjut', 'Continue')}</span>
+           ${icon('chevronRight', 15)}
+         </button>`;
     }
   }
 

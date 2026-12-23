@@ -16,6 +16,7 @@ import type {
 } from '../types';
 import { getLang, L } from '../core/i18n';
 import { clamp } from '../core/rng';
+import { S18_FIXTURES } from '../data/fixtures';
 import { STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
 import { GAMEPLAN_OPTS } from '../data/tactics';
@@ -294,29 +295,26 @@ export function getTacticalMatchup(myStyle: TacticalStyle, enemyStyle: TacticalS
   return { bonus: 0, note: L('Imbang', 'Even') };
 }
 
-export function buildSchedule(teams: Team[]): WeekRounds[] {
-  const ids = teams.map((tm) => tm.id);
-  ids.push('BYE');
-  const n = ids.length;
-  const firstHalf: [string, string][][] = [];
-  const arr = [...ids];
-  for (let r = 0; r < n - 1; r++) {
-    const matches: [string, string][] = [];
-    for (let i = 0; i < n / 2; i++) {
-      const a = arr[i];
-      const b = arr[n - 1 - i];
-      if (a !== 'BYE' && b !== 'BYE') matches.push([a, b]);
+/**
+ * Regular season fixtures as [week][matchday]. Season 18 uses the announced schedule; other seasons
+ * keep its shape (each pair twice, nobody twice a day) with the clubs drawn into other places.
+ */
+export function buildSchedule(teams: Team[], season: number): WeekRounds[] {
+  const slots = [...new Set(S18_FIXTURES.flatMap((d) => d.pairs.flat()))];
+  const idOf = (tm: Team): string => (tm.isUser ? STATE.config.franchiseId : tm.id);
+  const real = season === 18 && slots.every((org) => teams.some((tm) => idOf(tm) === org));
+  const order = real ? slots.map((org) => teams.find((tm) => idOf(tm) === org)!) : [...teams];
+  if (!real) {
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(STATE.rng() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
     }
-    firstHalf.push(matches);
-    const popped = arr.pop();
-    if (popped !== undefined) arr.splice(1, 0, popped);
   }
-  const secondHalf = firstHalf.map((round) => round.map(([a, b]): [string, string] => [b, a]));
-  const all18 = [...firstHalf, ...secondHalf];
-  const weeks: WeekRounds[] = [];
-  for (let w = 0; w < 9; w++) {
-    weeks.push([all18[w * 2], all18[w * 2 + 1]]);
-  }
+  const clubAt = new Map(slots.map((slot, i) => [slot, order[i].id]));
+  const weeks: WeekRounds[] = Array.from({ length: 9 }, () => [[], [], []]);
+  S18_FIXTURES.forEach(({ w, ri, pairs }) => {
+    weeks[w - 1][ri] = pairs.map(([a, b]): [string, string] => [clubAt.get(a)!, clubAt.get(b)!]);
+  });
   return weeks;
 }
 

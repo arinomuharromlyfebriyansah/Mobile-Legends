@@ -1,4 +1,5 @@
-import { getLang, setLang } from '../core/i18n';
+import { getLang, L, setLang } from '../core/i18n';
+import { autoSaveCareer } from '../core/persistence';
 import { STATE, stopLiveTimer } from '../core/state';
 import { drawWheel } from '../engine/draft';
 import { renderJobMarketScreen } from './boardView';
@@ -6,7 +7,7 @@ import { drawLandOfDawnMinimap } from './components/minimap2d';
 import { renderMatch, revealPausePrompt } from './matchView';
 import { closeDrawer } from './modals';
 import { renderOffSeasonScreen } from './offSeasonView';
-import { renderIntl, renderPlayoffs, renderSummary } from './postseason';
+import { renderSummary } from './postseason';
 import { renderSeason } from './seasonHub';
 import { renderDraft, renderSetup } from './setupDraft';
 import { applyClubThemeAccent } from './sidebar';
@@ -17,22 +18,21 @@ export function toggleLang(): void {
   render();
 }
 
+/** Back to the main menu. A career is saved first, so it can be continued from there. */
 export function confirmReset(): void {
   if (
-    STATE.screen !== 'SETUP' &&
-    !confirm(
-      getLang() === 'id'
-        ? 'Kembali ke Menu Utama? Progres musim berjalan akan hilang.'
-        : 'Return to Main Menu? Active progress will be lost.'
-    )
+    STATE.screen === 'DRAFT' &&
+    !confirm(L('Kembali ke Menu Utama? Draft yang belum selesai tidak disimpan.', 'Return to Main Menu? An unfinished draft is not saved.'))
   ) {
     return;
   }
   stopLiveTimer();
   closeDrawer();
+  const saved = autoSaveCareer();
   STATE.match = null;
   STATE.screen = 'SETUP';
   render();
+  void saved.then(render);
 }
 
 type ScrollMark = { sel: string; idx: number; top: number; left: number };
@@ -108,9 +108,7 @@ function renderScreen(): void {
       if (cvs) drawLandOfDawnMinimap(cvs, STATE.match);
       revealPausePrompt();
     }
-  } else if (STATE.screen === 'PLAYOFFS') app.innerHTML = renderPlayoffs();
-  else if (STATE.screen === 'INTL') app.innerHTML = renderIntl();
-  else if (STATE.screen === 'SUMMARY') app.innerHTML = renderSummary();
+  } else if (STATE.screen === 'SUMMARY') app.innerHTML = renderSummary();
   else if (STATE.screen === 'OFFSEASON') app.innerHTML = renderOffSeasonScreen();
   else if (STATE.screen === 'JOB_MARKET') app.innerHTML = renderJobMarketScreen();
 }

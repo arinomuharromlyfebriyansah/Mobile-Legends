@@ -4,6 +4,7 @@ import { scoutRangeValue } from './components/scoutDisplay';
 import type { IndivFocusId, MatchModalResult, OffSeasonReport, Player } from '../types';
 import { PERSONALITY_INFO } from '../data/chatLines';
 import { ensurePersonality } from '../engine/playerChat';
+import { registrationOpen } from '../engine/seasonFlow';
 import { L, t } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { getCareer, getTierName, updateEloBadge } from '../core/storage';
@@ -458,13 +459,12 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
   const isOwned = rosterSlotIdx !== null;
   const canSignNow = !isOwned && (p.tier === 'LFT' || p.transferListed);
   const windowLocked =
-    STATE.config.gameType === 'CAREER_S18' &&
     STATE.screen === 'SEASON' &&
-    STATE.calDay >= 7 &&
+    !registrationOpen() &&
     !(STATE.roster.length < 5 && p.tier === 'LFT');
   const rosterFull = STATE.roster.length >= 8;
   const signBlockedReason = windowLocked
-    ? L('Bursa transfer tutup selama musim reguler dan dibuka lagi setelah musim berakhir', 'Transfer window closed during Regular Season — opens in Off-Season')
+    ? L('Bursa transfer sudah ditutup dan dibuka lagi setelah musim berakhir', 'The transfer window is closed until the season is over')
     : rosterFull
       ? L('Skuad penuh (8/8). Turunkan satu cadangan ke akademi lebih dulu', 'First team full (8/8) — demote a sub to Academy first')
       : '';

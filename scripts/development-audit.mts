@@ -1,5 +1,6 @@
 // Run: npx tsx scripts/development-audit.mts   (SEASONS=4)
 // Player development audit: OVR change per season by age bucket (in-season vs off-season), PA overshoot, peak ages.
+import { playOut } from './lib/play-out.mts';
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
 g.document = mkEl(); g.window = g; g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; g.alert = () => {};
@@ -21,10 +22,9 @@ for (let sn = 0; sn < SEASONS; sn++) {
   const start = new Map<string, { o: number; age: number; pa: number; tier: string; user: boolean }>();
   const uid = userIds();
   STATE.worldPlayers.forEach((p: any) => start.set(p.id, { o: ovr(p), age: p.age ?? 20, pa: p.potential ?? 80, tier: p.tier, user: uid.has(p.id) }));
-  let guard = 0; while (STATE.calDay < 70 && guard++ < 100) season.quickSimRegular();
+  let guard = 0; while (!STATE.playoffs && guard++ < 100) season.quickSimRegular();
   const mid = new Map<string, number>(); STATE.worldPlayers.forEach((p: any) => mid.set(p.id, ovr(p)));
-  guard = 0; while (STATE.screen === 'PLAYOFFS' && guard++ < 20) season.advancePlayoffs(true);
-  guard = 0; while (STATE.screen === 'INTL' && guard++ < 20) season.advanceIntl(true);
+  playOut(STATE, season);
   season.enterOffSeasonWindow();
   STATE.worldPlayers.forEach((p: any) => {
     const st = start.get(p.id); if (!st) return;
@@ -34,7 +34,7 @@ for (let sn = 0; sn < SEASONS; sn++) {
     const grp = `${st.user ? 'user' : st.tier === 'MPL' ? 'AI MPL' : st.tier}`;
     (groups[grp] ||= []).push(ovr(p) - st.o);
   });
-  for (let d = 0; d < 6; d++) transfer.advanceOffSeasonDay();
+  transfer.skipOffSeasonTo(999);
   season.finishOffSeasonAndStartSeason(); STATE.screen = 'SEASON';
 }
 const avg = (a: number[]) => (a.reduce((x, y) => x + y, 0) / Math.max(1, a.length));

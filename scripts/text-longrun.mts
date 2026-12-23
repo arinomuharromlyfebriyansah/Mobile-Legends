@@ -6,7 +6,7 @@ g.document = mkEl(); g.window = g; g.localStorage = { getItem: () => null, setIt
 const SRC = new URL('../src', import.meta.url).pathname;
 const at = (p: string): Promise<any> => import(SRC + p);
 const { STATE } = await at('/core/state.ts');
-const [S, T, cal, M, LM, chat, tac, nar] = await Promise.all(['/engine/season.ts', '/engine/transferEngine.ts', '/engine/calendar.ts', '/engine/media.ts', '/engine/liveMatch.ts', '/engine/playerChat.ts', '/data/tactics.ts', '/engine/narrative.ts'].map(at));
+const [S, T, cal, M, LM, chat, tac, nar, flow] = await Promise.all(['/engine/season.ts', '/engine/transferEngine.ts', '/engine/calendar.ts', '/engine/media.ts', '/engine/liveMatch.ts', '/engine/playerChat.ts', '/data/tactics.ts', '/engine/narrative.ts', '/engine/seasonFlow.ts'].map(at));
 const CAREERS = Number(process.env.CAREERS ?? 3), SEASONS = Number(process.env.SEASONS ?? 5), TOP = Number(process.env.TOP ?? 40);
 const clubs = ['EVOS', 'GEEK', 'ONIC', 'NAVI', 'RRQ'];
 const topics = ['PRAISE', 'CRIT_PERF', 'CRIT_ATTITUDE', 'TRAINING', 'MOTIVATE', 'REASSURE'], tones = ['CALM', 'FIRM', 'HARSH'];
@@ -35,10 +35,9 @@ for (let c = 0; c < CAREERS; c++) {
     if (p && !p.done) { for (const q of [...p.questions]) M.answerPress(q.id, q.answers[(n++) % q.answers.length].id); collect(); }
     if (STATE.screen === 'SEASON') {
       if (STATE.calDay % 4 === 0) { const i = n % STATE.roster.filter(Boolean).length; if (STATE.roster[i]) chat.sendPlayerChat(i, topics[(n * 5) % 6], tones[(n * 2) % 3], ''); n++; collect(); }
-      if (cal.getUserMatchOnDay(STATE.calDay)) S.advanceDay(false); else S.advanceDay(true);
-    } else if (STATE.screen === 'PLAYOFFS') S.advancePlayoffs(false);
-    else if (STATE.screen === 'INTL') S.advanceIntl(false);
-    else if (STATE.screen === 'MATCH') {
+      const moved = S.advanceDay(!flow.todayUserMatch());
+      if (!moved && flow.seasonOver()) S.concludeSeason();
+    } else if (STATE.screen === 'MATCH') {
       const m = STATE.match;
       if (m.phase === 'PREMATCH') { collect(); LM.deliverPreTalk(tac.PRE_TALKS[n++ % 5].id); collect(); LM.quickDraftAndStartLive(); }
       else if (m.phase === 'LIVE') { for (let i = 0; i < 120 && m.phase === 'LIVE'; i++) { LM.tickLiveGame(); if (i === 20 || i === 40) LM.triggerShout(tac.SHOUTS[n++ % 5].id); collect(); } if (m.phase === 'LIVE') LM.liveSkipToEnd(); }

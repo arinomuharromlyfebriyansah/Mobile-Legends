@@ -29,7 +29,7 @@ for (const c of clubs) {
     up += calcUserTeamStats().total;
     ap += STATE.teams.filter((t: any) => !t.isUser).reduce((a: number, t: any) => a + t.power, 0) / 8;
     let guard = 0;
-    while (STATE.calDay < 70 && guard++ < 200) {
+    while (!STATE.playoffs && guard++ < 200) {
       const before = STATE.calDay;
       season.quickSimRegular();
       if (STATE.calDay === before) break;

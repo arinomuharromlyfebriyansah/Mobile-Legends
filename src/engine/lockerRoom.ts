@@ -9,7 +9,7 @@ import { getLang, L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getEffectiveMetaTier, getHeroByName, HEROES } from '../data/heroes';
-import { DAY_SHORT_EN, DAY_SHORT_ID } from '../data/tactics';
+import { formatDate } from './seasonCalendar';
 import { applyAttrGrowth } from './ovr';
 import { addMorale } from './team';
 import { staffBurnoutRiskMult } from './staff';
@@ -20,11 +20,7 @@ import { ensurePersonality } from './playerChat';
 let msgSeq = 1;
 
 function fmtInboxDay(d: number): string {
-  const w = Math.floor(d / 7);
-  const dow = d % 7;
-  const wLbl = w === 0 ? L('Pra-Musim', 'Pre-Season') : `W${w}`;
-  const dLbl = getLang() === 'id' ? DAY_SHORT_ID[dow] : DAY_SHORT_EN[dow];
-  return `S${STATE.seasonNum} ${wLbl}•${dLbl}`;
+  return formatDate(STATE.seasonNum || 18, d);
 }
 
 export function pushInboxMessage(

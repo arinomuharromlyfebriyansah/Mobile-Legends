@@ -316,6 +316,9 @@ export function onUpcomingBigMatch(opp: Team, context: 'REGULAR' | 'PLAYOFF' | '
   const derby = getDerbyInfo(STATE.config.franchiseId, opp.id);
   if (!toldOnce(`PREVIEW:${opp.id}:${STATE.calDay + 1}`)) sendOpponentPreview(opp);
   if (!derby && context === 'REGULAR') return;
+  // Matches on consecutive days: today's conference about the last match comes first
+  const open = ensureMedia().press;
+  if (open && !open.done && open.day === STATE.calDay) return;
   // One pre-match conference per fixture
   if (toldOnce(`PRE:${opp.id}:${STATE.calDay + 1}`)) return;
   const brief = briefBeforeMatch(opp);

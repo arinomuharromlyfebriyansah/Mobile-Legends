@@ -208,7 +208,7 @@ let chatSeq = 1;
 function pushChat(playerId: string, msg: Omit<ChatMessage, 'id' | 'dayLabel'>): void {
   if (!STATE.playerChats) STATE.playerChats = {};
   const list = STATE.playerChats[playerId] || [];
-  list.push({ id: `CHAT_${STATE.seasonNum}_${STATE.calDay}_${chatSeq++}`, dayLabel: `S${STATE.seasonNum} ${fmtDay(STATE.calDay)}`, ...msg });
+  list.push({ id: `CHAT_${STATE.seasonNum}_${STATE.calDay}_${chatSeq++}`, dayLabel: fmtDay(STATE.calDay), ...msg });
   STATE.playerChats[playerId] = list.slice(-40);
 }
 

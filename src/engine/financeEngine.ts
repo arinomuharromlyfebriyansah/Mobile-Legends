@@ -1,4 +1,5 @@
 import type { ClubFinanceState, FinanceLedgerEntry, Player, SquadRoleType } from '../types';
+import { formatDate } from './seasonCalendar';
 import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
@@ -105,7 +106,7 @@ export function recordFinanceEntry(
   const entry: FinanceLedgerEntry = {
     id: `LED_${STATE.seasonNum}_${ledgerSeq++}`,
     season: STATE.seasonNum || 18,
-    dayLabel: STATE.screen === 'OFFSEASON' ? `Off-Season D${STATE.offSeason?.day ?? 1}` : `S${STATE.seasonNum} D${STATE.calDay + 1}`,
+    dayLabel: `S${STATE.seasonNum}, ${formatDate(STATE.seasonNum || 18, STATE.calDay)}`,
     labelId,
     labelEn,
     amountJt: amt,

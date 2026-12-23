@@ -1,4 +1,5 @@
 import type { AttrKey, Coach, Nationality, OffSeasonReport, Player, Role, TacticalStyle } from '../types';
+import { convertDay } from './seasonCalendar';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
@@ -260,6 +261,9 @@ export function runOffSeasonEvolution(): OffSeasonReport {
   }
   STATE.roster = keptRoster;
   STATE.seasonNum = toSeason;
+  // Same date, counted in the new season (negative: before its pre-season). Its fixtures come at launch
+  STATE.calDay = Math.min(-1, convertDay(fromSeason, STATE.calDay, toSeason));
+  STATE.schedule = [];
 
   const report: OffSeasonReport = {
     fromSeason,

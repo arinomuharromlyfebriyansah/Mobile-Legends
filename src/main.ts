@@ -18,7 +18,6 @@ import {
   applyTrainTemplate,
   getUserMatchOnDay,
   getWeekOfDay,
-  runPostseasonPrep,
   setDayTraining
 } from './engine/calendar';
 import {
@@ -75,10 +74,7 @@ import { playPreSeasonCupLive, simPreSeasonCup } from './engine/mdlLeague';
 import {
   acceptManagerJob,
   advanceDay,
-  advanceIntl,
-  advancePlayoffs,
   confirmTransfer,
-  continueToMatchday,
   continueToNextSeason,
   demoteToAcademy,
   enterOffSeasonWindow,
@@ -136,6 +132,7 @@ import {
   submitContractOfferFromForm,
   submitLoanOfferFromForm
 } from './ui/offSeasonView';
+import { initKnockoutBindings } from './ui/knockoutView';
 import { initPostseasonBindings } from './ui/postseason';
 import { confirmReset, render, toggleLang } from './ui/render';
 import { initSubTabsKeyboard } from './ui/components/tabs';
@@ -208,7 +205,6 @@ const globalBindings = {
   openTransferMarket,
   confirmTransfer,
   advanceDay,
-  continueToMatchday,
   quickSimMatchToday,
   quickSimRegular,
   openPreMatchForRegular,
@@ -216,7 +212,6 @@ const globalBindings = {
   getWeekOfDay,
   setDayTraining,
   applyTrainTemplate,
-  runPostseasonPrep,
   deliverPreTalk,
   deliverInterTalk,
   deliverIndivTalk,
@@ -252,9 +247,7 @@ const globalBindings = {
   setInboxFilter,
   resolvePlayerComplaint,
   simPreSeasonCup,
-  playPreSeasonCupLive,
-  advancePlayoffs,
-  advanceIntl
+  playPreSeasonCupLive
 };
 
 Object.assign(window, globalBindings);
@@ -283,6 +276,7 @@ initInstructionBindings();
 initMediaBindings();
 initBoardBindings();
 initPostseasonBindings();
+initKnockoutBindings();
 initDraftBindings();
 initMatchBindings();
 initOffSeasonBindings();

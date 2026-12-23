@@ -15,6 +15,11 @@ import type {
   TrainSessionId,
   TrainTemplateId
 } from '../types';
+import { knockoutOn, nextKnockoutDay } from '../engine/knockout';
+import { getInternationalEventInfo } from '../engine/mdlLeague';
+import { dateParts, formatDate, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
+import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, todayUserMatch } from '../engine/seasonFlow';
+import { renderKnockoutTab, skipButton } from './knockoutView';
 import { renderCoachesTab } from './coachCarouselView';
 import { renderChatTab } from './playerChatView';
 import { getLang, L, t } from '../core/i18n';
@@ -81,7 +86,7 @@ import { calcRoleOvr, checkImportQuota, fmtIDR, natFlag } from '../engine/ovr';
 import {
   demoteToAcademy,
   getSortedStandings,
-  openPreMatchForRegular,
+  openTodayMatch,
   openTransferMarket,
   promoteFromAcademy,
   quickSimMatchToday,
@@ -176,8 +181,7 @@ export function initOverviewBindings(): void {
 
   registerActions({
     'dash-prematch': () => {
-      const um = getUserMatchOnDay(STATE.calDay);
-      if (um) openPreMatchForRegular(um);
+      openTodayMatch();
     },
     'dash-quick-sim-match': () => {
       quickSimMatchToday(false);
@@ -301,10 +305,15 @@ export function initOverviewBindings(): void {
     },
     'cal-week': (el) => {
       const dir = el.dataset.dir;
-      if (dir === 'prev') STATE.calView = Math.max(0, STATE.calView - 1);
-      else if (dir === 'next') STATE.calView = Math.min(9, STATE.calView + 1);
-      else STATE.calView = Math.min(9, getWeekOfDay(STATE.calDay));
+      if (dir === 'prev') STATE.calView = Math.max(calWeekRange()[0], STATE.calView - 1);
+      else if (dir === 'next') STATE.calView = Math.min(calWeekRange()[1], STATE.calView + 1);
+      else STATE.calView = getWeekOfDay(STATE.calDay);
       requestRender();
+    },
+    'cal-goto': (el) => {
+      STATE.calView = getWeekOfDay(Number(el.dataset.day));
+      requestRender();
+      document.querySelector('.cal-subbar')?.scrollIntoView({ block: 'center' });
     },
     'cal-preset': (el) => {
       const preset = el.dataset.preset as TrainTemplateId | undefined;
@@ -536,10 +545,97 @@ function trainingDiary(max: number): { day: number; note: string; sess: TrainSes
     .slice(0, max);
 }
 
+/** First and last calendar week worth opening. */
+function calWeekRange(): [number, number] {
+  const cal = getSeasonCalendar(STATE.seasonNum || 18);
+  return [Math.min(getWeekOfDay(cal.rosterLock), getWeekOfDay(STATE.calDay)), getWeekOfDay(cal.intlDays[2])];
+}
+
+interface Milestone {
+  day: number;
+  end?: number;
+  label: string;
+}
+
+function seasonMilestones(): Milestone[] {
+  const n = STATE.seasonNum || 18;
+  const cal = getSeasonCalendar(n);
+  const os = STATE.offSeason;
+  const opened = os ? STATE.calDay - os.day + 1 : null;
+  return [
+    ...(opened !== null ? [{ day: opened, label: L('Bursa transfer dibuka', 'Transfer window opens') }] : []),
+    { day: os ? opened! + os.maxDays - 1 : cal.rosterLock, label: L('Bursa ditutup, roster dikunci', 'Window closes, rosters locked') },
+    { day: 0, label: L('Pramusim', 'Pre-season') },
+    { day: cal.regularStart, end: cal.regularEnd, label: L('Musim reguler', 'Regular season') },
+    { day: cal.playoffDays[0], end: cal.playoffDays[4], label: 'Playoff MPL ID' },
+    { day: cal.intlDays[0], end: cal.intlDays[2], label: getInternationalEventInfo(n).eventName }
+  ];
+}
+
+function renderSeasonTimeline(): string {
+  const n = STATE.seasonNum || 18;
+  const cal = getSeasonCalendar(n);
+  const items = seasonMilestones();
+  const nowIdx = items.reduce((found, m, i) => (m.day <= STATE.calDay ? i : found), -1);
+  return renderTile({
+    title: L(`Kalender Season ${n}`, `Season ${n} calendar`),
+    iconName: 'calendar',
+    size: 'full',
+    body: `
+      <ol class="season-line">
+        ${items
+          .map((m, i) => {
+            const done = (m.end ?? m.day) < STATE.calDay;
+            const live = i === nowIdx && !done;
+            return `
+          <li class="${done ? 'done' : live ? 'live' : ''}">
+            <button type="button" data-action="cal-goto" data-day="${m.day}" ${m.day < calWeekRange()[0] * 7 ? 'disabled' : ''}>
+              <span class="season-line-label">${m.label}</span>
+              <span class="season-line-date num">${formatDate(n, m.day, true)}${m.end ? ` ${L('sampai', 'to')} ${formatDate(n, m.end)}` : ''}</span>
+            </button>
+          </li>`;
+          })
+          .join('')}
+      </ol>
+      <p class="season-line-note">${
+        cal.official
+          ? L('Mengikuti jadwal resmi MPL ID Season 18. Untuk M8, tanggal grand final resmi dan babak sebelumnya disederhanakan. Bursa berikutnya dibuka sehari setelah laga terakhirmu musim ini.', 'Follows the official MPL ID Season 18 schedule. For M8 the grand final date is official and the earlier rounds are simplified. The next window opens the day after your last event of the season.')
+          : L('Tanggal musim ini belum diumumkan, jadi diperkirakan dari pola musim sebelumnya.', 'Dates for this season are not announced yet, so they are projected from earlier seasons.')
+      }</p>
+    `
+  });
+}
+
+/** What a date holds besides training: league matchday, knockout round or a season milestone. */
+function dayEvent(d: number): string {
+  const cal = getSeasonCalendar(STATE.seasonNum || 18);
+  const po = cal.playoffDays.indexOf(d);
+  const intl = cal.intlDays.indexOf(d);
+  if (po >= 0) return `Playoff: ${PLAYOFF_ROUND_NAMES[po + 1]}`;
+  if (intl >= 0) return `${getInternationalEventInfo(STATE.seasonNum || 18).eventShort}: ${INTL_ROUND_NAMES()[intl + 1]}`;
+  if (d === cal.rosterLock) return L('Bursa ditutup', 'Window closes');
+  const r = getRoundForDay(d);
+  return r ? L(`${r.matches.length} laga MPL ID`, `${r.matches.length} MPL ID series`) : '';
+}
+
 export function renderCalendarTab(): string {
-  const w = STATE.calView;
+  const [firstWeek, lastWeek] = calWeekRange();
+  const w = Math.min(lastWeek, Math.max(firstWeek, STATE.calView));
   const startDay = w * 7;
-  const wTitle = w === 0 ? L('Pramusim (pemusatan latihan)', 'Week 0 — Pre-Season Training Camp') : `Week ${w} / 9 (MPL ID Regular Season)`;
+  const n = STATE.seasonNum || 18;
+  const lw = leagueWeek(n, startDay);
+  const phase = phaseOn(n, startDay + 6);
+  const phaseNames: Record<typeof phase, string> = {
+    WINDOW: L('Bursa transfer', 'Transfer window'),
+    BREAK: L('Libur tim sebelum pramusim', 'Team break before pre-season'),
+    PRESEASON: L('Pramusim', 'Pre-season'),
+    REGULAR: isBreakWeek(n, startDay) ? L('Jeda kompetisi', 'League break') : lw ? `Week ${lw} / 9` : L('Pramusim', 'Pre-season'),
+    BEFORE_PLAYOFFS: L('Jeda menuju playoff', 'Break before the playoffs'),
+    PLAYOFFS: 'Playoff MPL ID',
+    BEFORE_INTL: L(`Menuju ${getInternationalEventInfo(n).eventShort}`, `Before ${getInternationalEventInfo(n).eventShort}`),
+    INTL: getInternationalEventInfo(n).eventName
+  };
+  const wTitle = `${formatDate(n, startDay)} – ${formatDate(n, startDay + 6)} ${dateParts(n, startDay + 6).year}, ${phaseNames[phase]}`;
 
   const calendarTile = renderTile({
     title: L('Kalender Latihan Mingguan', 'Weekly Training Calendar'),
@@ -547,9 +643,9 @@ export function renderCalendarTab(): string {
     size: 'full',
     action: `
       <div class="inline-row">
-        <button type="button" class="btn-sm" data-action="cal-week" data-dir="prev" ${w <= 0 ? 'disabled' : ''}>${icon('chevronLeft', 13)} ${L('Lalu', 'Prev')}</button>
+        <button type="button" class="btn-sm" data-action="cal-week" data-dir="prev" ${w <= firstWeek ? 'disabled' : ''}>${icon('chevronLeft', 13)} ${L('Lalu', 'Prev')}</button>
         <button type="button" class="btn-sm" data-action="cal-week" data-dir="cur">${L('Minggu Ini', 'Current')}</button>
-        <button type="button" class="btn-sm" data-action="cal-week" data-dir="next" ${w >= 9 ? 'disabled' : ''}>${L('Depan', 'Next')} ${icon('chevronRight', 13)}</button>
+        <button type="button" class="btn-sm" data-action="cal-week" data-dir="next" ${w >= lastWeek ? 'disabled' : ''}>${L('Depan', 'Next')} ${icon('chevronRight', 13)}</button>
       </div>
     `,
     body: `
@@ -584,9 +680,12 @@ export function renderCalendarTab(): string {
           const d = startDay + dow;
           const isToday = d === STATE.calDay;
           const isPast = d < STATE.calDay;
-          const um = getUserMatchOnDay(d);
-          const r = getRoundForDay(d);
-          const isBye = r !== null && !um;
+          const league = getUserMatchOnDay(d);
+          const ko = knockoutOn(d);
+          const koOpp = ko?.user ? (ko.user.a.isUser ? ko.user.b : ko.user.a) : null;
+          const um = league ? { opp: league.opp } : koOpp ? { opp: koOpp } : null;
+          const event = dayEvent(d);
+          const off = d < 0 || seasonOver() || Boolean(STATE.offSeason || STATE.jobMarket);
           const [am, pm] = getDayPlan(d);
           const log = STATE.dayLog[d];
           const dName = getLang() === 'id' ? DAY_SHORT_ID[dow] : DAY_SHORT_EN[dow];
@@ -594,9 +693,10 @@ export function renderCalendarTab(): string {
           return `
             <div class="cal-day ${isToday ? 'today' : ''} ${isPast ? 'past' : ''} ${um ? 'match' : ''}">
               <div class="cal-head">
-                <span class="${headCls}">${dName}${isToday ? ' · NOW' : ''}</span>
-                ${um ? '<span class="tag gold">MATCH</span>' : isBye ? '<span class="tag">BYE</span>' : `<span class="txt-muted num">D${d + 1}</span>`}
+                <span class="${headCls}">${dName}${isToday ? `, ${L('hari ini', 'today')}` : ''}</span>
+                <span class="cal-date num">${formatDate(n, d)}</span>
               </div>
+              ${event ? `<div class="cal-event ${um ? 'txt-warn' : ''}">${event}</div>` : ''}
 
               ${
                 um
@@ -625,7 +725,11 @@ export function renderCalendarTab(): string {
                   }
                 </div>
               `
-                  : `
+                  : off
+                    ? `<div class="sess-chip cal-past-chip txt-muted">${L('Tidak ada latihan', 'No training')}</div>`
+                    : koOpp
+                      ? `<div class="sess-chip cal-match-chip">MATCHDAY</div>`
+                      : `
                 <div class="cal-slot-field">
                   <label class="cal-slot-lbl" for="calAm_${d}">AM</label>
                   <select id="calAm_${d}" name="cal_am_${d}" data-cal-day="${d}" data-cal-slot="0" aria-label="${dName} AM">
@@ -697,6 +801,7 @@ export function renderCalendarTab(): string {
 
   return `
     <div class="tile-grid">
+      ${renderSeasonTimeline()}
       ${calendarTile}
       ${diaryTile}
       ${guideTile}
@@ -1464,13 +1569,12 @@ export function renderScoutingTab(): string {
         const owned = STATE.roster.some((r) => r && r.id === p.id);
         const canSign = !owned && (p.tier === 'LFT' || p.transferListed);
         const windowLocked =
-          STATE.config.gameType === 'CAREER_S18' &&
           STATE.screen === 'SEASON' &&
-          STATE.calDay >= 7 &&
+          !registrationOpen() &&
           !(STATE.roster.length < 5 && p.tier === 'LFT');
         const rosterFull = STATE.roster.length >= 8;
         const lockReason = windowLocked
-          ? L('Bursa transfer tutup selama musim reguler dan dibuka lagi setelah musim berakhir', 'Transfer window closed during Regular Season — opens in Off-Season')
+          ? L('Bursa transfer sudah ditutup dan dibuka lagi setelah musim berakhir', 'The transfer window is closed until the season is over')
           : rosterFull
             ? L('Skuad penuh (8/8). Turunkan satu cadangan ke akademi lebih dulu', 'First team full (8/8) — demote a sub to Academy first')
             : '';
@@ -2050,8 +2154,7 @@ function renderMplScheduleView(teamMap: Record<string, Team>): string {
   STATE.schedule.forEach((weekRounds, wIdx) => {
     const wNum = wIdx + 1;
     weekRounds.forEach((matches, rIdx) => {
-      const dayIdx = wNum * 7 + (rIdx === 0 ? 4 : 6);
-      const rLabel = rIdx === 0 ? L('Jumat', 'Fri') : L('Minggu', 'Sun');
+      const dayIdx = getSeasonCalendar(STATE.seasonNum || 18).matchDays[wIdx][rIdx];
       matches.forEach(([aId, bId], mIdx) => {
         const teamA = teamMap[aId];
         const teamB = teamMap[bId];
@@ -2062,7 +2165,7 @@ function renderMplScheduleView(teamMap: Record<string, Team>): string {
           id: `w${wNum}_r${rIdx}_m${mIdx}`,
           week: wNum,
           dayIdx,
-          roundLabel: `W${wNum} · ${rLabel}`,
+          roundLabel: `W${wNum}, ${fmtDay(dayIdx)}`,
           teamA,
           teamB,
           involvesUser,
@@ -2075,7 +2178,7 @@ function renderMplScheduleView(teamMap: Record<string, Team>): string {
   const cols: DataTableColumn<ScheduleRow>[] = [
     {
       key: 'round',
-      label: L('Pekan', 'Week'),
+      label: L('Tanggal', 'Date'),
       render: (r) => `<span class="num ${r.dayIdx === STATE.calDay ? 'txt-warn txt-bold' : 'txt-sec'}">${r.roundLabel}</span>`
     },
     {
@@ -2143,7 +2246,7 @@ function conditionDelta(p: Player): string {
 function renderPreSeasonCupTile(): string {
   const cup = STATE.preSeasonCup;
   if (!cup) return '';
-  if (cup.status === 'COMPLETED' && STATE.calDay >= 7) return '';
+  if (STATE.calDay < 0 || STATE.playoffs || (cup.status === 'COMPLETED' && STATE.calDay >= 7)) return '';
 
   const statusHeadline =
     cup.status === 'COMPLETED'
@@ -2200,6 +2303,27 @@ function moraleTextClass(cls: string): string {
   return 'txt-sec';
 }
 
+/** The user's next fixture that is already known, league or knockout. */
+function nextUserFixture(): { opp: Team; day: number; label: string } | null {
+  const league = getNextUserMatch(STATE.calDay);
+  if (league && !STATE.playoffs) return league;
+  const day = nextKnockoutDay();
+  const ko = day === null ? null : knockoutOn(Math.max(day, STATE.calDay));
+  if (day === null || !ko?.user) return null;
+  return { opp: ko.user.a.isUser ? ko.user.b : ko.user.a, day, label: knockoutLabel(ko.user, ko.stage) };
+}
+
+/** What the club is doing when it has no fixture of its own coming up. */
+function idleHeadline(): [string, string] {
+  const ev = nextEvent();
+  if (STATE.offSeason) return [L('Bursa transfer dibuka', 'The transfer window is open'), L('Musim baru dimulai setelah bursa ditutup.', 'The new season starts once the window closes.')];
+  if (STATE.jobMarket) return [L('Mencari klub baru', 'Looking for a new club'), L('Pilih klub di halaman lowongan pelatih.', 'Pick a club on the job market page.')];
+  if (!ev) return [L('Musim selesai', 'Season over'), L('Laporan musim sudah siap dibuka.', 'The season report is ready.')];
+  const date = fmtDay(ev.day, true);
+  if (!STATE.playoffs) return [L('Laga reguler tim sudah selesai', 'Your league fixtures are done'), L(`Berikutnya ${ev.label}, ${date}.`, `Next up: ${ev.label}, ${date}.`)];
+  return [L('Tidak ada laga tim yang dijadwalkan', 'No fixture scheduled for your team'), L(`Berikutnya ${ev.label}, ${date}.`, `Next up: ${ev.label}, ${date}.`)];
+}
+
 function renderOverviewDashboard(
   standings: ReturnType<typeof getSortedStandings>,
   uStats: ReturnType<typeof calcUserTeamStats>,
@@ -2207,8 +2331,8 @@ function renderOverviewDashboard(
   transferAvailable: boolean
 ): string {
   const isCareer = STATE.config.gameType === 'CAREER_S18';
-  const todayMatch = getUserMatchOnDay(STATE.calDay);
-  const nextMatch = getNextUserMatch(STATE.calDay);
+  const todayMatch = todayUserMatch();
+  const nextMatch = STATE.offSeason || STATE.jobMarket || STATE.summary ? null : nextUserFixture();
   const uTeam = STATE.teams.find((x) => x.isUser);
   const starters = STATE.roster.slice(0, 5).filter((p): p is Player => p !== null);
   const avgStam = Math.round(starters.reduce((a, p) => a + (p.stamina ?? 90), 0) / Math.max(1, starters.length));
@@ -2219,7 +2343,7 @@ function renderOverviewDashboard(
   const [amSess, pmSess] = getDayPlan(STATE.calDay);
   const yesterday = trainingDiary(1).find((n) => n.day === STATE.calDay - 1);
   const diaryLine = yesterday ? `<div class="nm-vod-note"><span class="txt-muted">${L('Catatan latihan kemarin:', '')}</span> ${yesterday.note}</div>` : '';
-  const trainingLabel = `${L(TRAIN_SESSIONS[amSess].idName, TRAIN_SESSIONS[amSess].enName)} + ${L(TRAIN_SESSIONS[pmSess].idName, TRAIN_SESSIONS[pmSess].enName)}`;
+  const trainingLabel = STATE.calDay < 0 ? L('Libur, tidak ada latihan', 'Day off, no training') : `${L(TRAIN_SESSIONS[amSess].idName, TRAIN_SESSIONS[amSess].enName)} + ${L(TRAIN_SESSIONS[pmSess].idName, TRAIN_SESSIONS[pmSess].enName)}`;
 
   let nextMatchBody = '';
   let nextMatchFooter = '';
@@ -2232,8 +2356,8 @@ function renderOverviewDashboard(
     const tac = getTacticalMatchup(STATE.stance, targetOpp.style);
     const ep = getEnemyPlan(targetOpp, 1);
     const matchDateStr = todayMatch
-      ? `${todayMatch.label} · ${fmtDay(STATE.calDay, true)}`
-      : `${fmtDay(nextMatch!.day, true)} (${nextMatch!.daysAway} ${L('hari lagi', 'days away')})`;
+      ? `${todayMatch.label} (Bo${todayMatch.bestOf}), ${fmtDay(STATE.calDay, true)}`
+      : `${nextMatch!.label}, ${fmtDay(nextMatch!.day, true)} (${nextMatch!.day - STATE.calDay} ${L('hari lagi', 'days away')})`;
 
     nextMatchBody = `
       <div class="nm-head">
@@ -2300,7 +2424,8 @@ function renderOverviewDashboard(
           <button type="button" class="btn-sm" data-action="dash-quick-sim-match">${icon('fastForward', 13)} ${L('Simulasi cepat', 'Quick Sim')}</button>
         `
             : `
-          <button type="button" class="btn-sm" data-action="dash-quick-sim-reg">${icon('fastForward', 13)} ${t('quickSim')}</button>
+          ${skipButton()}
+          ${STATE.playoffs || STATE.calDay < 0 ? '' : `<button type="button" class="btn-sm" data-action="dash-quick-sim-reg">${icon('fastForward', 13)} ${t('quickSim')}</button>`}
           <button type="button" class="btn-sm" data-action="nav-tab" data-tab="CALENDAR">${icon('calendar', 13)} ${L('Atur Latihan', 'Edit Plan')}</button>
         `
         }
@@ -2315,18 +2440,21 @@ function renderOverviewDashboard(
       </button>
     `;
   } else {
+    const ev = nextEvent();
+    const [head, sub] = idleHeadline();
     nextMatchBody = `
       <div class="nm-head">
         <div>
-          <div class="nm-matchup">${L('Regular Season Selesai', 'Regular Season Complete')}</div>
-          <div class="nm-subline">${L('Semua laga liga reguler selesai. Lanjutkan menuju babak Playoffs.', 'All Regular Season fixtures finished. Proceed to Playoffs.')}</div>
+          <div class="nm-matchup">${head}</div>
+          <div class="nm-subline">${sub}</div>
         </div>
       </div>
-      <div class="nm-vod-note">${L('Jadwal Latihan Hari Ini:', "Today's Training:")} <span class="txt-bold">${trainingLabel}</span></div>
+      ${ev ? `<div class="nm-vod-note">${L('Jadwal latihan hari ini:', "Today's training:")} <span class="txt-bold">${trainingLabel}</span></div>` : ''}
     `;
     nextMatchFooter = `
       <div class="nm-actions">
-        <button type="button" class="btn-sm" data-action="dash-quick-sim-reg">${icon('fastForward', 13)} ${t('quickSim')}</button>
+        ${skipButton()}
+        <button type="button" class="btn-sm" data-action="nav-tab" data-tab="KNOCKOUT">${icon('swords', 13)} ${L('Lihat bagan', 'View bracket')}</button>
       </div>
     `;
   }
@@ -2713,10 +2841,11 @@ export function renderSeason(): string {
           })}</div>`
         : ''
     }
+    ${STATE.hubTab === 'KNOCKOUT' ? renderKnockoutTab() : ''}
     ${STATE.hubTab === 'SQUAD' ? renderSquadTab() : ''}
     ${STATE.hubTab === 'CHAT' ? renderChatTab() : ''}
     ${STATE.hubTab === 'COACHES' ? renderCoachesTab() : ''}
-    ${STATE.hubTab === 'SCOUTING' ? `${STATE.config.gameType === 'CAREER_S18' && STATE.calDay >= 7 ? `<div class="match-callout callout-warn mb-10"><span class="txt-bold">${icon('lock', 13)} ${L('Bursa Transfer Regular Season DIKUNCI:', 'Regular Season Transfer Window LOCKED:')}</span> <span class="txt-sec">${L('Negosiasi antar-klub & Loan hanya dibuka di Off-Season (6 Hari). Kamu tetap bisa memantau Radar Chart atau promosi dari MDL Academy (maks 2/musim).', 'Inter-club transfers & Loans only open in the 6-Day Off-Season Window. You may scout Radar Charts or call up from MDL Academy (max 2/season).')}</span></div>` : ''}${renderScoutingTab()}` : ''}
+    ${STATE.hubTab === 'SCOUTING' ? `${!registrationOpen() && !STATE.offSeason ? `<div class="match-callout callout-warn mb-10"><span class="txt-bold">${icon('lock', 13)} ${L('Bursa transfer ditutup.', 'The transfer window is closed.')}</span> <span class="txt-sec">${L('Transfer dan peminjaman dibuka lagi setelah musim berakhir. Kamu tetap bisa memantau pemain atau mempromosikan pemain akademi (maksimal 2 per musim).', 'Transfers and loans reopen after the season. You can still scout players or call up from the academy (max 2 per season).')}</span></div>` : ''}${renderScoutingTab()}` : ''}
     ${STATE.hubTab === 'FINANCES' ? renderFinancesTab() : ''}
     ${STATE.hubTab === 'STAFF' ? renderStaffTab() : ''}
     ${STATE.hubTab === 'ANALYSIS' ? renderAnalysisTab() : ''}

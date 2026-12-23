@@ -189,7 +189,7 @@ export function remember(type: string, key = '', value = 0): void {
 }
 
 /** Latest matching event of this season, optionally no older than `days`. */
-export function recall(type: string, key?: string, days = 99): NarrativeEvent | null {
+export function recall(type: string, key?: string, days = 400): NarrativeEvent | null {
   const season = STATE.seasonNum || 18;
   const ev = ensureNarrative().events;
   for (let i = ev.length - 1; i >= 0; i--) {
@@ -199,7 +199,7 @@ export function recall(type: string, key?: string, days = 99): NarrativeEvent | 
   return null;
 }
 
-export function countEvents(type: string, key?: string, days = 99): number {
+export function countEvents(type: string, key?: string, days = 400): number {
   const season = STATE.seasonNum || 18;
   return ensureNarrative().events.filter(
     (e) => e.type === type && e.season === season && (key === undefined || e.key === key) && STATE.calDay - e.day <= days

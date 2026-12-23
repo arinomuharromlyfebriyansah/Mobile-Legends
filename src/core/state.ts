@@ -50,7 +50,7 @@ export const STATE: GameState = {
   liveSpeed: 1,
   livePaused: false,
   autoPause: true,
-  prepDone: null,
+  calendarVersion: 2,
   worldPlayers: [],
   coachesPool: [],
   lastOffSeasonReport: null,
