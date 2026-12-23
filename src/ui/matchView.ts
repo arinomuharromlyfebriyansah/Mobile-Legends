@@ -240,7 +240,7 @@ function planName(cat: PlanCategory, id: string): string {
 function adviceText(c: AdviceChange): { label: string; change: string; why: string } {
   if (c.kind === 'stance') {
     return {
-      label: 'Stance',
+      label: L('Gaya main', 'Stance'),
       change: t('styles')[c.to].name,
       why: L(`unggul lawan ${t('styles')[c.vs].name}`, `beats ${t('styles')[c.vs].name}`)
     };
@@ -257,7 +257,7 @@ function adviceText(c: AdviceChange): { label: string; change: string; why: stri
     };
   }
   return {
-    label: c.kind === 'early' ? 'Early' : c.kind === 'mid' ? 'Mid' : 'Late',
+    label: c.kind === 'early' ? L('Fase awal', 'Early') : c.kind === 'mid' ? L('Fase tengah', 'Mid') : L('Fase akhir', 'Late'),
     change: planName(c.kind, c.to),
     why: L(`unggul lawan ${planName(c.kind, c.vs)}`, `beats ${planName(c.kind, c.vs)}`)
   };
@@ -266,11 +266,11 @@ function adviceText(c: AdviceChange): { label: string; change: string; why: stri
 /** One-glance gameplan: current choices, optional staff suggestion, full editor on demand. */
 function renderPlanTile(title: string, advice: AdviceChange[] | null, helper = ''): string {
   const rows: [string, string][] = [
-    ['Stance', t('styles')[STATE.stance].name],
+    [L('Gaya main', 'Stance'), t('styles')[STATE.stance].name],
     [L('Fokus lane', 'Focus lane'), STATE.focusRole],
-    ['Early', planName('early', STATE.plan.early)],
-    ['Mid', planName('mid', STATE.plan.mid)],
-    ['Late', planName('late', STATE.plan.late)],
+    [L('Fase awal', 'Early'), planName('early', STATE.plan.early)],
+    [L('Fase tengah', 'Mid'), planName('mid', STATE.plan.mid)],
+    [L('Fase akhir', 'Late'), planName('late', STATE.plan.late)],
     ['Turtle', planName('turtle', STATE.plan.turtle)],
     ['Lord', planName('lord', STATE.plan.lord)]
   ];
@@ -393,7 +393,7 @@ function renderPreMatch(m: ActiveMatchState): string {
   const quota = checkImportQuota(STATE.roster);
 
   const heroTile = renderTile({
-    title: `${L('PRE-MATCH BRIEFING', 'PRE-MATCH BRIEFING')} · ${m.label} (Bo${m.bestOf})`,
+    title: `${L('Persiapan laga', 'PRE-MATCH BRIEFING')} · ${m.label} (Bo${m.bestOf})`,
     iconName: 'megaphone',
     size: 'full',
     accent: 'club',
@@ -427,7 +427,7 @@ function renderPreMatch(m: ActiveMatchState): string {
         ${icon('eye', 13)}
         ${
           scoutOk
-            ? `<span><span class="txt-win txt-bold">${L('VOD Terbuka:', 'VOD Revealed:')}</span> Early ${stripEmoji(optLabel('early', ep.early))} · Mid ${stripEmoji(optLabel('mid', ep.mid))} · Late ${stripEmoji(optLabel('late', ep.late))} · Lord ${stripEmoji(optLabel('lord', ep.lord))}</span>`
+            ? `<span><span class="txt-win txt-bold">${L('VOD Terbuka:', 'VOD Revealed:')}</span> ${L('Awal', 'Early')}: ${stripEmoji(optLabel('early', ep.early))} · ${L('Tengah', 'Mid')}: ${stripEmoji(optLabel('mid', ep.mid))} · ${L('Akhir', 'Late')}: ${stripEmoji(optLabel('late', ep.late))} · Lord: ${stripEmoji(optLabel('lord', ep.lord))}</span>`
             : `<span class="txt-sec">Scouting <span class="num txt-bold">${m.scoutLevel}%</span> — ${L('Pola lawan masih samar (butuh ≥40% untuk membuka VOD)', 'Enemy calls hidden (requires ≥40% to reveal VOD)')}</span>`
         }
       </div>
@@ -463,7 +463,7 @@ function renderPreMatch(m: ActiveMatchState): string {
               (r) => `
             <div class="react react-note">
               <span class="match-row-identity">${roleTag(r.slot)} <span class="txt-bold">${r.name}</span></span>
-              <span class="react-text">${r.moodTxt}</span>
+              ${r.moodTxt ? `<span class="react-text">${r.moodTxt}</span>` : ''}
               <span class="num match-react-val ${moraleTextClass(r.cls)}">Morale ${r.delta >= 0 ? '+' : ''}${r.delta}${r.extra ? ` · ${r.extra}` : ''}</span>
             </div>
           `
@@ -501,7 +501,7 @@ function renderPreMatch(m: ActiveMatchState): string {
   });
 
   const lineupTile = renderTile({
-    title: L('Susunan Lineup & Cadangan', 'Starting Lineup & Bench'),
+    title: L('Susunan pemain', 'Starting Lineup & Bench'),
     iconName: 'users',
     action: `<span class="tag ${quota.ok ? 'cyan' : 'red'} num">${quota.starterForeign}/2 Imports</span>`,
     body: `
@@ -648,8 +648,8 @@ function renderLiveMatch(m: ActiveMatchState): string {
   })();
 
   const timeoutTitle = m.timeoutUsed
-    ? L('Tactical Timeout sudah digunakan di seri ini (maks 1x per seri)', 'Tactical Timeout already used this series (max 1x per series)')
-    : L('Panggil Tactical Timeout (+6 Morale, +4% Stamina, Shout CD -60s)', 'Call Tactical Timeout (+6 Morale, +4% Stamina, Shout CD -60s)');
+    ? L('Timeout sudah dipakai di seri ini', 'Tactical Timeout already used this series (max 1x per series)')
+    : L('Panggil timeout: morale +6, stamina +4, jeda teriakan berkurang 60 detik', 'Call Tactical Timeout (+6 Morale, +4% Stamina, Shout CD -60s)');
 
   const liveControls = `
     <div class="live-controls" role="toolbar" aria-label="${L('Kontrol Simulasi Match', 'Match Simulation Controls')}">
@@ -793,7 +793,7 @@ function renderLiveMatch(m: ActiveMatchState): string {
   });
 
   const mapAndFeedTile = renderTile({
-    title: L('Land of Dawn 2D & Telemetri', 'Land of Dawn 2D & Telemetry'),
+    title: L('Peta dan jalannya game', 'Land of Dawn 2D & Telemetry'),
     iconName: 'map',
     action: `<span class="txt-sec live-map-legend"><span class="tU">■ ${m.uTeam.short}</span> · <span class="tO">■ ${m.opp.short}</span> · T Turtle · L Lord</span>`,
     body: `
@@ -908,7 +908,7 @@ function renderLiveMatch(m: ActiveMatchState): string {
   });
 
   const liveTacticsTile = renderTile({
-    title: L('Instruksi Taktik Real-Time', 'Live Real-Time Tactics'),
+    title: L('Ubah rencana', 'Live Real-Time Tactics'),
     iconName: 'sliders',
     body: `
       <p class="match-helper-text">${L('Semua perubahan langsung diterapkan pada tick berikutnya.', 'Every change takes effect immediately on the next tick.')}</p>
@@ -958,7 +958,7 @@ function renderTacticalBreakdownPanel(g: GameResultRecord): string {
   `;
 
   return renderTile({
-    title: L(`Laporan Analis Taktik — Game ${g.g}`, `Post-Match Tactical Breakdown — Game ${g.g}`),
+    title: L(`Laporan analis, Game ${g.g}`, `Post-Match Tactical Breakdown — Game ${g.g}`),
     iconName: 'barChart',
     action: actionMeta,
     body: `
@@ -967,15 +967,15 @@ function renderTacticalBreakdownPanel(g: GameResultRecord): string {
           ? `
         <div class="stat-row">
           <div class="stat-pill">
-            <div class="lbl">${L('Early (0–6m)', 'Early (0–6m)')}</div>
+            <div class="lbl">${L('Awal (0–6m)', 'Early (0–6m)')}</div>
             <div class="val">${phText(pw.early)}</div>
           </div>
           <div class="stat-pill">
-            <div class="lbl">${L('Mid (6–12m)', 'Mid (6–12m)')}</div>
+            <div class="lbl">${L('Tengah (6–12m)', 'Mid (6–12m)')}</div>
             <div class="val">${phText(pw.mid)}</div>
           </div>
           <div class="stat-pill">
-            <div class="lbl">${L('Late (12m+)', 'Late (12m+)')}</div>
+            <div class="lbl">${L('Akhir (12m+)', 'Late (12m+)')}</div>
             <div class="val">${phText(pw.late)}</div>
           </div>
         </div>
@@ -1007,7 +1007,7 @@ function renderTacticalBreakdownPanel(g: GameResultRecord): string {
       </div>
       ${
         g.factors
-          ? `<div class="drawer-section"><div class="lbl-sm">${L('Model Faktor Penentu (poin edge, + = untuk kita)', 'Deciding-Factor Model (edge points, + = for us)')}</div>${renderFactorList(g.factors)}</div>`
+          ? `<div class="drawer-section"><div class="lbl-sm">${L('Faktor penentu (positif berarti menguntungkan kita)', 'Deciding-Factor Model (edge points, + = for us)')}</div>${renderFactorList(g.factors)}</div>`
           : ''
       }
     `
@@ -1033,8 +1033,8 @@ function renderIntermission(m: ActiveMatchState): string {
   const sitBadge = isDecider
     ? L('GAME PENENTUAN BERIKUTNYA', 'DECIDER GAME UP NEXT')
     : cat === 'LEADING'
-      ? L('UNGGUL SERI — JAGA MOMENTUM', 'SERIES LEAD — STAY SHARP')
-      : L('TERTINGGAL — ADAPTASI & COMEBACK', 'TRAILING — ADAPT & REVERSE SWEEP');
+      ? L('UNGGUL', 'SERIES LEAD — STAY SHARP')
+      : L('TERTINGGAL', 'TRAILING — ADAPT & REVERSE SWEEP');
   const gd = g.goldDiff ?? 0;
   const subs = STATE.roster.slice(5).filter((p): p is Player => p !== null);
   const quota = checkImportQuota(STATE.roster);
@@ -1043,17 +1043,17 @@ function renderIntermission(m: ActiveMatchState): string {
     ? m.timeoutActiveForGame
       ? L('Timeout Aktif (+2.2)', 'Timeout Active (+2.2)')
       : L('Timeout Terpakai', 'Timeout Used')
-    : L('Tactical Timeout (1x/Seri)', 'Tactical Timeout (1x)');
+    : L('Timeout (sekali per seri)', 'Tactical Timeout (1x)');
 
   const heroTile = renderTile({
-    title: `${L('JEDA ANTAR GAME (REST BOOTH)', 'INTERMISSION REST BOOTH')} · ${m.label}`,
+    title: `${L('Jeda antar game', 'INTERMISSION REST BOOTH')} · ${m.label}`,
     iconName: 'pause',
     size: 'full',
     accent: 'club',
     action: `<span class="tag ${cat === 'LEADING' ? 'green' : cat === 'TRAILING' ? 'red' : 'cyan'}">${sitBadge}</span>`,
     footer: `
       <span class="match-rest-note">
-        ${L('Istirahat singkat antar game (+4% Stamina Starter, +6% Cadangan). Gunakan jeda ini untuk Timeout, Pep Talk, Substitusi & Strategi.', 'Brief rest between games (+4% Starter Stamina, +6% Bench). Use this break for Timeout, Team Talk, Subs & Strategy.')}
+        ${L('Stamina pulih sedikit saat jeda: pemain inti +4, cadangan +6.', 'Brief rest between games (+4% Starter Stamina, +6% Bench). Use this break for Timeout, Team Talk, Subs & Strategy.')}
       </span>
       <button
         type="button"
@@ -1125,7 +1125,7 @@ function renderIntermission(m: ActiveMatchState): string {
               (r) => `
             <div class="react react-note">
               <span class="match-row-identity">${roleTag(r.slot)} <span class="txt-bold">${r.name}</span></span>
-              <span class="react-text">${r.moodTxt}</span>
+              ${r.moodTxt ? `<span class="react-text">${r.moodTxt}</span>` : ''}
               <span class="num match-react-val ${moraleTextClass(r.cls)}">Morale ${r.delta >= 0 ? '+' : ''}${r.delta}${r.extra ? ` · ${r.extra}` : ''}</span>
             </div>
           `
@@ -1158,7 +1158,7 @@ function renderIntermission(m: ActiveMatchState): string {
   });
 
   const subsTile = renderTile({
-    title: L('Substitusi Starter ↔ Cadangan', 'Substitutions (Starter ↔ Bench)'),
+    title: L('Pergantian pemain', 'Substitutions (Starter ↔ Bench)'),
     iconName: 'swap',
     action: `<span class="tag ${quota.ok ? 'cyan' : 'red'} num">${quota.starterForeign}/2 Imports</span>`,
     body: `

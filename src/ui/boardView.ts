@@ -289,7 +289,7 @@ export function renderJobMarketScreen(): string {
       <h1 class="page-title">
         ${
           jm.reason === 'SACKED'
-            ? L(`Kontrakmu di ${jm.formerClubName} Berakhir — Bangkit di Klub Baru`, `Your Tenure at ${jm.formerClubName} Ended — Rebuild at a New Franchise`)
+            ? L(`Kontrakmu di ${jm.formerClubName} berakhir. Mulai lagi di klub baru`, `Your Tenure at ${jm.formerClubName} Ended — Rebuild at a New Franchise`)
             : L(`Bursa Lowongan Pelatih MPL ID Season ${jm.toSeason}`, `MPL ID Season ${jm.toSeason} Manager Job Market`)
         }
       </h1>

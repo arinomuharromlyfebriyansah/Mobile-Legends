@@ -117,10 +117,10 @@ function renderLiveAnalyzer(m: ActiveMatchState, uComp: TeamCompAnalysis, oComp:
   const ev = m.heroDraft?.evaluation;
   const lang = getLang();
   const styles: { id: TacticalStyle; label: string }[] = [
-    { id: 'AGGRO', label: L('Early Snowball', 'Early Snowball') },
-    { id: 'OBJ', label: L('Objective Control', 'Objective Control') },
-    { id: 'SCALE', label: L('Late Scaling', 'Late Scaling') },
-    { id: 'BALANCED', label: L('Balanced', 'Balanced') }
+    { id: 'AGGRO', label: L('Agresif sejak awal', 'Early Snowball') },
+    { id: 'OBJ', label: L('Kejar objektif', 'Objective Control') },
+    { id: 'SCALE', label: L('Kuat di akhir', 'Late Scaling') },
+    { id: 'BALANCED', label: L('Seimbang', 'Balanced') }
   ];
 
   const ccPct = Math.min(100, Math.round((uComp.totalCC / 20) * 100));
@@ -138,7 +138,7 @@ function renderLiveAnalyzer(m: ActiveMatchState, uComp: TeamCompAnalysis, oComp:
       ${
         ev
           ? `<span class="draft-edge-val ${ev.advantage >= 2 ? 'txt-win' : ev.advantage <= -2 ? 'txt-loss' : 'txt-info'}">
-               ${L('Edge', 'Edge')} ${ev.advantage >= 0 ? '+' : ''}${ev.advantage.toFixed(1)}
+               ${L('Selisih', 'Edge')} ${ev.advantage >= 0 ? '+' : ''}${ev.advantage.toFixed(1)}
              </span>`
           : ''
       }
@@ -179,7 +179,7 @@ function renderLiveAnalyzer(m: ActiveMatchState, uComp: TeamCompAnalysis, oComp:
       : '';
 
   return renderTile({
-    title: L('Live Tactical Draft Analyzer', 'Live Tactical Draft Analyzer'),
+    title: L('Analisis draft', 'Live Tactical Draft Analyzer'),
     iconName: 'activity',
     size: 'full',
     action: headerGrades,
@@ -187,7 +187,7 @@ function renderLiveAnalyzer(m: ActiveMatchState, uComp: TeamCompAnalysis, oComp:
     body: `
       <div class="draft-analyzer-grid">
         <div class="draft-analyzer-col">
-          <div class="lbl-sm">${L('Struktur Komposisi', 'Composition Structure')}</div>
+          <div class="lbl-sm">${L('Susunan tim', 'Composition Structure')}</div>
           <div class="kv-list draft-struct-kv">
             <div class="kv-row">
               <span class="kv-lbl">Phys / Mag</span>
@@ -225,10 +225,10 @@ function renderLiveAnalyzer(m: ActiveMatchState, uComp: TeamCompAnalysis, oComp:
         </div>
 
         <div class="draft-analyzer-col">
-          <div class="lbl-sm">${L('Kurva Kekuatan 3-Fase (Kamu vs Lawan)', '3-Phase Power Curve (You vs Enemy)')}</div>
-          ${renderPhaseBar(L('Early Game (0–6m)', 'Early Game (0–6m)'), uComp.powerCurve.early, oComp.powerCurve.early)}
-          ${renderPhaseBar(L('Mid Game (6–12m)', 'Mid Game (6–12m)'), uComp.powerCurve.mid, oComp.powerCurve.mid)}
-          ${renderPhaseBar(L('Late Game (12m+)', 'Late Game (12m+)'), uComp.powerCurve.late, oComp.powerCurve.late)}
+          <div class="lbl-sm">${L('Kekuatan setiap fase (kita dan lawan)', '3-Phase Power Curve (You vs Enemy)')}</div>
+          ${renderPhaseBar(L('Fase awal (0–6m)', 'Early Game (0–6m)'), uComp.powerCurve.early, oComp.powerCurve.early)}
+          ${renderPhaseBar(L('Fase tengah (6–12m)', 'Mid Game (6–12m)'), uComp.powerCurve.mid, oComp.powerCurve.mid)}
+          ${renderPhaseBar(L('Fase akhir (12m+)', 'Late Game (12m+)'), uComp.powerCurve.late, oComp.powerCurve.late)}
           <div class="draft-identity-line">
             <span class="txt-muted">${L('Identitas:', 'Identity:')}</span>
             <span class="tU txt-bold">${stripEmoji(getHeroArchetypeLabel(uComp.dominantArchetype, lang))}</span>
@@ -238,8 +238,8 @@ function renderLiveAnalyzer(m: ActiveMatchState, uComp: TeamCompAnalysis, oComp:
         </div>
 
         <div class="draft-analyzer-col">
-          <div class="lbl-sm">${L('Sinkronisasi Strategi & Peringatan', 'Strategy Alignment & Warnings')}</div>
-          <div class="draft-stance-row" role="group" aria-label="${L('Pilih Stance Draft', 'Select Draft Stance')}">
+          <div class="lbl-sm">${L('Gaya main dan peringatan', 'Strategy Alignment & Warnings')}</div>
+          <div class="draft-stance-row" role="group" aria-label="${L('Pilih gaya main', 'Select Draft Stance')}">
             ${styles
               .map(
                 (st) => `
@@ -283,7 +283,7 @@ function renderLiveAnalyzer(m: ActiveMatchState, uComp: TeamCompAnalysis, oComp:
                     `
                       )
                       .join('')
-                  : `<div class="draft-empty-note">${L('Pilih hero untuk memantau peringatan struktural secara langsung.', 'Pick heroes to monitor live structural warnings.')}</div>`
+                  : `<div class="draft-empty-note">${L('Peringatan muncul di sini setelah hero dipilih.', 'Pick heroes to monitor live structural warnings.')}</div>`
             }
           </div>
         </div>
@@ -303,7 +303,7 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
 
   const targetBanHero = draft.enemyCarryTargetBan ? getHeroById(draft.enemyCarryTargetBan) : null;
   const phaseTitle = draft.completed
-    ? L('DRAFT SELESAI — SIAP MASUK ARENA', 'DRAFT COMPLETE — READY FOR ARENA')
+    ? L('DRAFT SELESAI', 'DRAFT COMPLETE — READY FOR ARENA')
     : step
       ? `${step.action} PHASE ${step.phase} · ${L('Langkah', 'Step')} ${step.step}/20 · ${
           step.side === 'U' ? L(`GILIRANMU (${m.uTeam.short})`, `YOUR TURN (${m.uTeam.short})`) : `${m.opp.short} AI`
@@ -401,8 +401,8 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
     size: 'full',
     accent: 'club',
     action: !draft.completed
-      ? `<button type="button" class="btn-primary" data-action="draft-delegate">${icon('cpu', 14)} ${L('Delegate ke Coach AI', 'Delegate to Coach AI')}</button>`
-      : `<button type="button" class="btn-primary" data-action="draft-begin-live">${icon('play', 14)} ${L(`Masuk Arena — Game ${m.gameNum}`, `Enter Arena — Game ${m.gameNum}`)}</button>`,
+      ? `<button type="button" class="btn-primary" data-action="draft-delegate">${icon('cpu', 14)} ${L('Serahkan draft ke staf', 'Delegate to Coach AI')}</button>`
+      : `<button type="button" class="btn-primary" data-action="draft-begin-live">${icon('play', 14)} ${L(`Masuk arena, Game ${m.gameNum}`, `Enter Arena — Game ${m.gameNum}`)}</button>`,
     body: `
       <div class="po-meta-strip">
         <span>${icon('flask', 12)} ${patch.version}</span>
@@ -550,7 +550,7 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
         cls: 'draft-center-tile',
         footer: `
           <button type="button" class="btn-primary btn-full" data-action="draft-begin-live">
-            ${icon('play', 14)} ${L(`Masuk Arena — Mulai Game ${m.gameNum} (Live 2D)`, `Enter Arena — Start Game ${m.gameNum} (Live 2D)`)}
+            ${icon('play', 14)} ${L(`Mulai Game ${m.gameNum}`, `Enter Arena — Start Game ${m.gameNum} (Live 2D)`)}
           </button>
         `,
         body: ev
@@ -595,7 +595,7 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
 
           <div class="tile-divider"></div>
           <p class="draft-summary-tip">
-            ${L('Tip: Klik tombol swap di kolom pick kirimu untuk menukar flex hero antar role, atau ubah Stance di Analyzer atas sebelum masuk arena.', 'Tip: Use the swap icon on your left pick column to flex-swap heroes, or change Stance in the Analyzer above before starting.')}
+            ${L('Hero yang cocok di beberapa peran bisa ditukar lewat tombol tukar di kolom kiri. Gaya main juga masih bisa diubah.', 'Tip: Use the swap icon on your left pick column to flex-swap heroes, or change Stance in the Analyzer above before starting.')}
           </p>
         `
           : renderTileEmpty(L('Evaluasi draft tidak tersedia.', 'Draft evaluation unavailable.'))

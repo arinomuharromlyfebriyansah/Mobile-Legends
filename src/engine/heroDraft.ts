@@ -251,7 +251,7 @@ export function analyzeTeamComposition(
       dominantArchetype: 'OBJ',
       structuralPenalty: 0,
       strategyAlignmentDelta: 0,
-      strategyAlignmentLabelId: 'Menunggu pick hero...',
+      strategyAlignmentLabelId: 'Menunggu pilihan hero',
       strategyAlignmentLabelEn: 'Waiting for hero picks...',
       warnings: [],
       strengths: [],
@@ -302,7 +302,7 @@ export function analyzeTeamComposition(
         severity: 'CRITICAL',
         code: 'OUT_OF_ROLE',
         penalty: -10.0,
-        textId: `Out-of-Role: ${h.name} dipaksa main di ${pk.role} (-10.0)`,
+        textId: `${h.name} dimainkan di luar perannya, di ${pk.role} (-10.0)`,
         textEn: `Out-of-Role: ${h.name} forced into ${pk.role} (-10.0)`
       });
     } else if (!isSig) {
@@ -315,7 +315,7 @@ export function analyzeTeamComposition(
           severity: 'WARN',
           code: 'UNFAMILIAR',
           penalty: +pen.toFixed(1),
-          textId: `Hero Asing: ${pl?.name ?? pk.role} kurang fasih main ${h.name} (${pen.toFixed(1)})`,
+          textId: `${pl?.name ?? pk.role} belum terbiasa memakai ${h.name} (${pen.toFixed(1)})`,
           textEn: `Unfamiliar Hero: ${pl?.name ?? pk.role} low mastery on ${h.name} (${pen.toFixed(1)})`
         });
       }
@@ -339,7 +339,7 @@ export function analyzeTeamComposition(
         severity: 'CRITICAL',
         code: 'ALL_PHYSICAL',
         penalty: -8.5,
-        textId: 'Full Physical Damage! Lawan bebas tumpuk Antique Cuirass & Dominance Ice (-8.5)',
+        textId: 'Semua damage fisik. Lawan cukup menumpuk Antique Cuirass dan Dominance Ice (-8.5)',
         textEn: 'All-Physical Comp! Enemy stacks Antique Cuirass & Dominance Ice (-8.5)'
       });
     } else if (physicalCount === 0 && trueHybridCount === 0) {
@@ -348,7 +348,7 @@ export function analyzeTeamComposition(
         severity: 'CRITICAL',
         code: 'ALL_MAGIC',
         penalty: -7.5,
-        textId: 'Full Magic Damage! Lawan mudah tahan dengan Radiant Armor & Athena (-7.5)',
+        textId: 'Semua damage magic. Lawan mudah menahannya dengan Radiant Armor dan Athena (-7.5)',
         textEn: 'All-Magic Comp! Enemy hard-counters with Radiant Armor & Athena Shield (-7.5)'
       });
     } else {
@@ -361,7 +361,7 @@ export function analyzeTeamComposition(
         severity: 'CRITICAL',
         code: 'ZERO_FRONTLINE',
         penalty: -9.0,
-        textId: 'Tanpa Frontline! Tim langsung leleh di kontes River/Lord (-9.0)',
+        textId: 'Tidak ada frontline. Tim mudah tumbang di sungai dan di sekitar Lord (-9.0)',
         textEn: 'Zero Frontline! Squad gets deleted in River & Lord fights (-9.0)'
       });
     } else if (frontlineCount >= 2) {
@@ -374,7 +374,7 @@ export function analyzeTeamComposition(
         severity: 'CRITICAL',
         code: 'LOW_CC',
         penalty: -5.5,
-        textId: `Crowd Control Lemah (${totalCC}/25) — sulit buka war atau lock carry (-5.5)`,
+        textId: `Crowd control lemah (${totalCC}/25), sulit membuka perkelahian (-5.5)`,
         textEn: `Low Crowd Control (${totalCC}/25) — lacks engage & peel (-5.5)`
       });
     } else if (totalCC >= 15) {
@@ -387,7 +387,7 @@ export function analyzeTeamComposition(
         severity: 'WARN',
         code: 'WEAK_WAVECLEAR',
         penalty: -3.5,
-        textId: `Wave Clear Rendah (${avgWaveClear}/5) — rentan jebol saat bertahan High Ground (-3.5)`,
+        textId: `Sulit membersihkan wave (${avgWaveClear}/5), base rentan saat bertahan (-3.5)`,
         textEn: `Weak Wave Clear (${avgWaveClear}/5) — vulnerable to Lord siege (-3.5)`
       });
     } else if (avgWaveClear >= 3.8) {
@@ -399,7 +399,7 @@ export function analyzeTeamComposition(
         severity: 'WARN',
         code: 'NEED_FRONTLINE',
         penalty: 0,
-        textId: 'Belum ada Frontline — wajib ambil Tank/Bruiser di 2 pick terakhir!',
+        textId: 'Belum ada frontline. Ambil Tank atau Bruiser di dua pilihan terakhir',
         textEn: 'No Frontline yet — draft a Tank/Bruiser in your last 2 picks!'
       });
     }
@@ -408,7 +408,7 @@ export function analyzeTeamComposition(
         severity: 'WARN',
         code: 'NEED_MAGIC',
         penalty: 0,
-        textId: 'Belum ada Magic Damage — jangan sampai komposisi Full Physical!',
+        textId: 'Belum ada damage magic. Hindari susunan yang seluruhnya fisik',
         textEn: 'No Magic Damage yet — avoid an All-Physical composition!'
       });
     }
@@ -416,7 +416,7 @@ export function analyzeTeamComposition(
 
   // Draft-to-Strategy Alignment (+5.5 aligned, -6.5 mismatch)
   let strategyAlignmentDelta = 0;
-  let strategyAlignmentLabelId = 'Strategi Netral';
+  let strategyAlignmentLabelId = 'Netral';
   let strategyAlignmentLabelEn = 'Neutral Strategy Alignment';
 
   const isEarlyComp = powerCurve.early >= 83 || (powerCurve.early - powerCurve.late >= 7) || dom === 'AGGRO' || dom === 'PICKOFF';
@@ -427,12 +427,12 @@ export function analyzeTeamComposition(
     if (stance === 'AGGRO') {
       if (isEarlyComp && !(powerCurve.late - powerCurve.early >= 10)) {
         strategyAlignmentDelta = 5.5;
-        strategyAlignmentLabelId = 'Sinkron (+5.5): Comp Early Snowball cocok dengan Stance Aggro';
+        strategyAlignmentLabelId = 'Cocok (+5.5): susunan yang kuat di awal untuk gaya main agresif';
         strategyAlignmentLabelEn = 'Aligned (+5.5): Early Snowball comp fits Aggro Stance';
         strengths.push(L('Strategi Sinkron dengan Draft (+5.5)', 'Draft-to-Strategy Aligned (+5.5)'));
       } else if (isLateComp && powerCurve.early < 76) {
         strategyAlignmentDelta = -6.5;
-        strategyAlignmentLabelId = 'Mismatch (-6.5): Comp Late Scaling dipaksa main Early Snowball!';
+        strategyAlignmentLabelId = 'Tidak cocok (-6.5): susunan fase akhir dipaksa bermain agresif sejak awal';
         strategyAlignmentLabelEn = 'Mismatch (-6.5): Late Scaling comp forced into Early Snowball!';
         warnings.push({
           severity: 'CRITICAL',
@@ -445,12 +445,12 @@ export function analyzeTeamComposition(
     } else if (stance === 'SCALE') {
       if (isLateComp && !(powerCurve.early - powerCurve.late >= 10)) {
         strategyAlignmentDelta = 5.5;
-        strategyAlignmentLabelId = 'Sinkron (+5.5): Comp Late Scaling cocok dengan Stance Scaling';
+        strategyAlignmentLabelId = 'Cocok (+5.5): susunan yang kuat di akhir untuk gaya main sabar';
         strategyAlignmentLabelEn = 'Aligned (+5.5): Late Scaling comp fits Scaling Stance';
         strengths.push(L('Strategi Sinkron dengan Draft (+5.5)', 'Draft-to-Strategy Aligned (+5.5)'));
       } else if (isEarlyComp && powerCurve.late < 78) {
         strategyAlignmentDelta = -6.5;
-        strategyAlignmentLabelId = 'Mismatch (-6.5): Comp Early Snowball malah disuruh pasif Late Scaling!';
+        strategyAlignmentLabelId = 'Tidak cocok (-6.5): susunan yang kuat di awal justru diminta menunggu';
         strategyAlignmentLabelEn = 'Mismatch (-6.5): Early Snowball comp told to play passive Late Scaling!';
         warnings.push({
           severity: 'CRITICAL',
@@ -463,12 +463,12 @@ export function analyzeTeamComposition(
     } else if (stance === 'OBJ') {
       if (isObjComp) {
         strategyAlignmentDelta = 5.5;
-        strategyAlignmentLabelId = 'Sinkron (+5.5): Frontline & CC kuat untuk Objective Control';
+        strategyAlignmentLabelId = 'Cocok (+5.5): frontline dan crowd control kuat untuk merebut objektif';
         strategyAlignmentLabelEn = 'Aligned (+5.5): Sturdy Frontline & CC for Objective Control';
         strengths.push(L('Strategi Sinkron dengan Draft (+5.5)', 'Draft-to-Strategy Aligned (+5.5)'));
       } else if (n >= 4 && (frontlineCount === 0 || totalCC < 9)) {
         strategyAlignmentDelta = -6.5;
-        strategyAlignmentLabelId = 'Mismatch (-6.5): Stance Objective tanpa Frontline/CC memadai!';
+        strategyAlignmentLabelId = 'Tidak cocok (-6.5): mengejar objektif tanpa frontline atau crowd control yang cukup';
         strategyAlignmentLabelEn = 'Mismatch (-6.5): Objective Stance without Frontline/CC!';
         warnings.push({
           severity: 'CRITICAL',
@@ -482,11 +482,11 @@ export function analyzeTeamComposition(
       // BALANCED stance
       if (n >= 4 && frontlineCount >= 1 && physicalCount >= 1 && (magicCount >= 1 || trueHybridCount >= 1) && totalCC >= 10 && outOfRoleCount === 0) {
         strategyAlignmentDelta = 3.0;
-        strategyAlignmentLabelId = 'Stabil (+3.0): Draft seimbang mendukung Stance Balanced';
+        strategyAlignmentLabelId = 'Cocok (+3.0): susunan seimbang untuk gaya main seimbang';
         strategyAlignmentLabelEn = 'Solid (+3.0): Balanced comp supports Balanced Stance';
       } else if (structuralPenalty <= -12) {
         strategyAlignmentDelta = -3.0;
-        strategyAlignmentLabelId = 'Tidak Stabil (-3.0): Struktur draft pincang untuk main Balanced';
+        strategyAlignmentLabelId = 'Kurang cocok (-3.0): susunannya timpang untuk gaya main seimbang';
         strategyAlignmentLabelEn = 'Unstable (-3.0): Broken draft structure hurts Balanced play';
       }
     }
@@ -794,18 +794,18 @@ export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): H
 
   const advTxtId =
     advantage >= 6.0
-      ? `Outdraft Masterclass (+${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
+      ? `Draft unggul jauh (+${advantage.toFixed(1)}, nilai ${userComp.grade})`
       : advantage >= 2.0
-        ? `Draft Unggul (+${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
+        ? `Draft unggul (+${advantage.toFixed(1)}, nilai ${userComp.grade})`
         : advantage > 0.4
-          ? `Draft Sedikit Unggul (+${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
+          ? `Draft sedikit unggul (+${advantage.toFixed(1)}, nilai ${userComp.grade})`
           : advantage <= -10.0
-            ? `Draft Hancur / Troll (${advantage.toFixed(1)} edge | Grade ${userComp.grade})!`
+            ? `Draft berantakan (${advantage.toFixed(1)}, nilai ${userComp.grade})`
             : advantage <= -3.0
-              ? `Kalah Draft Telak (${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
+              ? `Draft kalah jauh (${advantage.toFixed(1)}, nilai ${userComp.grade})`
               : advantage < -0.4
-                ? `Draft Tertekan (${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
-                : `Draft Seimbang (${advantage >= 0 ? '+' : ''}${advantage.toFixed(1)} | Grade ${userComp.grade})`;
+                ? `Draft sedikit kalah (${advantage.toFixed(1)}, nilai ${userComp.grade})`
+                : `Draft seimbang (${advantage >= 0 ? '+' : ''}${advantage.toFixed(1)}, nilai ${userComp.grade})`;
 
   const advTxtEn =
     advantage >= 6.0

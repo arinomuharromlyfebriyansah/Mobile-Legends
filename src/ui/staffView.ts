@@ -119,7 +119,7 @@ export function renderStaffTab(): string {
                   )
                 )
                 .join('')
-            : `<div class="kv-row"><span class="txt-loss">${L('Posisi kosong — manajer menangani sendiri (kemampuan setara 6).', 'Post empty — the manager covers it (ability ~6).')}</span></div>`
+            : `<div class="kv-row"><span class="txt-loss">${L('Posisi kosong. Coach menanganinya sendiri (kemampuan setara 6).', 'Post empty — the manager covers it (ability ~6).')}</span></div>`
         }
       </div>
       <div class="lbl-sm">${L('Kandidat musim ini', 'Candidates this season')}</div>
@@ -129,7 +129,7 @@ export function renderStaffTab(): string {
             ? cands
                 .map((c) => {
                   const tooGood = c.ability > cap;
-                  const reason = full ? L('Posisi penuh — lepas staf lama dulu', 'Post full — release current staff first') : tooGood ? L('Menolak: gengsi klub / reputasi manajer kurang', 'Declines: club prestige / manager reputation too low') : '';
+                  const reason = full ? L('Posisi penuh. Lepas staf lama lebih dulu', 'Post full — release current staff first') : tooGood ? L('Menolak: gengsi klub / reputasi manajer kurang', 'Declines: club prestige / manager reputation too low') : '';
                   const short = full ? L('Penuh', 'Full') : tooGood ? L('Menolak', 'Declines') : '';
                   return memberRow(
                     c,

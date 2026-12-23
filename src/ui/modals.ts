@@ -237,7 +237,7 @@ export function openDatabaseModal(query = ''): void {
       STATE.teams.length > 0 && clubsMatched.length > 0
         ? `
       <div class="modal-section">
-        <div class="lbl-sm">${L('Dossier Klub Aktif (Klik untuk Info Klub)', 'Active Club Dossiers (Click to Open Team Info)')}</div>
+        <div class="lbl-sm">${L('Klub (klik untuk melihat info)', 'Active Club Dossiers (Click to Open Team Info)')}</div>
         <div class="modal-club-grid">
           ${clubsMatched
             .slice(0, 14)
@@ -464,9 +464,9 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
     !(STATE.roster.length < 5 && p.tier === 'LFT');
   const rosterFull = STATE.roster.length >= 8;
   const signBlockedReason = windowLocked
-    ? L('Bursa transfer ditutup selama Regular Season — buka kembali di Off-Season', 'Transfer window closed during Regular Season — opens in Off-Season')
+    ? L('Bursa transfer tutup selama musim reguler dan dibuka lagi setelah musim berakhir', 'Transfer window closed during Regular Season — opens in Off-Season')
     : rosterFull
-      ? L('Slot roster penuh (8/8) — turunkan 1 cadangan ke Academy dulu', 'First team full (8/8) — demote a sub to Academy first')
+      ? L('Skuad penuh (8/8). Turunkan satu cadangan ke akademi lebih dulu', 'First team full (8/8) — demote a sub to Academy first')
       : '';
   const secRoleTxt = p.secondaryRoles && p.secondaryRoles.length ? `${p.role} / ${p.secondaryRoles.join(', ')}` : p.role;
   // Fog of war: other clubs' players are seen through our scouts' estimates

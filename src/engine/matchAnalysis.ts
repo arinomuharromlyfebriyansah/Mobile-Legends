@@ -1,5 +1,5 @@
 import type { MatchFactorKey, MatchLogEntry, Player, Role, TacticalStyle } from '../types';
-import { L } from '../core/i18n';
+import { I18N, L } from '../core/i18n';
 import { STATE } from '../core/state';
 
 /**
@@ -19,19 +19,19 @@ const MAX_LOG = 120;
 export function factorLabel(k: MatchFactorKey): string {
   switch (k) {
     case 'SQUAD':
-      return L('Kekuatan Skuad', 'Squad Strength');
+      return L('Kualitas skuad', 'Squad Strength');
     case 'TACTICS':
-      return L('Stance & Rencana Fase', 'Stance & Phase Plans');
+      return L('Gaya main dan rencana', 'Stance & Phase Plans');
     case 'COACH':
-      return L('Perk Pelatih & Fokus Lane', 'Coach Perks & Lane Focus');
+      return L('Pelatih dan fokus lane', 'Coach Perks & Lane Focus');
     case 'DRAFT':
-      return L('Draft Hero', 'Hero Draft');
+      return L('Draft', 'Hero Draft');
     case 'INSTRUCTIONS':
-      return L('Instruksi Pemain', 'Player Instructions');
+      return L('Instruksi pemain', 'Player Instructions');
     case 'FORM':
-      return L('Form & Atribut Hari Itu', 'Game-day Form & Attributes');
+      return L('Kondisi pemain hari itu', 'Game-day Form & Attributes');
     default:
-      return L('Alur Game (Tak Terduga)', 'Game Flow (Unpredictable)');
+      return L('Di luar rencana', 'Game Flow (Unpredictable)');
   }
 }
 
@@ -152,19 +152,19 @@ export interface AnalysisInsight {
 }
 
 const FACTOR_ADVICE: Record<MatchFactorKey, [string, string]> = {
-  SQUAD: ['Kekalahan terutama karena kualitas skuad — prioritaskan transfer, promosi akademi, atau staf perkembangan.', 'Losses mostly come from squad quality — prioritise transfers, academy promotions or development staff.'],
-  TACTICS: ['Stance/rencana fase sering kalah — variasikan stance dan cek counter rencana early/mid/late di tab Taktik.', 'Stance/phase plans keep losing — vary your stance and check the early/mid/late counters in Tactics.'],
-  COACH: ['Lawan lebih diuntungkan perk pelatih & fokus lane — pilih Focus Lane ke lane terkuatmu.', 'Opponents profit more from coach perks & lane focus — point Focus Lane at your strongest lane.'],
-  DRAFT: ['Draft sering kalah — tambah sesi Hero Pool, manfaatkan Signature Hero, dan target-ban carry lawan.', 'Drafts keep losing — add Hero Pool sessions, use Signature Heroes and target-ban the enemy carry.'],
-  INSTRUCTIONS: ['Instruksi pemain kalah duel lane — tambah sesi VOD/analis agar instruksi lawan terbaca, atau kembali ke AUTO.', 'Player instructions lose lane duels — add VOD/analyst work to read the opponent, or go back to AUTO.'],
-  FORM: ['Form hari pertandingan buruk — cek morale & stamina, rotasi pemain yang slump, latihan Mental/Recovery.', 'Poor game-day form — check morale & stamina, rotate slumping players, use Mental/Recovery training.'],
-  FLOW: ['Banyak kekalahan karena alur game yang tak terduga — tidak perlu merombak taktik, pertahankan rencana.', 'Many losses came from unpredictable game flow — no need to overhaul tactics, stay the course.']
+  SQUAD: ['Selisih kualitas pemain paling sering menjadi sebab kekalahan. Pertimbangkan transfer, promosi akademi, atau staf perkembangan.', 'Losses mostly come from squad quality — prioritise transfers, academy promotions or development staff.'],
+  TACTICS: ['Rencana kita sering kalah dari rencana lawan. Ubah gaya main sesekali, dan periksa rencana setiap fase di menu Taktik.', 'Stance/phase plans keep losing — vary your stance and check the early/mid/late counters in Tactics.'],
+  COACH: ['Lawan lebih diuntungkan oleh fokus lane mereka. Arahkan fokus kita ke lane yang paling kuat.', 'Opponents profit more from coach perks & lane focus — point Focus Lane at your strongest lane.'],
+  DRAFT: ['Draft kita sering kalah. Tambah sesi Perluasan hero, dahulukan hero andalan, dan ban carry lawan.', 'Drafts keep losing — add Hero Pool sessions, use Signature Heroes and target-ban the enemy carry.'],
+  INSTRUCTIONS: ['Instruksi perorangan kalah dari instruksi lawan. Tambah sesi Bedah rekaman, atau kembalikan ke otomatis.', 'Player instructions lose lane duels — add VOD/analyst work to read the opponent, or go back to AUTO.'],
+  FORM: ['Kondisi pemain di hari laga kurang baik. Periksa morale dan stamina, lalu istirahatkan pemain yang menurun.', 'Poor game-day form — check morale & stamina, rotate slumping players, use Mental/Recovery training.'],
+  FLOW: ['Beberapa kekalahan terjadi di luar rencana siapa pun. Tidak perlu merombak taktik.', 'Many losses came from unpredictable game flow — no need to overhaul tactics, stay the course.']
 };
 
 export function buildInsights(a: SeasonAnalysis): AnalysisInsight[] {
   const out: AnalysisInsight[] = [];
   if (a.games < 3) {
-    out.push({ tone: 'info', textId: 'Mainkan beberapa game lagi agar staf punya cukup data untuk analisis.', textEn: 'Play a few more games so the staff has enough data to analyse.' });
+    out.push({ tone: 'info', textId: 'Data belum cukup. Mainkan beberapa game lagi, lalu staf bisa menarik kesimpulan.', textEn: 'Play a few more games so the staff has enough data to analyse.' });
     return out;
   }
   const losses = a.games - a.wins;
@@ -184,25 +184,25 @@ export function buildInsights(a: SeasonAnalysis): AnalysisInsight[] {
     if (best && best[1] > 0.4) out.push({ tone: 'good', textId: `Kekuatan utama saat menang: ${factorLabel(best[0])} (+${best[1].toFixed(1)}). Pertahankan.`, textEn: `Main strength in wins: ${factorLabel(best[0])} (+${best[1].toFixed(1)}). Keep it up.` });
   }
   if (a.phase.games >= 3) {
-    if (a.phase.late < 0.4) out.push({ tone: 'bad', textId: `Hanya unggul di ${Math.round(a.phase.late * 100)}% late game — pertimbangkan stance Late Scaling, instruksi Peel/Bodyguard/Safe Scaling, atau latihan Mid/Late Macro.`, textEn: `Only ahead in ${Math.round(a.phase.late * 100)}% of late games — consider Late Scaling, Peel/Bodyguard/Safe Scaling instructions, or Mid/Late Macro training.` });
-    if (a.phase.early < 0.4) out.push({ tone: 'bad', textId: `Sering tertinggal di early (${Math.round((1 - a.phase.early) * 100)}% game) — coba rencana early Safe Freeze, instruksi Tempo Ganker, atau latihan Early Rotation.`, textEn: `Often behind early (${Math.round((1 - a.phase.early) * 100)}% of games) — try the Safe Freeze early plan, Tempo Ganker, or Early Rotation training.` });
+    if (a.phase.late < 0.4) out.push({ tone: 'bad', textId: `Hanya unggul di ${Math.round(a.phase.late * 100)}% fase akhir. Coba gaya main Kuat di akhir, atau tambah latihan Makro tengah dan akhir.`, textEn: `Only ahead in ${Math.round(a.phase.late * 100)}% of late games — consider Late Scaling, Peel/Bodyguard/Safe Scaling instructions, or Mid/Late Macro training.` });
+    if (a.phase.early < 0.4) out.push({ tone: 'bad', textId: `Fase awal sering lepas (${Math.round((1 - a.phase.early) * 100)}% game). Coba rencana Farm aman, atau tambah latihan Rotasi awal.`, textEn: `Often behind early (${Math.round((1 - a.phase.early) * 100)}% of games) — try the Safe Freeze early plan, Tempo Ganker, or Early Rotation training.` });
   }
-  if (a.objectives.lordShare !== null && a.objectives.lordShare < 0.4) out.push({ tone: 'bad', textId: `Kontrol Lord hanya ${Math.round(a.objectives.lordShare * 100)}% — latihan Lord/Turtle Dance Lab dan cek panggilan Lord.`, textEn: `Lord control only ${Math.round(a.objectives.lordShare * 100)}% — use Lord/Turtle Dance Lab training and review your Lord call.` });
-  if (a.earlyDeficits >= 3) out.push({ tone: a.comebacks / a.earlyDeficits >= 0.3 ? 'good' : 'info', textId: `Comeback: ${a.comebacks} dari ${a.earlyDeficits} game setelah kalah early.`, textEn: `Comebacks: ${a.comebacks} of ${a.earlyDeficits} games after losing the early game.` });
+  if (a.objectives.lordShare !== null && a.objectives.lordShare < 0.4) out.push({ tone: 'bad', textId: `Hanya ${Math.round(a.objectives.lordShare * 100)}% Lord yang menjadi milik kita. Tambah latihan Turtle dan Lord, dan periksa rencana Lord.`, textEn: `Lord control only ${Math.round(a.objectives.lordShare * 100)}% — use Lord/Turtle Dance Lab training and review your Lord call.` });
+  if (a.earlyDeficits >= 3) out.push({ tone: a.comebacks / a.earlyDeficits >= 0.3 ? 'good' : 'info', textId: `Tim bangkit di ${a.comebacks} dari ${a.earlyDeficits} game setelah kalah di fase awal.`, textEn: `Comebacks: ${a.comebacks} of ${a.earlyDeficits} games after losing the early game.` });
   a.players
     .filter((p) => p.games >= 4)
     .forEach((p) => {
-      if (p.last5 < 6.4) out.push({ tone: 'bad', textId: `${p.name} (${p.role}) slump: rating 5 game terakhir ${p.last5.toFixed(2)} — beri istirahat, ajak ngobrol, atau rotasi.`, textEn: `${p.name} (${p.role}) is slumping: last-5 rating ${p.last5.toFixed(2)} — rest him, talk to him, or rotate.` });
-      else if (p.last5 >= 7.6) out.push({ tone: 'good', textId: `${p.name} (${p.role}) sedang on fire: rating 5 game terakhir ${p.last5.toFixed(2)}.`, textEn: `${p.name} (${p.role}) is on fire: last-5 rating ${p.last5.toFixed(2)}.` });
+      if (p.last5 < 6.4) out.push({ tone: 'bad', textId: `Permainan ${p.name} menurun, rating lima game terakhir ${p.last5.toFixed(2)}. Ajak dia bicara, atau beri istirahat.`, textEn: `${p.name} (${p.role}) is slumping: last-5 rating ${p.last5.toFixed(2)} — rest him, talk to him, or rotate.` });
+      else if (p.last5 >= 7.6) out.push({ tone: 'good', textId: `${p.name} sedang dalam bentuk terbaik, rating lima game terakhir ${p.last5.toFixed(2)}.`, textEn: `${p.name} (${p.role}) is on fire: last-5 rating ${p.last5.toFixed(2)}.` });
     });
   const stances = Object.entries(STATE.userStanceLog ?? {}) as [TacticalStyle, number][];
   const total = stances.reduce((a2, [, n]) => a2 + n, 0);
   if (total >= 5) {
     const [dom, n] = stances.sort((x, y) => y[1] - x[1])[0];
-    if (n / total >= 0.7) out.push({ tone: 'info', textId: `Kamu memakai stance ${dom} di ${Math.round((n / total) * 100)}% match — analis lawan mulai membacanya. Variasikan sesekali.`, textEn: `You used ${dom} in ${Math.round((n / total) * 100)}% of matches — rival analysts are reading it. Mix it up.` });
+    if (n / total >= 0.7) out.push({ tone: 'info', textId: `Gaya main ${I18N.id.styles[dom].name} dipakai di ${Math.round((n / total) * 100)}% laga. Analis lawan mulai membacanya, jadi ubah sesekali.`, textEn: `You used ${dom} in ${Math.round((n / total) * 100)}% of matches — rival analysts are reading it. Mix it up.` });
   }
   const starters = STATE.roster.slice(0, 5).filter((p): p is Player => p !== null);
   const avgStam = mean(starters.map((p) => p.stamina ?? 92));
-  if (starters.length && avgStam < 60) out.push({ tone: 'bad', textId: `Stamina starter rata-rata ${Math.round(avgStam)}% — tambah sesi Rest/Recovery sebelum match berikutnya.`, textEn: `Starters average ${Math.round(avgStam)}% stamina — add Rest/Recovery sessions before the next match.` });
+  if (starters.length && avgStam < 60) out.push({ tone: 'bad', textId: `Stamina pemain inti rata-rata ${Math.round(avgStam)}%. Beri satu sesi istirahat sebelum laga berikutnya.`, textEn: `Starters average ${Math.round(avgStam)}% stamina — add Rest/Recovery sessions before the next match.` });
   return out;
 }

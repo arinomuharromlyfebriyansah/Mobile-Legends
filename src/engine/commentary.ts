@@ -2,9 +2,9 @@ import type { ActiveMatchState, LiveGameState, LivePlayerStat } from '../types';
 import { getLang } from '../core/i18n';
 import { STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
-import { LIVE_LINES } from '../data/text/live';
+import { LIVE_LINES, LIVE_PAIRS } from '../data/text/live';
 import { getDerbyInfo } from './boardEngine';
-import { fillSlots, lines, missingSlots, pickText, type Facts, type Slots } from './narrative';
+import { fillSlots, lines, matchScore, missingSlots, pickText, type Choice, type Facts, type Slots } from './narrative';
 
 /**
  * Live commentary. Every line describes something the simulation has just decided: who got the kill,
@@ -14,6 +14,9 @@ const FEED_MAX = 75;
 const LEAD = 3000;
 const BIG_LEAD = 7000;
 const BASE_LOW = 45;
+
+/** How often each moment came up since the page loaded; only used to alternate the two kinds of line. */
+const seenOften = new Map<string, number>();
 
 export interface SayInput {
   facts?: Facts;
@@ -52,6 +55,20 @@ function sceneSlots(m: ActiveMatchState): Slots {
   return out;
 }
 
+const slotNames = (text: string): string[] => [...text.matchAll(/\{(\w+)\}/g)].map((x) => x[1]);
+
+/** Joins two sentences. The second avoids names the first already used, so it reads as one thought. */
+function pickHalves(key: string, pair: [string[], string[]], facts: Facts, slots: Slots): string | null {
+  const usable = (i: 0 | 1): Choice<string>[] => lines(`lp.${key}.${i}`, pair[i]).filter((c) => !missingSlots(c.item, slots).length);
+  const first = pickText(usable(0), facts, 'live');
+  if (!first) return null;
+  const said = slotNames(first.item);
+  const rest = usable(1);
+  const other = rest.filter((c) => matchScore(c.when, facts) >= 0 && !slotNames(c.item).some((n) => said.includes(n)));
+  const second = pickText(other.length ? other : rest, facts, 'live');
+  return second ? `${first.item} ${second.item}` : first.item;
+}
+
 /** Adds one line to the live feed. `en` is the single English version of the event. */
 export function say(team: 'U' | 'O' | 'N', key: string, en: string, big = false, input: SayInput = {}): void {
   const m = STATE.match;
@@ -62,9 +79,16 @@ export function say(team: 'U' | 'O' | 'N', key: string, en: string, big = false,
   if (getLang() === 'id') {
     const slots = { ...sceneSlots(m), ...input.slots };
     const pool = lines(`lv.${key}`, LIVE_LINES[key] ?? []).filter((c) => !missingSlots(c.item, slots).length);
-    const line = pickText(pool, { ...sceneFacts(m), ...input.facts }, 'live');
-    if (line) {
-      text = fillSlots(line.item, slots);
+    const facts = { ...sceneFacts(m), ...input.facts };
+    const pair = LIVE_PAIRS[key];
+    const count = (seenOften.get(key) ?? 0) + 1;
+    seenOften.set(key, count);
+    // Frequent moments: two of three are assembled from halves, the rest use a complete line
+    const halves = pair && count % 3 !== 0 ? pickHalves(key, pair, facts, slots) : null;
+    const line = halves ? null : pickText(pool, facts, 'live');
+    const sentence = halves ?? line?.item;
+    if (sentence) {
+      text = fillSlots(sentence, slots);
       chips = input.chips?.filter((c): c is string => Boolean(c));
     }
   }

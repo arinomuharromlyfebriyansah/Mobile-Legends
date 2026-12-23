@@ -34,9 +34,9 @@ const PHILOSOPHY_TAG: Record<Coach['perkId'], { tag: string; id: string; en: str
     en: 'Multiplies Team Chemistry bonus by 1.5x plus +1.5 flat synergy'
   },
   GAME3: { tag: 'Reverse Sweep', id: '+6.0 Power di Game Penentuan (Game 3 / 5 / 7)', en: '+6.0 Power in Decider Games (Game 3 / 5 / 7)' },
-  AGGRO_BOOST: { tag: 'Aggro Master', id: '+3.5 Power ekstra saat memakai Stance: Early Snowball', en: '+3.5 extra Power with Early Snowball stance' },
-  SCALE_BOOST: { tag: 'Late Macro', id: '+3.5 Power ekstra saat memakai Stance: Late Scaling', en: '+3.5 extra Power with Late Scaling stance' },
-  OBJ_BOOST: { tag: 'Lord Tactician', id: '+3.5 Power ekstra saat memakai Stance: Objective Control', en: '+3.5 extra Power with Objective Control stance' },
+  AGGRO_BOOST: { tag: 'Aggro Master', id: 'Power +3.5 dengan gaya main Agresif sejak awal', en: '+3.5 extra Power with Early Snowball stance' },
+  SCALE_BOOST: { tag: 'Late Macro', id: 'Power +3.5 dengan gaya main Kuat di akhir', en: '+3.5 extra Power with Late Scaling stance' },
+  OBJ_BOOST: { tag: 'Lord Tactician', id: 'Power +3.5 dengan gaya main Kejar objektif', en: '+3.5 extra Power with Objective Control stance' },
   LANE_FOCUS: { tag: 'Lane Diff', id: 'Menggandakan bonus Draft Priority (Target Lane) +2.5', en: 'Amplifies Draft Priority lane-advantage bonus by +2.5' },
   MONEYBALL: { tag: 'Moneyball Mentor', id: '+1.3 Power untuk setiap starter dengan rating di bawah 86', en: '+1.3 Power for every starter rated under 86' },
   STREAK: { tag: 'Momentum King', id: '+1.0 Power per Win Streak aktif (maks +4.5)', en: '+1.0 Power per active Win Streak (up to +4.5)' }

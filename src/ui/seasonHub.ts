@@ -439,18 +439,18 @@ export function initOverviewBindings(): void {
 export function renderGameplanEditor(compact = false, activePhase: GamePhase | null = null): string {
   const uStats = calcUserTeamStats();
   const cats: { key: PlanCategory; title: string; famKey: keyof Familiarity }[] = [
-    { key: 'early', title: L('1. Early Game (00:00 – 05:00)', '1. Early Game (00:00 – 05:00)'), famKey: 'early' },
-    { key: 'mid', title: L('2. Mid Game (05:00 – 12:00)', '2. Mid Game (05:00 – 12:00)'), famKey: 'mid' },
-    { key: 'late', title: L('3. Late Game (12:00+)', '3. Late Game (12:00+)'), famKey: 'late' },
-    { key: 'turtle', title: L('4. Sistem Turtle (02:00 / 04:00 / 06:00)', '4. Turtle System (02:00 / 04:00 / 06:00)'), famKey: 'obj' },
-    { key: 'lord', title: L('5. Sistem Lord & Lord Dance (08:00+)', '5. Lord & Lord Dance System (08:00+)'), famKey: 'obj' }
+    { key: 'early', title: L('Fase awal (00:00 – 05:00)', '1. Early Game (00:00 – 05:00)'), famKey: 'early' },
+    { key: 'mid', title: L('Fase tengah (05:00 – 12:00)', '2. Mid Game (05:00 – 12:00)'), famKey: 'mid' },
+    { key: 'late', title: L('Fase akhir (12:00+)', '3. Late Game (12:00+)'), famKey: 'late' },
+    { key: 'turtle', title: L('Turtle (02:00, 04:00, 06:00)', '4. Turtle System (02:00 / 04:00 / 06:00)'), famKey: 'obj' },
+    { key: 'lord', title: L('Lord (08:00+)', '5. Lord & Lord Dance System (08:00+)'), famKey: 'obj' }
   ];
   const btnFlexCls = compact ? 'opt-btn mini opt-flex-sm' : 'opt-btn opt-flex-md';
   const planFlexCls = compact ? 'opt-btn mini opt-flex-sm' : 'opt-btn opt-flex-lg';
 
   return `
     <div class="plan-sec">
-      <div class="lbl">${L('Tactical Stance (Batu-Gunting-Kertas)', 'Tactical Stance (Rock-Paper-Scissors)')}</div>
+      <div class="lbl">${L('Gaya main', 'Tactical Stance (Rock-Paper-Scissors)')}</div>
       <div class="opt-group opt-group-tight">
         ${STYLES_ARR.map(
           (st) => `
@@ -469,7 +469,7 @@ export function renderGameplanEditor(compact = false, activePhase: GamePhase | n
       </div>
     </div>
     <div class="plan-sec">
-      <div class="lbl">${L('Target Focus Lane (Prioritas Rotasi)', 'Target Focus Lane (Rotation Priority)')}</div>
+      <div class="lbl">${L('Fokus lane', 'Target Focus Lane (Rotation Priority)')}</div>
       <div class="opt-group opt-group-tight">
         ${ROLES.map(
           (r) => `
@@ -539,7 +539,7 @@ function trainingDiary(max: number): { day: number; note: string; sess: TrainSes
 export function renderCalendarTab(): string {
   const w = STATE.calView;
   const startDay = w * 7;
-  const wTitle = w === 0 ? L('Week 0 — Pra-Musim (Training Camp)', 'Week 0 — Pre-Season Training Camp') : `Week ${w} / 9 (MPL ID Regular Season)`;
+  const wTitle = w === 0 ? L('Pramusim (pemusatan latihan)', 'Week 0 — Pre-Season Training Camp') : `Week ${w} / 9 (MPL ID Regular Season)`;
 
   const calendarTile = renderTile({
     title: L('Kalender Latihan Mingguan', 'Weekly Training Calendar'),
@@ -1259,7 +1259,7 @@ export function renderSquadTab(): string {
           ? `
         <div class="quota-alert" role="alert">
           ${icon('alert', 15)}
-          <span>${L('Pelanggaran Kuota Impor MPL ID! Maksimal 2 pemain non-ID di Starting 5 dan maksimal 3 di roster. Sesuaikan lineup sebelum pertandingan.', 'MPL ID Import Quota Exceeded! Maximum 2 non-ID players in Starting 5 and 3 on the roster. Adjust lineup before matchday.')}</span>
+          <span>${L('Kuota pemain impor terlampaui. Maksimal dua di susunan utama dan tiga di skuad. Ubah susunan sebelum laga.', 'MPL ID Import Quota Exceeded! Maximum 2 non-ID players in Starting 5 and 3 on the roster. Adjust lineup before matchday.')}</span>
         </div>
       `
           : ''
@@ -1470,9 +1470,9 @@ export function renderScoutingTab(): string {
           !(STATE.roster.length < 5 && p.tier === 'LFT');
         const rosterFull = STATE.roster.length >= 8;
         const lockReason = windowLocked
-          ? L('Bursa transfer ditutup selama Regular Season — buka kembali di Off-Season', 'Transfer window closed during Regular Season — opens in Off-Season')
+          ? L('Bursa transfer tutup selama musim reguler dan dibuka lagi setelah musim berakhir', 'Transfer window closed during Regular Season — opens in Off-Season')
           : rosterFull
-            ? L('Slot roster utama penuh (8/8) — turunkan 1 cadangan ke Academy dulu', 'First team full (8/8) — demote a sub to Academy first')
+            ? L('Skuad penuh (8/8). Turunkan satu cadangan ke akademi lebih dulu', 'First team full (8/8) — demote a sub to Academy first')
             : '';
         return `
           <div class="dt-actions">
@@ -1832,7 +1832,7 @@ function renderMdlCompetitionView(): string {
       ? L(`Juara: ${mdl.championName}`, `Champion: ${mdl.championName}`)
       : mdl.phase === 'PLAYOFFS'
         ? L('Fase Playoff 8 Tim Sedang Berjalan', 'Top 8 Playoffs Underway')
-        : L(`Swiss Stage — Ronde ${mdl.swissRound}/5`, `Swiss Stage — Round ${mdl.swissRound}/5`);
+        : L(`Swiss Stage, ronde ${mdl.swissRound}/5`, `Swiss Stage — Round ${mdl.swissRound}/5`);
 
   const mdlSubTabsHtml = renderSubTabs({
     groupId: 'mdl',
@@ -2147,7 +2147,7 @@ function renderPreSeasonCupTile(): string {
 
   const statusHeadline =
     cup.status === 'COMPLETED'
-      ? L(`Selesai — Juara: ${cup.championName}`, `Completed — Champion: ${cup.championName}`)
+      ? L(`Selesai. Juara: ${cup.championName}`, `Completed — Champion: ${cup.championName}`)
       : cup.status === 'SEMI_DONE'
         ? L('Lolos ke Grand Final Pre-Season Cup', 'Advanced to Pre-Season Cup Grand Final')
         : L('Turnamen Pemanasan 4 Tim (+Chemistry & Morale)', '4-Team Pre-Season Warmup (+Chemistry & Morale)');
@@ -2170,7 +2170,7 @@ function renderPreSeasonCupTile(): string {
             ${icon('play', 13)} ${cup.status === 'SEMI_DONE' ? L('Mainkan Final Live', 'Play Final Live') : L('Mainkan Semi Live', 'Play Semi Live')}
           </button>
           <button type="button" class="btn-sm" data-action="dash-cup-sim">
-            ${icon('fastForward', 13)} ${L('Sim Cepat', 'Quick Sim')}
+            ${icon('fastForward', 13)} ${L('Simulasi cepat', 'Quick Sim')}
           </button>
         </div>
       `
@@ -2255,21 +2255,21 @@ function renderOverviewDashboard(
 
       <div class="nm-grid">
         <div>
-          <div class="nm-section-lbl">${L('Lineup Lawan', 'Opponent Lineup')}</div>
+          <div class="nm-section-lbl">${L('Susunan lawan', 'Opponent Lineup')}</div>
           <div class="nm-lineup">${(targetOpp.rosterNames || []).join(' · ') || L('Data roster belum tersedia', 'Roster data unavailable')}</div>
           <div class="nm-intel-row">
             <span class="kv-lbl">${L('Lane Terlemah', 'Weak Lane')}</span>
             <span class="txt-loss num">${weakestRole[0]} (${weakestRole[1]})</span>
           </div>
           <div class="nm-intel-row">
-            <span class="kv-lbl">${L('Matchup Taktik', 'Tactical Matchup')}</span>
+            <span class="kv-lbl">${L('Gaya main', 'Tactical Matchup')}</span>
             <span class="${tac.bonus > 0 ? 'txt-win' : tac.bonus < 0 ? 'txt-loss' : 'txt-sec'}">${tac.note}</span>
           </div>
         </div>
 
         <div>
-          <div class="nm-section-lbl">${todayMatch ? L('Kesiapan Matchday', 'Matchday Readiness') : L('Rencana Latihan Hari Ini', "Today's Training Plan")}</div>
-          <div class="nm-lineup">${todayMatch ? `${L('Style Lawan:', 'Enemy Style:')} ${t('styles')[targetOpp.style].name}` : trainingLabel}</div>
+          <div class="nm-section-lbl">${todayMatch ? L('Persiapan laga', 'Matchday Readiness') : L('Rencana Latihan Hari Ini', "Today's Training Plan")}</div>
+          <div class="nm-lineup">${todayMatch ? `${L('Gaya main lawan:', 'Enemy Style:')} ${t('styles')[targetOpp.style].name}` : trainingLabel}</div>
           <div class="nm-intel-row">
             <span class="kv-lbl">${L('Progres Scouting', 'Scouting Intel')}</span>
             <span class="${STATE.scout >= 40 ? 'txt-win' : 'txt-warn'} num">${STATE.scout}%</span>
@@ -2284,7 +2284,7 @@ function renderOverviewDashboard(
       <div class="nm-vod-note">
         ${
           STATE.scout >= 40
-            ? `<span class="txt-win">${L('Laporan VOD:', 'VOD Report:')}</span> Early <span class="txt-bold">${stripEmoji(optLabel('early', ep.early))}</span> · Mid <span class="txt-bold">${stripEmoji(optLabel('mid', ep.mid))}</span> · Late <span class="txt-bold">${stripEmoji(optLabel('late', ep.late))}</span> · Lord <span class="txt-bold">${stripEmoji(optLabel('lord', ep.lord))}</span>`
+            ? `<span class="txt-win">${L('Laporan VOD:', 'VOD Report:')}</span> ${L('Awal', 'Early')}: <span class="txt-bold">${stripEmoji(optLabel('early', ep.early))}</span> · ${L('Tengah', 'Mid')}: <span class="txt-bold">${stripEmoji(optLabel('mid', ep.mid))}</span> · ${L('Akhir', 'Late')}: <span class="txt-bold">${stripEmoji(optLabel('late', ep.late))}</span> · Lord: <span class="txt-bold">${stripEmoji(optLabel('lord', ep.lord))}</span>`
             : L('Jadwalkan sesi VOD & Scouting (≥40%) di Kalender Latihan untuk membuka rencana Early–Late & Lord lawan.', 'Schedule VOD & Scouting (≥40%) in Training Calendar to reveal enemy Early–Late & Lord plans.')
         }
       </div>
@@ -2296,8 +2296,8 @@ function renderOverviewDashboard(
         ${
           todayMatch
             ? `
-          <button type="button" class="btn-sm" data-action="dash-prematch">${icon('swords', 13)} ${L('Masuk Pre-Match', 'Enter Pre-Match')}</button>
-          <button type="button" class="btn-sm" data-action="dash-quick-sim-match">${icon('fastForward', 13)} ${L('Quick Sim', 'Quick Sim')}</button>
+          <button type="button" class="btn-sm" data-action="dash-prematch">${icon('swords', 13)} ${L('Persiapan laga', 'Enter Pre-Match')}</button>
+          <button type="button" class="btn-sm" data-action="dash-quick-sim-match">${icon('fastForward', 13)} ${L('Simulasi cepat', 'Quick Sim')}</button>
         `
             : `
           <button type="button" class="btn-sm" data-action="dash-quick-sim-reg">${icon('fastForward', 13)} ${t('quickSim')}</button>
@@ -2311,7 +2311,7 @@ function renderOverviewDashboard(
         }
       </div>
       <button type="button" class="tile-link-btn" data-action="dash-open-club" data-club="${targetOpp.id}" data-subtab="TACTICS">
-        ${icon('eye', 13)} ${L('Dossier Lawan', 'Opponent Dossier')}
+        ${icon('eye', 13)} ${L('Profil lawan', 'Opponent Dossier')}
       </button>
     `;
   } else {
@@ -2572,14 +2572,14 @@ function renderOverviewDashboard(
 
   // 8. Gameplan & Familiarity Tile (M — 4 col)
   const gameplanTile = renderTile({
-    title: L('Gameplan & Familiarity', 'Gameplan & Familiarity'),
+    title: L('Rencana dan pemahaman tim', 'Gameplan & Familiarity'),
     iconName: 'target',
     size: 'm',
     action: `<button type="button" class="tile-link-btn" data-action="nav-tab" data-tab="TACTICS">${L('Ubah', 'Edit')} ${icon('chevronRight', 13)}</button>`,
     body: `
       <div class="nm-tags mb-10">
         <span class="tag cyan">${t('styles')[STATE.stance].name}</span>
-        <span class="tag gold">Focus: ${STATE.focusRole}</span>
+        <span class="tag gold">${L('Fokus', 'Focus')}: ${STATE.focusRole}</span>
       </div>
       <div class="kv-grid-2">
         <div class="kv-row">
@@ -2602,17 +2602,17 @@ function renderOverviewDashboard(
       <div class="tile-divider"></div>
       <div class="fam-list">
         <div class="fam-row">
-          <span class="fam-lbl">Early Fam</span>
+          <span class="fam-lbl">${L('Fase awal', 'Early Fam')}</span>
           ${statBar(STATE.fam.early, 'info', 'Early familiarity')}
           <span class="fam-pct">${STATE.fam.early}%</span>
         </div>
         <div class="fam-row">
-          <span class="fam-lbl">Mid Fam</span>
+          <span class="fam-lbl">${L('Fase tengah', 'Mid Fam')}</span>
           ${statBar(STATE.fam.mid, 'accent', 'Mid familiarity')}
           <span class="fam-pct">${STATE.fam.mid}%</span>
         </div>
         <div class="fam-row">
-          <span class="fam-lbl">Late Fam</span>
+          <span class="fam-lbl">${L('Fase akhir', 'Late Fam')}</span>
           ${statBar(STATE.fam.late, 'spec', 'Late familiarity')}
           <span class="fam-pct">${STATE.fam.late}%</span>
         </div>
@@ -2701,7 +2701,7 @@ export function renderSeason(): string {
     ${
       STATE.hubTab === 'TACTICS'
         ? `<div class="tile-grid">${renderTile({
-            title: L('Rencana Gameplay Utama (Early → Late + Turtle & Lord)', 'Master Gameplan (Early → Late + Turtle & Lord)'),
+            title: L('Rencana main', 'Master Gameplan (Early → Late + Turtle & Lord)'),
             iconName: 'map',
             size: 'full',
             body: renderGameplanEditor(false)

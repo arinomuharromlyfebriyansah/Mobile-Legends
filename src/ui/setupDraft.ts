@@ -283,7 +283,7 @@ export function renderSetup(): string {
     iconName: 'landmark',
     action: `<button type="button" class="btn-sm" data-action="setup-step" data-step="PROFILE">${icon('chevronLeft', 13)} ${L('Ubah Karakter', 'Edit Manager')}</button>`,
     body: `
-      <p class="match-helper-text">${L('Kamu akan menggantikan pelatih kepala asli klub pilihanmu. Pelatih yang tergeser akan mencari klub baru — dan bisa menggusur pelatih tim lain (efek domino).', 'You will replace the real head coach of your chosen club. The displaced coach will look for a new job — and may push out another team\'s coach (domino effect).')}</p>
+      <p class="match-helper-text">${L('Kamu menggantikan pelatih kepala klub pilihanmu. Pelatih yang tergeser mencari klub baru, dan bisa menggeser pelatih lain.', 'You will replace the real head coach of your chosen club. The displaced coach will look for a new job — and may push out another team\'s coach (domino effect).')}</p>
       <div class="club-grid" role="radiogroup" aria-label="${L('Pilih Franchise MPL ID S18', 'Select MPL ID S18 Franchise')}">
         ${S18_CLUBS.map((c) => {
           const isActive = cfg.franchiseId === c.orgId;
@@ -483,7 +483,7 @@ function renderManagerCreator(): string {
         }).join('')}
       </div>
 
-      <div class="lbl-sm">${L('Filosofi Kepelatihan (Perk Taktik)', 'Coaching Philosophy (Tactical Perk)')}</div>
+      <div class="lbl-sm">${L('Filosofi kepelatihan', 'Coaching Philosophy (Tactical Perk)')}</div>
       <div class="opt-group" role="radiogroup" aria-label="${L('Filosofi', 'Philosophy')}">
         ${PHILOSOPHIES.map((pk) => {
           const info = getPhilosophyInfo(pk);

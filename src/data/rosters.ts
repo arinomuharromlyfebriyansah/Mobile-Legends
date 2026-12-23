@@ -394,13 +394,13 @@ export const COACHES: Coach[] = [
     },
     {
         id: 'c_right', name: 'Coach Right', team: 'Dewa United S16–S18', tag: 'Lord Tactician', perkId: 'OBJ_BOOST',
-        desc_id: '+3.5 Power ekstra saat memakai Tactical Stance: Objective Control',
+        desc_id: 'Power +3.5 dengan gaya main Kejar objektif',
         desc_en: '+3.5 extra Power when using Objective Control tactical stance',
         rep: 76, assistant: 'Link', isReal: true
     },
     {
         id: 'c_adi', name: 'Coach Adi', team: 'RRQ Hoshi S18 (kembali)', tag: 'Aggro Master', perkId: 'AGGRO_BOOST',
-        desc_id: '+3.5 Power ekstra saat memakai Tactical Stance: Early Snowball',
+        desc_id: 'Power +3.5 dengan gaya main Agresif sejak awal',
         desc_en: '+3.5 extra Power when using Early Snowball tactical stance',
         rep: 83, assistant: 'Caleb', isReal: true
     },
@@ -431,7 +431,7 @@ export const COACHES: Coach[] = [
     },
     {
         id: 'c_james', name: 'Coach James', team: 'ex-RRQ Hoshi S5–S6', tag: 'Late Macro', perkId: 'SCALE_BOOST',
-        desc_id: '+3.5 Power ekstra saat memakai Tactical Stance: Late Scaling',
+        desc_id: 'Power +3.5 dengan gaya main Kuat di akhir',
         desc_en: '+3.5 extra Power when using Late Scaling tactical stance',
         rep: 77, isReal: true
     },

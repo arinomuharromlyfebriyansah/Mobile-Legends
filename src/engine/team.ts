@@ -165,8 +165,8 @@ export function evalPhaseMatchup(cat: PlanCategory, myId: string, enId: string):
   const list = GAMEPLAN_OPTS[cat];
   const my = list.find((x) => x.id === myId);
   const en = list.find((x) => x.id === enId);
-  if (my && my.beats === enId) return { bonus: 2.6, note: L('Counter Taktik!', 'Tactic Counter!') };
-  if (en && en.beats === myId) return { bonus: -2.0, note: L('Terbaca Lawan!', 'Countered!') };
+  if (my && my.beats === enId) return { bonus: 2.6, note: L('Unggul gaya main', 'Tactic Counter!') };
+  if (en && en.beats === myId) return { bonus: -2.0, note: L('Kalah gaya main', 'Countered!') };
   return { bonus: 0, note: L('Seimbang', 'Even') };
 }
 
@@ -285,13 +285,13 @@ export function calcUserTeamStats(): TeamStats {
 }
 
 export function getTacticalMatchup(myStyle: TacticalStyle, enemyStyle: TacticalStyle): TacticalMatchup {
-  if (myStyle === 'AGGRO' && enemyStyle === 'SCALE') return { bonus: 3.5, note: 'Counter! Snowball > Scaling' };
-  if (myStyle === 'OBJ' && enemyStyle === 'AGGRO') return { bonus: 3.5, note: 'Counter! Objective > Snowball' };
-  if (myStyle === 'SCALE' && enemyStyle === 'OBJ') return { bonus: 3.5, note: 'Counter! Scaling > Objective' };
-  if (enemyStyle === 'AGGRO' && myStyle === 'SCALE') return { bonus: -3.0, note: 'Countered! Snowball > Scaling' };
-  if (enemyStyle === 'OBJ' && myStyle === 'AGGRO') return { bonus: -3.0, note: 'Countered! Objective > Snowball' };
-  if (enemyStyle === 'SCALE' && myStyle === 'OBJ') return { bonus: -3.0, note: 'Countered! Scaling > Objective' };
-  return { bonus: 0, note: 'Neutral Matchup' };
+  if (myStyle === 'AGGRO' && enemyStyle === 'SCALE') return { bonus: 3.5, note: L('Unggul gaya main', 'Counter! Snowball > Scaling') };
+  if (myStyle === 'OBJ' && enemyStyle === 'AGGRO') return { bonus: 3.5, note: L('Unggul gaya main', 'Counter! Objective > Snowball') };
+  if (myStyle === 'SCALE' && enemyStyle === 'OBJ') return { bonus: 3.5, note: L('Unggul gaya main', 'Counter! Scaling > Objective') };
+  if (enemyStyle === 'AGGRO' && myStyle === 'SCALE') return { bonus: -3.0, note: L('Kalah gaya main', 'Countered! Snowball > Scaling') };
+  if (enemyStyle === 'OBJ' && myStyle === 'AGGRO') return { bonus: -3.0, note: L('Kalah gaya main', 'Countered! Objective > Snowball') };
+  if (enemyStyle === 'SCALE' && myStyle === 'OBJ') return { bonus: -3.0, note: L('Kalah gaya main', 'Countered! Scaling > Objective') };
+  return { bonus: 0, note: L('Imbang', 'Even') };
 }
 
 export function buildSchedule(teams: Team[]): WeekRounds[] {

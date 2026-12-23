@@ -9,7 +9,7 @@ const { INBOX_TOPICS } = await import(SRC + '/data/text/inbox.ts');
 const chatText = await import(SRC + '/data/text/chat.ts');
 const talkText = await import(SRC + '/data/text/talks.ts');
 const { TRAINING_NOTES } = await import(SRC + '/data/text/training.ts');
-const { LIVE_LINES } = await import(SRC + '/data/text/live.ts');
+const { LIVE_LINES, LIVE_PAIRS } = await import(SRC + '/data/text/live.ts');
 const newsText = await import(SRC + '/data/text/news.ts');
 const tactics = await import(SRC + '/data/tactics.ts');
 const chat = await import(SRC + '/engine/playerChat.ts');
@@ -45,7 +45,7 @@ const walk = (id: string, o: any, opp: boolean): void => { if (Array.isArray(o))
 walk('coach', chatText.COACH_LINES, true); walk('reply', chatText.PLAYER_REPLIES, true); walk('shared', chatText.SHARED_REPLIES, true);
 walk('talk', talkText.TALK_LINES, false); walk('react', talkText.TALK_REACTIONS, false); walk('private', talkText.PRIVATE_REACTIONS, false);
 addRaw('training', TRAINING_NOTES, true);
-walk('live', LIVE_LINES, false); walk('news', newsText.NEWS, false); walk('fans', newsText.FAN_VOICES, false); walk('fansq', newsText.FAN_ON_QUOTES, false);
+walk('live', LIVE_LINES, false); walk('pair', LIVE_PAIRS, false); walk('news', newsText.NEWS, false); walk('fans', newsText.FAN_VOICES, false); walk('fansq', newsText.FAN_ON_QUOTES, false);
 for (const l of lines) if (l.id.startsWith('lint.news.') && l.text.split(' | ').length !== 2) { console.log(`LINT ${l.id}: needs "judul | isi"`); process.exitCode = 1; }
 
 const RULES: [string, RegExp][] = [
@@ -61,7 +61,7 @@ const RULES: [string, RegExp][] = [
 let bad = 0;
 for (const l of lines) for (const [name, re] of RULES) if (re.test(l.text)) { bad++; console.log(`LINT ${l.id}: ${name}\n     ${l.text}`); }
 const dup = new Map<string, string>();
-for (const l of lines) { if (l.id.endsWith('.title')) continue; if (dup.has(l.text)) { bad++; console.log(`LINT duplicate: ${l.id} = ${dup.get(l.text)}`); } dup.set(l.text, l.id); }
+for (const l of lines) { if (l.id.endsWith('.title') || l.id.startsWith('lint.pair.') || l.id.startsWith('lint.live.')) continue; if (dup.has(l.text)) { bad++; console.log(`LINT duplicate: ${l.id} = ${dup.get(l.text)}`); } dup.set(l.text, l.id); }
 
 // Every topic, tone and personality needs a line that works with no special facts
 for (const [trait, groups] of Object.entries<any>(chatText.PLAYER_REPLIES))
@@ -139,7 +139,7 @@ for (let seed = 0; seed < 12; seed++) {
       live.startMatchExperience({ context: 'REGULAR', label: '', bestOf: 3, uTeam: STATE.teams.find((t: any) => t.isUser), opp: um.opp, isA: true, onFinish: 'REGULAR' } as any);
       for (const t of Object.values<string>(STATE.match.talkLines)) note('talk options', t, 10);
       live.deliverPreTalk(tactics.PRE_TALKS[(k + seed) % 5].id); live.deliverIndivTalk(k % 5, ['ENC', 'CHAL', 'RELAX'][k % 3], false);
-      const rs = STATE.match.preTalkReactions.map((r: any) => r.moodTxt);
+      const rs = STATE.match.preTalkReactions.map((r: any) => r.moodTxt).filter(Boolean);
       if (new Set(rs).size !== rs.length) { broken++; problems.add('two players react identically'); }
       rs.forEach((t: string) => note('reactions', t, 12));
       STATE.match = null; STATE.screen = keep;

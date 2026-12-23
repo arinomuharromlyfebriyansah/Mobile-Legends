@@ -102,7 +102,7 @@ export function renderAnalysisTab(): string {
         ${(['early', 'mid', 'late'] as const)
           .map(
             (ph) => `
-          <div class="kv-row"><span class="kv-lbl">${ph === 'early' ? 'Early (0–6m)' : ph === 'mid' ? 'Mid (6–12m)' : 'Late (12m+)'}</span><span class="kv-val num">${pct(a.phase[ph])} ${L('unggul', 'ahead')}</span></div>
+          <div class="kv-row"><span class="kv-lbl">${ph === 'early' ? L('Awal (0–6m)', 'Early (0–6m)') : ph === 'mid' ? L('Tengah (6–12m)', 'Mid (6–12m)') : L('Akhir (12m+)', 'Late (12m+)')}</span><span class="kv-val num">${pct(a.phase[ph])} ${L('unggul', 'ahead')}</span></div>
           ${statBar(a.phase[ph] * 100, a.phase[ph] >= 0.55 ? 'win' : a.phase[ph] >= 0.4 ? 'warn' : 'loss', `${ph} ${pct(a.phase[ph])}`)}
         `
           )

@@ -221,7 +221,7 @@ export function startTransferNegotiation(playerId: string, mode: 'PERMANENT' | '
   if (STATE.roster.some((r) => r && r.id === p.id)) return;
   if (os.collapsedPlayerIds.includes(playerId)) {
     if (typeof alert !== 'undefined') {
-      alert(L('Negosiasi dengan klub ini baru saja gagal hari ini. Coba lagi di hari transfer berikutnya!', 'Talks with this club collapsed today. Try again on the next transfer day!'));
+      alert(L('Negosiasi dengan klub ini gagal hari ini. Coba lagi pada hari transfer berikutnya.', 'Talks with this club collapsed today. Try again on the next transfer day!'));
     }
     return;
   }
@@ -234,7 +234,7 @@ export function startTransferNegotiation(playerId: string, mode: 'PERMANENT' | '
     const loanable = p.tier === 'MDL' || p.transferListed || p.contract?.squadRole !== 'STARTER' || p.rating <= 83;
     if (!loanable) {
       if (typeof alert !== 'undefined') {
-        alert(L(`${p.orgName} menolak meminjamkan bintang inti mereka (${p.baseName}). Ajukan transfer permanen!`, `${p.orgName} refuses to loan out their key starter (${p.baseName}). Make a permanent bid!`));
+        alert(L(`${p.orgName} tidak mau meminjamkan ${p.baseName}. Ajukan pembelian permanen.`, `${p.orgName} refuses to loan out their key starter (${p.baseName}). Make a permanent bid!`));
       }
       return;
     }
@@ -862,7 +862,7 @@ export function acceptIncomingOffer(offerId: string): void {
   if (!offer) return;
   if (STATE.roster.length <= 5) {
     if (typeof alert !== 'undefined') {
-      alert(L('Minimal 5 starter harus tetap ada di tim sebelum menjual pemain! Rekrut pengganti dulu.', 'At least 5 starters must remain before selling! Sign a replacement first.'));
+      alert(L('Tim harus tetap memiliki lima pemain inti. Rekrut pengganti lebih dulu.', 'At least 5 starters must remain before selling! Sign a replacement first.'));
     }
     return;
   }

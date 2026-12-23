@@ -164,7 +164,7 @@ export function hireStaff(candidateId: string): { ok: boolean; reason?: string }
   const c = st.candidates.find((x) => x.id === candidateId);
   if (!c) return { ok: false };
   if (staffOf(c.role).length >= STAFF_MAX[c.role])
-    return { ok: false, reason: L('Posisi ini sudah penuh — lepas staf lama dulu.', 'This post is full — release the current staff first.') };
+    return { ok: false, reason: L('Posisi ini sudah penuh. Lepas staf lama lebih dulu.', 'This post is full — release the current staff first.') };
   if (c.ability > staffAbilityCap())
     return {
       ok: false,

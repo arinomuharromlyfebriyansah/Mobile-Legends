@@ -129,10 +129,10 @@ export const I18N: Record<Lang, TranslationPack> = {
     skipTransfer: 'Pertahankan Roster Saat Ini',
     coachTrigger: 'COACH PERK AKTIF',
     styles: {
-      AGGRO: { name: 'Early Snowball', desc: 'Kuat vs Late Scaling (+3.5), lemah vs Objective' },
-      OBJ: { name: 'Objective Control', desc: 'Kuat vs Early Snowball (+3.5), lemah vs Late Scaling' },
-      SCALE: { name: 'Late Scaling', desc: 'Kuat vs Objective (+3.5), lemah vs Early Snowball' },
-      BALANCED: { name: 'Balanced Meta', desc: 'Stabil (+1.0), kebal counter berat' }
+      AGGRO: { name: 'Agresif sejak awal', desc: 'Mengalahkan Kuat di akhir (+3.5), kalah dari Kejar objektif' },
+      OBJ: { name: 'Kejar objektif', desc: 'Mengalahkan Agresif sejak awal (+3.5), kalah dari Kuat di akhir' },
+      SCALE: { name: 'Kuat di akhir', desc: 'Mengalahkan Kejar objektif (+3.5), kalah dari Agresif sejak awal' },
+      BALANCED: { name: 'Seimbang', desc: 'Stabil (+1.0), tidak punya lawan yang terlalu berat' }
     }
   },
   en: {

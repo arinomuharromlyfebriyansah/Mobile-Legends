@@ -22,9 +22,9 @@ const PH_MY_NEWGEN_IGNS = [
 const COACH_PERK_POOL: { perkId: Coach['perkId']; tag: string; desc_id: string; desc_en: string }[] = [
   { perkId: 'PLAYOFF', tag: 'Playoff Mentor', desc_id: '+4.5 Power khusus di babak Playoff & Turnamen Internasional', desc_en: '+4.5 Team Power in Playoffs & International Championship' },
   { perkId: 'CHEM', tag: 'Locker Room Boss', desc_id: 'Meningkatkan bonus Chemistry sebesar 1.5x + bonus dasar +1.5', desc_en: 'Multiplies Team Chemistry bonus by 1.5x plus +1.5 flat synergy' },
-  { perkId: 'OBJ_BOOST', tag: 'Macro Tactician', desc_id: '+3.5 Power ekstra saat memakai Tactical Stance: Objective Control', desc_en: '+3.5 extra Power when using Objective Control tactical stance' },
-  { perkId: 'AGGRO_BOOST', tag: 'Tempo Coach', desc_id: '+3.5 Power ekstra saat memakai Tactical Stance: Early Snowball', desc_en: '+3.5 extra Power when using Early Snowball tactical stance' },
-  { perkId: 'SCALE_BOOST', tag: 'Late Specialist', desc_id: '+3.5 Power ekstra saat memakai Tactical Stance: Late Scaling', desc_en: '+3.5 extra Power when using Late Scaling tactical stance' }
+  { perkId: 'OBJ_BOOST', tag: 'Macro Tactician', desc_id: 'Power +3.5 dengan gaya main Kejar objektif', desc_en: '+3.5 extra Power when using Objective Control tactical stance' },
+  { perkId: 'AGGRO_BOOST', tag: 'Tempo Coach', desc_id: 'Power +3.5 dengan gaya main Agresif sejak awal', desc_en: '+3.5 extra Power when using Early Snowball tactical stance' },
+  { perkId: 'SCALE_BOOST', tag: 'Late Specialist', desc_id: 'Power +3.5 dengan gaya main Kuat di akhir', desc_en: '+3.5 extra Power when using Late Scaling tactical stance' }
 ];
 
 function retirementChance(age: number): number {
@@ -53,7 +53,7 @@ function evolveSinglePlayer(p: Player, isUserSquad: boolean, rng: () => number):
   if (age <= 24) {
     // Growth comes from the development model (in-season training + this off-season share)
     note = devGain >= 3
-      ? L('🚀 Lonjakan Wonderkid!', '🚀 Wonderkid Surge!')
+      ? L('Berkembang pesat', '🚀 Wonderkid Surge!')
       : age <= 20
         ? L('📈 Fase Perkembangan Cepat', '📈 Fast Growth Phase')
         : L('⭐ Masa Prime Peak', '⭐ Prime Peak Years');
@@ -206,7 +206,7 @@ export function runOffSeasonEvolution(): OffSeasonReport {
         oldOvr: res.oldOvr,
         newOvr: res.newOvr,
         age: p.age ?? 21,
-        note: res.retired ? L('🎖️ Pensiun di akhir musim!', '🎖️ Retiring this off-season!') : res.note
+        note: res.retired ? L('Pensiun di akhir musim', '🎖️ Retiring this off-season!') : res.note
       });
     }
     if (res.retired) {

@@ -320,7 +320,7 @@ export function openRenewContractModal(rosterIdx: number, feedbackMsg = ''): voi
 
   const html = `
     <div class="modal-head">
-      <h2 class="modal-title">${icon('edit', 16)} <span>${L(`Perpanjangan Kontrak — ${p.baseName}`, `Contract Renewal — ${p.baseName}`)}</span></h2>
+      <h2 class="modal-title">${icon('edit', 16)} <span>${L(`Perpanjangan kontrak ${p.baseName}`, `Contract Renewal — ${p.baseName}`)}</span></h2>
       <button type="button" class="btn-icon" data-action="fin-modal-close" aria-label="${L('Tutup', 'Close')}">${icon('x', 16)}</button>
     </div>
     <p class="modal-subline num">

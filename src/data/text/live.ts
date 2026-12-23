@@ -44,35 +44,54 @@ export const LIVE_LINES: Record<string, string[]> = {
 
   // --- Teriakan pelatih ---
   'shout.FOCUS_OBJ': [
+    '"Kumpul di sungai." Tidak perlu kalimat kedua, {tim} sudah bergerak.',
+    'Coach menunjuk pit di layar besar. {jgl} mengangguk tanpa menoleh.',
+    '"Datang lebih dulu, bukan lebih ramai." {tim} mulai mengatur wave.',
     'Coach meminta semua mata ke objektif. {jgl} langsung bergerak ke arah pit.',
     '"Lupakan kill, ambil objektifnya." {roam} memasang penglihatan lebih awal.',
     'Suara Coach terdengar sampai baris depan. Objektif berikutnya tidak boleh lepas.'
   ],
   'shout.CALM': [
+    'Coach mengangkat kedua telapak tangannya. {tim} berhenti memaksakan perkelahian.',
+    '"Napas dulu." {mid} melepas bahunya, lalu kembali fokus.',
+    '"Kita punya waktu." Suara Coach lebih tenang daripada tribunnya.',
     '"Pelan-pelan. Tidak ada yang harus dikejar." {tim} mundur dan menata ulang.',
     'Coach menurunkan tempo. Suara di headset {tim} kembali satu per satu, tidak lagi bersahutan.',
     'behind :: "Satu wave dulu, baru kita pikirkan sisanya." Pemain {tim} mengangguk.'
   ],
   'shout.ALL_IN': [
+    'Coach mengepalkan tangan. {tim} mengerti maksudnya.',
+    '"Ambil sekarang." {roam} langsung mencari celah masuk.',
+    '{tim} berhenti menunggu. Coach yang memintanya.',
     '"Masuk sekarang, jangan tunggu mereka." {tim} menaikkan tempo.',
     'Coach melepas remnya. {fokus} yang pertama melangkah maju.',
     'late :: "Tidak ada lagi yang perlu disimpan." {tim} mencari perkelahian berikutnya.'
   ],
   'shout.PRAISE': [
+    '"Terus begitu." {fokus} mengangkat ibu jari tanpa melepas pandangan dari layar.',
+    'Coach tersenyum, dan itu cukup untuk {tim}.',
+    '"Kalian bermain bagus, dengarkan satu sama lain." {tim} makin rapat.',
     '"Bagus, lanjutkan persis seperti itu." Beberapa pemain {tim} tersenyum tipis.',
     'Coach bertepuk tangan dari pinggir panggung. {tim} bermain makin yakin.',
     'ahead :: "Itu yang kita latih. Jangan ubah apa pun." {tim} menjaga ritmenya.'
   ],
   'shout.DEMAND': [
+    '"Aku tahu kalian bisa lebih cepat dari ini." {fokus} mengeratkan headset.',
+    'Nada Coach meninggi. {tim} mulai menekan lagi.',
+    '"Berhenti menunggu keajaiban, buat sendiri." {jgl} langsung bergerak.',
     '"Kalian lebih baik dari ini, dan kalian tahu itu." {jgl} menegakkan duduknya.',
     'Coach menepuk dinding pembatas. {tim} seperti baru terbangun.',
     'behind :: "Mereka sudah merayakan. Hentikan itu." Tatapan pemain {tim} berubah.'
   ],
   'shout.bad_lead': [
+    'Coach bertepuk tangan. {tim} sedang tertinggal, dan tepukan itu terdengar aneh.',
+    '"Lanjutkan seperti ini." Pemain {tim} bertanya-tanya, seperti apa tepatnya.',
     'Coach memuji permainan tim, padahal {tim} sedang tertinggal. Beberapa pemain saling pandang.',
     'Pujian itu datang pada saat yang keliru. {roam} terdengar bertanya apa maksudnya.'
   ],
   'shout.bad_behind': [
+    'Suara keras itu datang ketika semuanya berjalan baik. {mid} mengernyit.',
+    '{tim} sudah memimpin jauh, dan tetap dimarahi. Tidak ada yang menjawab.',
     'Coach menuntut lebih, padahal {tim} sudah unggul jauh. Pemain terlihat terganggu.',
     'Teguran itu terasa berlebihan untuk tim yang sedang memimpin. {fokus} menggelengkan kepala.'
   ],
@@ -311,6 +330,11 @@ export const LIVE_LINES: Record<string, string[]> = {
 
   // --- Perkelahian: tim pengguna menang ---
   'kill.U.early': [
+    '{korban} terlambat melihat tanda bahaya. {pelaku} sudah di depannya.',
+    '{exp} menahan di lane, {pelaku} menyelesaikan dari belakang.',
+    '{pelaku} menukar darah dengan {korban}, dan keluar sebagai pemenang.',
+    'Satu skill mengenai {korban}, dan sisanya mengikuti.',
+    '{pelaku} memaksa {korban} memakai semua cara kabur. Tidak satu pun cukup.',
     '{pelaku} menemukan {korban} sendirian. Selesai dalam sekejap.',
     '{korban} maju setengah langkah terlalu jauh, dan {pelaku} menghukumnya.',
     '{jgl} datang dari semak, {korban} kehabisan jalan pulang.',
@@ -326,6 +350,10 @@ export const LIVE_LINES: Record<string, string[]> = {
     'victimAgain :: {korban} lagi. {tim} sudah menandai namanya sejak awal.'
   ],
   'kill.U.mid': [
+    '{pelaku} menunggu di semak yang tepat, dan {korban} berjalan ke sana.',
+    '{exp} memulai, {pelaku} mengakhiri.',
+    '{lawan} mundur, tetapi {korban} tidak cukup cepat.',
+    '{tim} mengepung dari dua sisi. {korban} tidak pernah melihat sisi kedua.',
     '{pelaku} masuk dari sisi, dan barisan {lawan} langsung pecah.',
     '{tim} mendapatkan perkelahian yang mereka cari. {pelaku} yang paling merusak.',
     '{korban} tertangkap saat membersihkan wave. {lawan} kehilangan satu orang di waktu yang buruk.',
@@ -351,7 +379,7 @@ export const LIVE_LINES: Record<string, string[]> = {
     '{gold} dijaga dengan baik, sementara {pelaku} menyelesaikan pekerjaannya.',
     '{pelaku} masuk, keluar, lalu masuk lagi. {lawan} tidak sempat menata barisan.',
     'multi :: {pelaku} menyapu perkelahian itu. {lawan} mundur dengan jumlah yang jauh berkurang.',
-    'wipe :: {lawan} nyaris habis. Jalan menuju base terbuka lebar.',
+    'wipe :: Tiga pemain {lawan} tumbang dalam satu perkelahian. Jalan menuju base terbuka lebar.',
     'turret :: Perkelahian dimenangkan, turret dirobohkan. {tim} terus berjalan maju.',
     'base :: {tim} menang dan langsung memukul base {lawan}.',
     'base baseLowO :: Base {lawan} tinggal sedikit lagi. Setiap pemain {tim} memukul secepat mungkin.',
@@ -364,6 +392,11 @@ export const LIVE_LINES: Record<string, string[]> = {
 
   // --- Perkelahian: lawan menang ---
   'kill.O.early': [
+    '{korban} mencoba bertahan di bawah turret. {pelaku} tetap masuk.',
+    '{pelaku} memancing {korban} keluar, lalu menutup jalannya.',
+    'Tukar darah di lane berakhir buruk untuk {korban}.',
+    '{korban} kehabisan mana dan kehabisan waktu.',
+    '{lmid} datang dari samping, dan {korban} terjepit.',
     '{pelaku} menangkap {korban} di luar posisi. Awal yang tidak nyaman.',
     '{korban} tidak melihat {ljgl} datang.',
     '{lawan} mengirim bantuan lebih cepat, dan {korban} harus menunggu respawn.',
@@ -378,6 +411,10 @@ export const LIVE_LINES: Record<string, string[]> = {
     'victimAgain :: {korban} jatuh lagi. {lawan} jelas mengincarnya.'
   ],
   'kill.O.mid': [
+    '{pelaku} menunggu di semak yang tepat, dan {korban} berjalan ke sana.',
+    '{lexp} memulai, {pelaku} mengakhiri.',
+    '{tim} mundur, tetapi {korban} tidak cukup cepat.',
+    '{lawan} mengepung dari dua sisi, dan {korban} terkurung di tengah.',
     '{pelaku} menemukan celah di barisan {tim}. {korban} yang pertama jatuh.',
     '{lawan} memulai perkelahian dengan syarat mereka sendiri, dan memenangkannya.',
     '{korban} berjalan ke area gelap sendirian. {lawan} sudah menunggu.',
@@ -403,7 +440,7 @@ export const LIVE_LINES: Record<string, string[]> = {
     '{lgold} berdiri aman di belakang sepanjang perkelahian. Itulah masalahnya bagi {tim}.',
     'Satu kesalahan jarak, dan {korban} hilang dari peta untuk waktu yang lama.',
     'multi :: {pelaku} menghabisi perkelahian itu. {tim} mundur dengan sisa yang ada.',
-    'wipe :: {tim} nyaris habis. Tidak banyak yang bisa menahan {lawan} sekarang.',
+    'wipe :: Tiga pemain {tim} tumbang dalam satu perkelahian. Tidak banyak yang bisa menahan {lawan} sekarang.',
     'turret :: {lawan} tidak berhenti di kill. Satu turret {tim} ikut roboh.',
     'base :: {lawan} mendorong sampai ke base {tim} dan mulai memukul.',
     'base baseLowU :: Base {tim} tinggal menunggu waktu. {roam} mencoba menahan sebisanya.',
@@ -440,5 +477,204 @@ export const LIVE_LINES: Record<string, string[]> = {
     'matchpointAgainst :: {lawan} menutup seri ini. {tim} harus pulang dengan catatan panjang.',
     'matchpoint :: {tim} gagal menutup seri. {lawan} memaksakan satu game lagi.',
     'derby :: {lawan} merayakan di depan pendukung {tim}. Itu bagian yang paling menyakitkan.'
+  ]
+};
+
+/**
+ * Moments that come up several times in every game are also built from two halves: [first, second].
+ * Each sentence stands on its own, and every second sentence must follow every first one.
+ */
+export const LIVE_PAIRS: Record<string, [string[], string[]]> = {
+  turtle_soon: [
+    [
+      'Sungai mulai ramai.',
+      '{jgl} selesai membersihkan jungle dan berjalan ke bawah.',
+      '{ljgl} terlihat bergerak ke arah pit.',
+      '{roam} memeriksa semak satu per satu.',
+      '{mid} mendorong wave, lalu menghilang dari lane.',
+      '{lmid} meninggalkan lane lebih cepat dari biasanya.',
+      '{exp} bersiap meninggalkan lane.',
+      '{lroam} berdiri di jalan masuk pit.',
+      'Kedua tim menahan serangan dan merapat.',
+      '{gold} tetap di lane, empat rekannya turun.',
+      'Tidak ada yang mau memulai perkelahian lebih dulu.'
+    ],
+    [
+      'Turtle sebentar lagi muncul.',
+      'Sasarannya jelas, Turtle berikutnya.',
+      'Semua ini untuk satu Turtle.',
+      'Tim yang tiba lebih dulu di Turtle biasanya memilih perkelahiannya.',
+      'Setengah menit menuju Turtle.',
+      'Turtle akan memaksa mereka bertemu.',
+      'ahead :: Satu Turtle lagi, dan {lawan} makin sulit mengejar.',
+      'behind :: {tim} tidak boleh melepas Turtle ini begitu saja.',
+      'even :: Dengan gold seimbang, Turtle ini bisa menjadi pembeda.'
+    ]
+  ],
+  lord_soon: [
+    [
+      'Kedua tim berhenti mengejar kill.',
+      '{roam} membuka jalan ke sungai lebih awal.',
+      '{lroam} sudah menunggu di dalam semak.',
+      '{gold} berjalan di tengah barisan, dijaga dari dua sisi.',
+      'Wave dirapikan, item diperiksa, posisi diatur.',
+      '{ljgl} menyimpan Retribution, begitu juga {jgl}.',
+      '{exp} meninggalkan sidelane dan bergabung dengan tim.',
+      'Suara tribun turun menjadi bisikan.',
+      '{lmid} mengintip pit, lalu mundur lagi.'
+    ],
+    [
+      'Lord hampir muncul.',
+      'Setengah menit lagi Lord berdiri di pit.',
+      'Kesalahan sekecil apa pun di dekat Lord akan langsung dihukum.',
+      'Semua keputusan sekarang berputar di sekitar Lord.',
+      'Siapa yang menguasai pit, menguasai beberapa menit berikutnya.',
+      'ahead :: Dengan Lord, {tim} bisa mulai memikirkan akhir game.',
+      'behind :: Tanpa Lord ini, jalan kembali untuk {tim} makin sempit.',
+      'even :: Jaraknya tipis, dan Lord bisa memutuskannya.',
+      'late :: Lord di fase ini jarang berakhir tanpa base yang rusak.'
+    ]
+  ],
+  lord_dance1: [
+    [
+      '{tim} masuk ke pit bersama-sama.',
+      '{jgl} memukul {lord} lebih dulu.',
+      '{roam} memasang badan di mulut pit.',
+      '{mid} melepas satu skill ke semak, memastikan kosong.',
+      'Tiga pemain {tim} di pit, dua lainnya menghilang.',
+      '{exp} mengambil posisi di sisi yang paling gelap.',
+      'Darah {lord} mulai berkurang.',
+      '{gold} memukul {lord} dari jarak aman.',
+      '{tim} tidak menunggu undangan.'
+    ],
+    [
+      'Mereka sengaja membuat {lawan} mendengarnya.',
+      'Tujuannya memancing, bukan terburu-buru menyelesaikan.',
+      '{lawan} harus datang, atau kehilangan segalanya.',
+      'Sekarang tinggal menunggu siapa yang kehilangan sabar.',
+      'Langkah mereka teratur, seperti sudah dilatih ratusan kali.',
+      '{ljgl} pasti sedang menghitung waktu Retribution.',
+      'Tidak ada yang bicara di headset kecuali {jgl}.'
+    ]
+  ],
+  lord_dance2: [
+    [
+      '{lawan} mulai mendekat.',
+      '{lroam} memimpin {lawan} masuk ke sungai.',
+      '{ljgl} terlihat di ujung semak.',
+      'Langkah {lawan} terdengar dari sisi lain.',
+      '{lawan} memilih datang berlima.',
+      '{lexp} membuka jalan untuk {lawan}.',
+      '{lawan} kehabisan alasan untuk menunggu.'
+    ],
+    [
+      '{tim} melepas {lord} dan berpindah ke semak.',
+      '{lord} ditinggalkan begitu saja. Perhatian {tim} beralih ke lawannya.',
+      '{tim} mundur dua langkah, cukup untuk membuka jebakan.',
+      '{jgl} berhenti memukul, dan semua orang ikut berhenti.',
+      '{roam} menghilang dari pandangan. Itu tanda bahaya.',
+      'Darah {lord} pulih lagi, tetapi {tim} tidak keberatan.',
+      '{tim} membiarkan pit kosong. Pit yang kosong jarang berarti aman.'
+    ]
+  ],
+  march_U: [
+    [
+      '{lord} terus berjalan.',
+      '{tim} menempel di belakang {lord}.',
+      'Wave besar datang bersama {lord}.',
+      '{exp} dan {roam} membuka jalan di depan.',
+      '{gold} memukul turret dari balik {lord}.',
+      '{lawan} mencoba menahan di turret luar.'
+    ],
+    [
+      'Pertahanan {lawan} runtuh satu lapis.',
+      '{lawan} mundur, dan turretnya tidak ikut.',
+      'Satu turret {lawan} menjadi harga yang harus dibayar.',
+      '{lmid} membuang semua skill untuk membersihkan wave, tetapi terlambat.',
+      '{lawan} hanya bisa memilih lane mana yang direlakan.',
+      'ahead :: Keunggulan {tim} akhirnya berubah menjadi wilayah.',
+      'behind :: Untuk pertama kalinya, {lawan} yang harus bertahan.'
+    ]
+  ],
+  march_O: [
+    [
+      '{lord} milik {lawan} terus mendekat.',
+      '{lawan} berjalan rapat di belakang {lord}.',
+      'Wave besar datang ke arah {tim}.',
+      '{lgold} memukul turret tanpa gangguan.',
+      '{tim} mencoba menahan di turret luar.',
+      '{lroam} berjalan paling depan, menantang siapa saja.'
+    ],
+    [
+      'Satu lapis pertahanan {tim} hilang.',
+      '{tim} mundur dan merelakan turretnya.',
+      '{mid} membersihkan apa yang bisa dibersihkan. Turretnya tidak tertolong.',
+      '{tim} memilih menjaga base daripada turret.',
+      'Tidak banyak yang bisa dilakukan selain bertahan lebih dalam.',
+      'ahead :: Keunggulan {tim} mulai terkikis di peta.',
+      'behind :: Ruang gerak {tim} makin sempit.'
+    ]
+  ],
+  march_U_base: [
+    ['{lord} menembus gerbang terakhir.', '{tim} masuk ke base {lawan}.', 'Turret base {lawan} tidak lagi melindungi siapa pun.', '{gold} mulai memukul base {lawan}.', '{lawan} berkumpul di depan kristal.'],
+    [
+      'Setiap pukulan sekarang terdengar sampai tribun.',
+      '{lawan} bertahan dengan apa pun yang tersisa.',
+      '{lroam} memasang badan, tetapi hanya dia sendiri.',
+      'Base itu retak, dan semua orang melihatnya.',
+      'baseLowO :: Satu dorongan lagi bisa mengakhiri semuanya.',
+      'baseLowO :: {lawan} bermain dengan waktu yang hampir habis.'
+    ]
+  ],
+  march_O_base: [
+    ['{lord} menembus gerbang base {tim}.', '{lawan} masuk ke base {tim}.', 'Semua pemain {tim} berdiri di depan kristal.', '{lgold} mulai memukul base {tim}.'],
+    [
+      '{roam} menahan sebanyak yang dia bisa.',
+      '{mid} mencoba membersihkan wave sebelum terlambat.',
+      'Base {tim} retak, tetapi belum runtuh.',
+      'Pemain {tim} yang menunggu respawn hanya bisa menonton.',
+      'baseLowU :: Tidak ada ruang lagi untuk satu kesalahan pun.',
+      'baseLowU :: Kristal {tim} tinggal menunggu pukulan berikutnya.'
+    ]
+  ],
+  outplay_won: [
+    ['{siapa} tidak mundur.', '{siapa} menunggu sampai detik terakhir.', '{siapa} membaca gerakan {seberang} lebih dulu.', 'Semua orang mengira {siapa} sudah habis.', '{siapa} menghindari skill yang paling penting.', '{siapa} masuk dari sudut yang tidak dijaga.', 'Tangan {siapa} sedang ringan sekali.', 'withHero :: {siapa} memainkan {heroSiapa} seolah hero itu diciptakan untuknya.'],
+    [
+      'Perkelahian itu langsung berbalik.',
+      '{timnya} hanya perlu menyelesaikan sisanya.',
+      '{seberang} tidak sempat menyesuaikan diri.',
+      'Reaksi tribun datang terlambat satu detik.',
+      '{seberang} kehilangan arah setelah itu.',
+      'Layar ulangan pasti akan memutarnya berkali-kali.',
+      'late :: Di fase akhir, keberanian seperti itu bernilai satu game.'
+    ]
+  ],
+  outplay_lost: [
+    ['{siapa} memberi perlawanan terbaiknya.', '{siapa} menahan dua orang sekaligus.', '{siapa} lolos dari satu skill, lalu skill berikutnya.', '{siapa} hampir membuat sesuatu yang luar biasa.', 'withHero :: {siapa} memeras semua yang bisa dilakukan {heroSiapa}.'],
+    ['Sayangnya {timnya} kalah jumlah.', 'Bantuan tidak pernah datang.', '{seberang} tetap terlalu banyak.', 'Hasil akhirnya tidak berubah.', 'Usaha itu pantas mendapat tepuk tangan, dan hanya itu yang didapat.']
+  ],
+  misplay_covered: [
+    ['{siapa} berdiri terlalu jauh di depan.', '{siapa} salah menghitung jarak.', '{siapa} masuk sebelum rekannya siap.', '{siapa} membuang skill penting ke tempat kosong.', '{siapa} terlambat mundur.'],
+    ['{timnya} menutupinya dengan cepat.', 'Rekan-rekannya membereskan kekacauan itu.', 'Kali ini {seberang} gagal menghukumnya.', 'Beruntung {timnya} tetap rapat.', 'Kesalahan itu selamat dari akibatnya.']
+  ],
+  misplay_lost: [
+    ['{siapa} berjalan sendirian ke area gelap.', '{siapa} masuk terlalu cepat.', '{siapa} salah menghitung jarak.', '{siapa} membuang skill penting ke tempat kosong.', '{siapa} menoleh ke arah yang salah.', 'withHero :: {siapa} memaksa {heroSiapa} masuk tanpa jalan keluar.'],
+    ['{seberang} langsung menghukumnya.', '{timnya} kehilangan bentuk karena itu.', 'Empat rekannya tidak sempat menolong.', 'Perkelahian selesai sebelum benar-benar dimulai.', '{seberang} hanya perlu menunggu.', 'late :: Di fase akhir, kesalahan seperti itu sulit dimaafkan.']
+  ],
+  phase_mid: [
+    ['Enam menit pertama sudah lewat.', 'Turtle terakhir sudah di depan mata.', 'Lane mulai kosong.', '{gold} dan {lgold} berhenti saling menjaga.', 'Kedua jungler mulai bergerak bersama timnya.'],
+    ['Mulai sekarang yang bicara adalah rotasi.', 'Perkelahian akan lebih besar dari sebelumnya.', 'Kesalahan kecil mulai berharga satu turret.', 'ahead :: {tim} datang ke fase ini dengan modal bagus.', 'behind :: {tim} perlu satu perkelahian bagus untuk kembali.', 'even :: Belum ada yang bisa disebut unggul.']
+  ],
+  phase_late: [
+    ['Dua belas menit berlalu.', 'Item inti sudah lengkap di kedua sisi.', 'Waktu respawn mulai terasa panjang.', '{gold} dan {lgold} kini menjadi pemain paling berbahaya di peta.', 'Tidak ada lagi yang bergerak sendirian.'],
+    ['Satu kill bisa berubah menjadi satu base.', 'Fase akhir tidak memberi kesempatan kedua.', 'Setiap langkah harus dibicarakan lebih dulu.', 'ahead :: {tim} hanya perlu tidak ceroboh.', 'behind :: Di fase ini, {tim} masih bisa membalikkan semuanya.', 'even :: Jaraknya terlalu tipis untuk ditebak.', 'decider :: Dan setelah ini, seri akan selesai.']
+  ],
+  turtle_win: [
+    ['{tim} bergerak lebih kompak di sungai.', '{roam} menutup jalan masuk ke pit.', '{lawan} ragu setengah detik.', '{jgl} menjaga jarak, lalu masuk pada saat yang tepat.', '{mid} memaksa {lawan} mundur.', '{exp} tiba tepat waktu.'],
+    ['Turtle menjadi milik {tim}.', '{jgl} menutupnya dengan Retribution.', '{tim} pulang membawa Turtle.', '{lawan} hanya bisa melihat Turtle itu pergi.', 'behind :: Turtle ini sedikit meringankan beban {tim}.', 'ahead :: Turtle ini menambah jarak yang sudah lebar.']
+  ],
+  turtle_loss: [
+    ['{lawan} bergerak lebih kompak di sungai.', '{lroam} menutup jalan masuk ke pit.', '{tim} ragu setengah detik.', '{ljgl} masuk pada saat yang tepat.', '{lmid} memaksa {tim} mundur.', 'Bantuan {tim} datang terlambat.'],
+    ['Turtle menjadi milik {lawan}.', '{ljgl} menutupnya dengan Retribution.', '{tim} hanya bisa melihat Turtle itu pergi.', '{lawan} pulang membawa Turtle.', 'behind :: Beban {tim} bertambah lagi.', 'ahead :: Untungnya {tim} masih punya bantalan.']
   ]
 };

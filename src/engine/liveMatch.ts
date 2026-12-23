@@ -18,7 +18,7 @@ import type {
   Team,
   TeamStats
 } from '../types';
-import { L, t } from '../core/i18n';
+import { I18N, L, t } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, setLiveTimer, STATE, stopLiveTimer } from '../core/state';
 import {
@@ -228,11 +228,14 @@ export function callTacticalTimeout(): void {
     m.live.shoutCd = Math.max(0, m.live.shoutCd - 60);
     m.live.momentum = clamp(m.live.momentum + 2.0, -10, 10);
     m.live.pauseNotice = L('Waktu dihentikan. Ubah rencana bila perlu, lalu lanjutkan.', 'Timeout called. Adjust the plan if needed, then resume.');
-    m.live.triggers.push(L('Tactical Timeout (+2.2 Fokus)', 'Tactical Timeout (+2.2 Focus)'));
+    m.live.triggers.push(L('Timeout (fokus +2.2)', 'Tactical Timeout (+2.2 Focus)'));
     say('U', 'timeout', `⏱️ COACH CALLS TACTICAL TIMEOUT! Squad regroups to reset tempo & tactics (+2.2 Tactical Focus)!`, true, { chips: ['Morale +6', 'Stamina +4', 'Momentum +'] });
   }
   requestRender();
 }
+
+const CONFIDENT_MORALE = 85;
+const NOTICED_REACTIONS = 3;
 
 export function deliverTalk(talkObj: TalkDef, isIntermission: boolean): void {
   const m = STATE.match;
@@ -244,6 +247,7 @@ export function deliverTalk(talkObj: TalkDef, isIntermission: boolean): void {
   const isUnderdog = uStats.total < m.opp.power - 1.5;
   const isFavorite = uStats.total > m.opp.power + 2.0;
   const reactions: TalkReaction[] = [];
+  const moods: { p: Player; mood: TalkMood }[] = [];
 
   STATE.roster.forEach((p, idx) => {
     if (!p) return;
@@ -266,15 +270,24 @@ export function deliverTalk(talkObj: TalkDef, isIntermission: boolean): void {
       mood = 'FIRED';
       cls = 'green';
     } else if (delta >= 5) {
-      mood = 'READY';
+      // Players who already believe need no speech
+      mood = (p.morale ?? 74) >= CONFIDENT_MORALE ? 'LISTEN' : 'READY';
       cls = 'cyan';
     } else {
       mood = 'LISTEN';
       cls = '';
     }
     p.morale = addMorale(p.morale ?? 74, delta);
-    reactions.push({ slot: idx < 5 ? ROLES[idx] : 'SUB', name: p.baseName, delta, moodTxt: talkReaction(p, mood), cls });
+    reactions.push({ slot: idx < 5 ? ROLES[idx] : 'SUB', name: p.baseName, delta, moodTxt: '', cls });
+    moods.push({ p, mood });
   });
+  // Describe the few reactions a coach would notice: worried players first, then a rotating pick
+  const turn = (STATE.calDay + m.gameNum) % Math.max(1, moods.length);
+  moods
+    .map((x, i) => ({ i, rank: x.mood === 'NERVOUS' || x.mood === 'UNSURE' ? -1 : (i - turn + moods.length) % moods.length }))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, NOTICED_REACTIONS)
+    .forEach(({ i }) => (reactions[i].moodTxt = talkReaction(moods[i].p, moods[i].mood)));
 
   m.talkBuff = { power: 0, early: 0, mid: 0, late: 0, obj: 0, clutch: 0, ...talkObj.buff };
   if (!isIntermission) {
@@ -500,7 +513,7 @@ export function beginLiveGame(): void {
     triggers.push(`Draft: ${draftAdvantage >= 0 ? '+' : ''}${draftAdvantage.toFixed(1)} (${draftSummary})`);
   }
   if (m.timeoutActiveForGame) {
-    triggers.push(L('Tactical Timeout (+2.2 Fokus)', 'Tactical Timeout (+2.2 Focus)'));
+    triggers.push(L('Timeout (fokus +2.2)', 'Tactical Timeout (+2.2 Focus)'));
   }
 
   // Individual attributes & this game's form for both squads (engine/playerPerformance.ts)
@@ -1321,7 +1334,7 @@ export function tickLiveGame(): void {
         if (k >= 4) live.markers.push({ sec: live.sec, icon: '💀', team: 'U' });
 
         say('U', `kill.U.${phase}`, `${m.uTeam.short} wins the ${phase}-game fight (${k}-${kBack})${turretFell ? ', turret down' : ''}${baseHit ? `, ${m.opp.short} Base ${live.baseHpO}%` : ''}`, k >= 3 || live.baseHpO < 50, {
-          facts: { ...detail.facts, wipe: k >= 4, turret: turretFell, base: baseHit },
+          facts: { ...detail.facts, wipe: k >= 3, turret: turretFell, base: baseHit },
           slots: detail.slots,
           chips: [`Kill ${k}-${kBack}`, turretFell && `Turret ${live.turretsU}/9`, baseHit && `Base ${m.opp.short} ${live.baseHpO}%`]
         });
@@ -1364,7 +1377,7 @@ export function tickLiveGame(): void {
         }
         if (k >= 4) live.markers.push({ sec: live.sec, icon: '💀', team: 'O' });
         say('O', `kill.O.${phase}`, `${m.opp.short} wins the ${phase}-game fight (${k}-${kBack})${turretFell ? ', our turret falls' : ''}${baseHit ? `, our Base ${live.baseHpU}%` : ''}`, k >= 3 || live.baseHpU < 50, {
-          facts: { ...detail.facts, wipe: k >= 4, turret: turretFell, base: baseHit },
+          facts: { ...detail.facts, wipe: k >= 3, turret: turretFell, base: baseHit },
           slots: detail.slots,
           chips: [`Kill ${kBack}-${k}`, turretFell && `Turret ${m.opp.short} ${live.turretsO}/9`, baseHit && `Base ${m.uTeam.short} ${live.baseHpU}%`]
         });
@@ -1541,14 +1554,14 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     const structNet = +(draftEv.userComp.structuralPenalty - draftEv.oppComp.structuralPenalty).toFixed(1);
     const warnSumId = draftEv.userComp.warnings.length
       ? draftEv.userComp.warnings.map((w) => w.textId).slice(0, 2).join('; ')
-      : `Grade ${draftEv.userComp.grade} vs ${draftEv.oppComp.grade} — struktur lengkap (${draftEv.userComp.frontlineCount} Frontline, CC ${draftEv.userComp.totalCC}/25)`;
+      : `Tidak ada kekurangan besar. Frontline ${draftEv.userComp.frontlineCount}, crowd control ${draftEv.userComp.totalCC} dari 25`;
     const warnSumEn = draftEv.userComp.warnings.length
       ? draftEv.userComp.warnings.map((w) => w.textEn).slice(0, 2).join('; ')
       : `Grade ${draftEv.userComp.grade} vs ${draftEv.oppComp.grade} — solid structure (${draftEv.userComp.frontlineCount} Frontline, CC ${draftEv.userComp.totalCC}/25)`;
     tacticalBreakdown.push({
       category: 'STRUCTURE',
       impact: structNet,
-      labelId: `Struktur Draft (Grade ${draftEv.userComp.grade} vs ${draftEv.oppComp.grade})`,
+      labelId: `Susunan draft (nilai ${draftEv.userComp.grade} lawan ${draftEv.oppComp.grade})`,
       labelEn: `Draft Structure (Grade ${draftEv.userComp.grade} vs ${draftEv.oppComp.grade})`,
       detailId: warnSumId,
       detailEn: warnSumEn
@@ -1558,9 +1571,9 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tacticalBreakdown.push({
       category: 'COUNTER',
       impact: counterMasteryNet,
-      labelId: 'Counter-Pick & Penguasaan Signature Hero',
+      labelId: 'Counter dan hero andalan',
       labelEn: 'Counter-Picks & Signature Hero Mastery',
-      detailId: `Counter ${draftEv.counterScore >= 0 ? '+' : ''}${draftEv.counterScore} · ${draftEv.userSignatureHits.length} Signature aktif`,
+      detailId: `Nilai counter ${draftEv.counterScore >= 0 ? '+' : ''}${draftEv.counterScore}, ${draftEv.userSignatureHits.length} pemain memakai hero andalannya`,
       detailEn: `Counters ${draftEv.counterScore >= 0 ? '+' : ''}${draftEv.counterScore} · ${draftEv.userSignatureHits.length} Signature picks`
     });
 
@@ -1568,9 +1581,9 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tacticalBreakdown.push({
       category: 'ALIGNMENT',
       impact: alignNet,
-      labelId: 'Sinkronisasi Draft & Strategi',
+      labelId: 'Kecocokan draft dengan gaya main',
       labelEn: 'Draft-to-Strategy Alignment',
-      detailId: `${draftEv.userComp.strategyAlignmentLabelId} · Stance ${STATE.stance} vs ${m.enemyPlan.stance}`,
+      detailId: `${draftEv.userComp.strategyAlignmentLabelId}. Gaya main ${I18N.id.styles[STATE.stance].name} melawan ${I18N.id.styles[m.enemyPlan.stance].name}, kecocokan lawan ${draftEv.oppComp.strategyAlignmentDelta >= 0 ? '+' : ''}${draftEv.oppComp.strategyAlignmentDelta.toFixed(1)}`,
       detailEn: `${draftEv.userComp.strategyAlignmentLabelEn} · Stance ${STATE.stance} vs ${m.enemyPlan.stance}`
     });
 
@@ -1581,9 +1594,9 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tacticalBreakdown.push({
       category: 'PHASE',
       impact: curveDominant,
-      labelId: `Power Curve 3-Fase (${mins} menit)`,
+      labelId: `Kekuatan di setiap fase (${mins} menit)`,
       labelEn: `3-Phase Power Curve (${mins} min)`,
-      detailId: `Early 6m: ${goldAt6 >= 0 ? '+' : ''}${(goldAt6 / 1000).toFixed(1)}k gold · Turret ${live.turretsU}-${live.turretsO} · Kurva ${draftEv.userComp.powerCurve.early}/${draftEv.userComp.powerCurve.mid}/${draftEv.userComp.powerCurve.late}`,
+      detailId: `Gold di menit 6: ${goldAt6 >= 0 ? '+' : ''}${(goldAt6 / 1000).toFixed(1)}k · Turret ${live.turretsU}-${live.turretsO} · Kurva ${draftEv.userComp.powerCurve.early}/${draftEv.userComp.powerCurve.mid}/${draftEv.userComp.powerCurve.late}`,
       detailEn: `Early 6m: ${goldAt6 >= 0 ? '+' : ''}${(goldAt6 / 1000).toFixed(1)}k gold · Turrets ${live.turretsU}-${live.turretsO} · Curve ${draftEv.userComp.powerCurve.early}/${draftEv.userComp.powerCurve.mid}/${draftEv.userComp.powerCurve.late}`
     });
   }
@@ -1592,7 +1605,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
   tacticalBreakdown.push({
     category: 'OBJECTIVES',
     impact: objImpact,
-    labelId: 'Kontrol Objektif (Turtle & Lord)',
+    labelId: 'Penguasaan Turtle dan Lord',
     labelEn: 'Objective Control (Turtle & Lord)',
     detailId: `Turtle ${live.turtlesU}-${live.turtlesO} · Lord ${live.lordsU}-${live.lordsO}`,
     detailEn: `Turtles ${live.turtlesU}-${live.turtlesO} · Lords ${live.lordsU}-${live.lordsO}`
@@ -1601,9 +1614,9 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
   tacticalBreakdown.push({
     category: 'ROSTER',
     impact: rosterDiff,
-    labelId: 'Kualitas Skuad & Eksekusi Mekanik',
+    labelId: 'Kualitas pemain',
     labelEn: 'Roster Quality & Mechanical Execution',
-    detailId: `Power Tim ${uStatsFin.total} vs ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`,
+    detailId: `Power tim ${uStatsFin.total} lawan ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`,
     detailEn: `Team Power ${uStatsFin.total} vs ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`
   });
 

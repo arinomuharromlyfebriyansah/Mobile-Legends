@@ -396,7 +396,7 @@ export function promoteFromAcademy(playerId: string): void {
   const fin = STATE.config.gameType === 'CAREER_S18' ? ensureClubFinances() : null;
   if (isRegSeasonLocked && fin && fin.academyCallUpsUsed >= 2) {
     if (typeof alert !== 'undefined') {
-      alert(L('Batas promosi MDL Academy saat Regular Season tercapai (maks 2 call-up/musim)!', 'MDL Academy call-up limit reached during Regular Season (max 2 call-ups/season)!'));
+      alert(L('Jatah promosi akademi musim ini sudah habis (maksimal dua).', 'MDL Academy call-up limit reached during Regular Season (max 2 call-ups/season)!'));
     }
     return;
   }
@@ -423,7 +423,7 @@ export function promoteFromAcademy(playerId: string): void {
   adjustChemistry(-2);
   STATE.logs.unshift({
     type: 'info',
-    text: L(`⬆️ Promosi Academy: ${p.baseName} (${p.role}, OVR ${p.rating}) naik ke tim utama!`, `⬆️ Academy Promotion: ${p.baseName} (${p.role}, OVR ${p.rating}) promoted to First Team!`)
+    text: L(`${p.baseName} (${p.role}, OVR ${p.rating}) naik dari akademi ke tim utama.`, `⬆️ Academy Promotion: ${p.baseName} (${p.role}, OVR ${p.rating}) promoted to First Team!`)
   });
   void autoSaveCareer();
   requestRender();
@@ -504,7 +504,7 @@ export function signWorldPlayer(playerId: string): void {
   adjustChemistry(-6);
   STATE.logs.unshift({
     type: 'coach',
-    text: L(`✍️ Transfer Resmi: ${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) bergabung ke ${STATE.config.teamName}!`, `✍️ Official Signing: ${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) joins ${STATE.config.teamName}!`)
+    text: L(`${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) resmi bergabung dengan ${STATE.config.teamName}.`, `✍️ Official Signing: ${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) joins ${STATE.config.teamName}!`)
   });
   closeModal();
   void autoSaveCareer();
@@ -643,7 +643,7 @@ export function continueToMatchday(): void {
   if (um) {
     STATE.logs.unshift({
       type: 'coach',
-      text: L(`🏟️ Tiba di Matchday ${fmtDay(STATE.calDay)}! Lawan: ${um.opp.name}`, `🏟️ Arrived at Matchday ${fmtDay(STATE.calDay)}! Opponent: ${um.opp.name}`)
+      text: L(`Hari laga, ${fmtDay(STATE.calDay)}. Lawan: ${um.opp.name}`, `🏟️ Arrived at Matchday ${fmtDay(STATE.calDay)}! Opponent: ${um.opp.name}`)
     });
   }
   requestRender();

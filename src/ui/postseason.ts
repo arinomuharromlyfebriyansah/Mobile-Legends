@@ -136,7 +136,7 @@ export function renderPostseasonControls(
         </button>
         ${
           hasUserMatch
-            ? `<button type="button" class="btn-sm" data-action="po-advance" data-stage="${stage}" data-quick="1">${icon('fastForward', 13)} ${L('Quick Sim', 'Quick Sim')}</button>`
+            ? `<button type="button" class="btn-sm" data-action="po-advance" data-stage="${stage}" data-quick="1">${icon('fastForward', 13)} ${L('Simulasi cepat', 'Quick Sim')}</button>`
             : ''
         }
       </div>
@@ -176,14 +176,14 @@ export function renderPostseasonControls(
       }
 
       <div class="po-controls-row">
-        <span class="po-ctrl-lbl">Stance</span>
+        <span class="po-ctrl-lbl">${L('Gaya main', 'Stance')}</span>
         <div class="inline-row">
           ${STYLES_ARR.map(
             (st) =>
               `<button type="button" class="btn-sm ${STATE.stance === st ? 'speed-btn active' : ''}" data-action="po-stance" data-stance="${st}">${t('styles')[st].name}</button>`
           ).join('')}
         </div>
-        <span class="po-ctrl-lbl">Focus</span>
+        <span class="po-ctrl-lbl">${L('Fokus lane', 'Focus')}</span>
         <div class="inline-row">
           ${ROLES.map(
             (r) =>

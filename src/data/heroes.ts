@@ -1489,7 +1489,7 @@ export const ANNUAL_MAP_MECHANICS: AnnualMapMechanic[] = [
     icon: 'WISP',
     nameId: 'Revealing Wisps',
     nameEn: 'Revealing Wisps',
-    descId: 'Vision sungai terbuka: tim dengan Macro tinggi mendapat +0.7 edge & anti-ambush.',
+    descId: 'Sungai lebih mudah dipantau. Menguntungkan tim dengan pemahaman makro yang baik (+0.7).',
     descEn: 'River vision enhanced: high-Macro teams gain +0.7 edge & ambush protection.'
   },
   {
@@ -1497,7 +1497,7 @@ export const ANNUAL_MAP_MECHANICS: AnnualMapMechanic[] = [
     icon: 'HEAL',
     nameId: 'Healing Turtle',
     nameEn: 'Healing Turtle',
-    descId: 'Turtle memberi sustain & +200 bonus gold + momentum lebih besar saat diamankan.',
+    descId: 'Turtle memulihkan tim dan memberi tambahan 200 gold.',
     descEn: 'Turtle grants sustain, +200 extra gold, and stronger momentum swings.'
   },
   {
@@ -1505,7 +1505,7 @@ export const ANNUAL_MAP_MECHANICS: AnnualMapMechanic[] = [
     icon: 'GOLD',
     nameId: 'Golden Turret',
     nameEn: 'Golden Turret',
-    descId: 'Turret awal memberi +250 bonus gold ekstra — sangat menguntungkan strategi Push/Plates.',
+    descId: 'Turret di awal game memberi tambahan 250 gold. Cocok untuk rencana Tekan turret.',
     descEn: 'Early turrets grant +250 extra gold — boosts early Push/Plates gameplans.'
   },
   {
@@ -1513,7 +1513,7 @@ export const ANNUAL_MAP_MECHANICS: AnnualMapMechanic[] = [
     icon: 'CLOUD',
     nameId: 'Flying Cloud',
     nameEn: 'Flying Cloud',
-    descId: 'Rotasi cepat dari base: memperkuat High Ground Defense (-15% damage ke Base).',
+    descId: 'Pemain kembali dari base lebih cepat. Damage ke base berkurang 15%.',
     descEn: 'Rapid base-to-lane flight: strengthens High Ground Defense (-15% Base damage taken).'
   }
 ];

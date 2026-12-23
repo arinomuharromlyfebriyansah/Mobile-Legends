@@ -42,9 +42,9 @@ export interface PressSituation {
 }
 
 export const REPORTERS = {
-  friendly: ['Dita, Arena Siar', 'Raka, Sudut Lane'],
-  sharp: ['Bram, Kolom Esports', 'Vania, Meja Redaksi'],
-  any: ['Sekar, Catatan Draft', 'Yoga, Lini Masa Esports']
+  friendly: ['Dita, Arena Siar', 'Raka, Sudut Lane', 'Nuri, Radio Lane', 'Tomi, Arena Siar'],
+  sharp: ['Bram, Kolom Esports', 'Vania, Meja Redaksi', 'Gilang, Kolom Esports'],
+  any: ['Sekar, Catatan Draft', 'Yoga, Lini Masa Esports', 'Hesti, Meja Redaksi', 'Panji, Sudut Lane', 'Laras, Catatan Draft', 'Wisnu, Papan Skor']
 } as const;
 
 export const PRESS_SITUATIONS: PressSituation[] = [

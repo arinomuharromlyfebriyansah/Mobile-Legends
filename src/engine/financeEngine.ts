@@ -289,7 +289,7 @@ export function renewPlayerContract(
   if (p.contract?.isLoan) {
     return {
       ok: false,
-      msg: L('Pemain berstatus pinjaman (Loan) tidak dapat diperpanjang langsung — gunakan Option-to-Buy di akhir musim!', 'Loaned players cannot be renewed directly — trigger Option-to-Buy at season end!')
+      msg: L('Kontrak pemain pinjaman tidak bisa diperpanjang. Gunakan opsi beli di akhir musim.', 'Loaned players cannot be renewed directly — trigger Option-to-Buy at season end!')
     };
   }
   const fin = ensureClubFinances();
@@ -348,6 +348,6 @@ slots: { pemain: p.baseName }, chips: [`${fmtJt(wageJt)}/bulan`, `${len} musim`,
   requestRender();
   return {
     ok: true,
-    msg: L(`✅ ${p.baseName} resmi perpanjang kontrak ${len} musim (${fmtJt(wageJt)}/bln)!`, `✅ ${p.baseName} renewed for ${len} seasons (${fmtJt(wageJt)}/mo)!`)
+    msg: L(`${p.baseName} memperpanjang kontrak ${len} musim (${fmtJt(wageJt)}/bln).`, `✅ ${p.baseName} renewed for ${len} seasons (${fmtJt(wageJt)}/mo)!`)
   };
 }

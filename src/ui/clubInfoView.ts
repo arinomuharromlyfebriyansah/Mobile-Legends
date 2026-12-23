@@ -132,7 +132,7 @@ function renderOverviewTab(d: ClubDossier): string {
   });
 
   const coachTile = renderTile({
-    title: L('Pelatih Kepala & Perk Taktik', 'Head Coach & Tactical Perk'),
+    title: L('Pelatih kepala', 'Head Coach & Tactical Perk'),
     iconName: 'shield',
     action: `<span class="tag gold">${d.coach?.perkId || 'PRO'}</span>`,
     body: `
@@ -249,7 +249,7 @@ function renderSquadTab(d: ClubDossier): string {
         title: `${L('Kedalaman Akademi MDL', 'MDL Academy Depth')}: ${d.academyName}`,
         iconName: 'award',
         action: d.academyId
-          ? `<button type="button" class="btn-sm" data-action="club-open" data-club="${d.academyId}">${L('Buka Dossier MDL', 'Open MDL Dossier')} ${icon('chevronRight', 13)}</button>`
+          ? `<button type="button" class="btn-sm" data-action="club-open" data-club="${d.academyId}">${L('Buka profil MDL', 'Open MDL Dossier')} ${icon('chevronRight', 13)}</button>`
           : undefined,
         body:
           d.academyPlayers.length > 0
@@ -308,7 +308,7 @@ function renderTacticsTab(d: ClubDossier): string {
   const h2hTotal = d.h2h.wins + d.h2h.losses;
 
   const curveTile = renderTile({
-    title: L('Identitas Taktik & Kurva Fase', 'Tactical Identity & Phase Power Curve'),
+    title: L('Gaya main dan kekuatan setiap fase', 'Tactical Identity & Phase Power Curve'),
     iconName: 'sliders',
     action: `<span class="tag gold">${styleInfo.name}</span>`,
     body: `
@@ -316,9 +316,9 @@ function renderTacticsTab(d: ClubDossier): string {
       <div class="match-col-stack">
         ${(
           [
-            { lbl: L('Early Game (0–6m)', 'Early Game (0–6m)'), val: d.powerCurve.early, tone: 'warn' as StatBarTone },
-            { lbl: L('Mid Game (6–12m)', 'Mid Game (6–12m)'), val: d.powerCurve.mid, tone: 'info' as StatBarTone },
-            { lbl: L('Late Game (12m+)', 'Late Game (12m+)'), val: d.powerCurve.late, tone: 'win' as StatBarTone }
+            { lbl: L('Fase awal (0–6m)', 'Early Game (0–6m)'), val: d.powerCurve.early, tone: 'warn' as StatBarTone },
+            { lbl: L('Fase tengah (6–12m)', 'Mid Game (6–12m)'), val: d.powerCurve.mid, tone: 'info' as StatBarTone },
+            { lbl: L('Fase akhir (12m+)', 'Late Game (12m+)'), val: d.powerCurve.late, tone: 'win' as StatBarTone }
           ] as const
         )
           .map(
