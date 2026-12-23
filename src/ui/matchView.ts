@@ -11,6 +11,7 @@ import { L, t } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
+import { talkQuote } from '../engine/teamTalk';
 import { GAMEPLAN_OPTS, INDIV_TALKS, INTER_TALKS, optLabel, PRE_TALKS, SHOUTS } from '../data/tactics';
 import { openClubInfo } from '../engine/clubInfoEngine';
 import { applyStaffAdvice, counterOption, getStaffAdvice, VOD_REVEAL_LEVEL, type AdviceChange } from '../engine/gameplanAdvice';
@@ -434,7 +435,7 @@ function renderPreMatch(m: ActiveMatchState): string {
   });
 
   const talkTile = renderTile({
-    title: L('Pep talk (opsional)', 'Team talk (optional)'),
+    title: L('Arahan sebelum laga (opsional)', 'Team talk (optional)'),
     iconName: 'message',
     body: `
       ${
@@ -445,7 +446,7 @@ function renderPreMatch(m: ActiveMatchState): string {
             (tk) => `
             <button type="button" class="opt-btn" data-action="match-pre-talk" data-talk-id="${tk.id}">
               <b>${L(tk.idName, tk.enName)}</b>
-              <small>${L(tk.idQuote, tk.enQuote)}</small>
+              <small>${talkQuote(m, tk)}</small>
             </button>
           `
           ).join('')}
@@ -453,16 +454,17 @@ function renderPreMatch(m: ActiveMatchState): string {
       `
           : `
         <div class="match-callout callout-win">
-          <span class="txt-bold">${L('Pep Talk Selesai', 'Team Talk Delivered')}</span>
-          <span class="txt-sec">${L('Reaksi pemain di ruang ganti:', 'Locker room player reactions:')}</span>
+          <span class="txt-bold">${L('Arahan tersampaikan', 'Team Talk Delivered')}</span>
+          <span class="txt-sec">${L('Yang terlihat di ruang ganti:', 'Locker room player reactions:')}</span>
         </div>
         <div class="match-react-list">
           ${m.preTalkReactions
             .map(
               (r) => `
-            <div class="react">
+            <div class="react react-note">
               <span class="match-row-identity">${roleTag(r.slot)} <span class="txt-bold">${r.name}</span></span>
-              <span class="num match-react-val ${moraleTextClass(r.cls)}">${stripEmoji(r.moodTxt)} (${r.delta >= 0 ? '+' : ''}${r.delta})</span>
+              <span class="react-text">${r.moodTxt}</span>
+              <span class="num match-react-val ${moraleTextClass(r.cls)}">Morale ${r.delta >= 0 ? '+' : ''}${r.delta}${r.extra ? ` · ${r.extra}` : ''}</span>
             </div>
           `
             )
@@ -482,7 +484,7 @@ function renderPreMatch(m: ActiveMatchState): string {
         !m.indivTalkUsed && openDetails.has('indiv')
           ? `
         <div class="indiv-talk-bar">
-          <select id="preIndivSlot" class="indiv-talk-select" aria-label="${L('Pilih pemain untuk bicara 4 mata', 'Select player for individual talk')}">
+          <select id="preIndivSlot" class="indiv-talk-select" aria-label="${L('Pilih pemain untuk bicara berdua', 'Select player for individual talk')}">
             ${STATE.roster.map((p, i) => `<option value="${i}">${i < 5 ? ROLES[i] : 'SUB'}: ${p?.baseName ?? ''} (Morale ${p?.morale ?? 74})</option>`).join('')}
           </select>
           <div class="indiv-talk-btns">
@@ -1093,20 +1095,20 @@ function renderIntermission(m: ActiveMatchState): string {
   });
 
   const interTalkTile = renderTile({
-    title: L('Pep talk jeda (opsional)', 'Intermission talk (optional)'),
+    title: L('Arahan saat jeda (opsional)', 'Intermission talk (optional)'),
     iconName: 'message',
     body: `
       ${
         !m.interTalkDone
           ? `
-        <p class="match-helper-text">${L(`Sampaikan arahan ruang ganti sebelum Game ${m.gameNum + 1}:`, `Deliver your between-games talk before Game ${m.gameNum + 1}:`)}</p>
+        <p class="match-helper-text">${L(`Pilih apa yang ingin disampaikan sebelum Game ${m.gameNum + 1}.`, `Deliver your between-games talk before Game ${m.gameNum + 1}:`)}</p>
         <div class="talk-grid">
           ${talks
             .map(
               (tk) => `
             <button type="button" class="opt-btn" data-action="match-inter-talk" data-talk-id="${tk.id}">
               <b>${L(tk.idName, tk.enName)}</b>
-              <small>${L(tk.idQuote, tk.enQuote)}</small>
+              <small>${talkQuote(m, tk)}</small>
             </button>
           `
             )
@@ -1115,15 +1117,16 @@ function renderIntermission(m: ActiveMatchState): string {
       `
           : `
         <div class="match-callout callout-win">
-          <span class="txt-bold">${L('Pep Talk Jeda Tersampaikan', 'Intermission Talk Delivered')}</span>
+          <span class="txt-bold">${L('Arahan tersampaikan', 'Intermission Talk Delivered')}</span>
         </div>
         <div class="match-react-list">
           ${m.interTalkReactions
             .map(
               (r) => `
-            <div class="react">
+            <div class="react react-note">
               <span class="match-row-identity">${roleTag(r.slot)} <span class="txt-bold">${r.name}</span></span>
-              <span class="num match-react-val ${moraleTextClass(r.cls)}">${stripEmoji(r.moodTxt)} (${r.delta >= 0 ? '+' : ''}${r.delta})</span>
+              <span class="react-text">${r.moodTxt}</span>
+              <span class="num match-react-val ${moraleTextClass(r.cls)}">Morale ${r.delta >= 0 ? '+' : ''}${r.delta}${r.extra ? ` · ${r.extra}` : ''}</span>
             </div>
           `
             )
@@ -1136,9 +1139,9 @@ function renderIntermission(m: ActiveMatchState): string {
         !m.interIndivUsed
           ? `
         <div class="tile-divider"></div>
-        <div class="lbl-sm">${L('Bicara 4 Mata (1 Pemain)', '1-on-1 Individual Talk')}</div>
+        <div class="lbl-sm">${L('Bicara ke satu pemain', '1-on-1 Individual Talk')}</div>
         <div class="indiv-talk-bar">
-          <select id="interIndivSlot" class="indiv-talk-select" aria-label="${L('Pilih pemain untuk bicara 4 mata', 'Select player for 1-on-1 talk')}">
+          <select id="interIndivSlot" class="indiv-talk-select" aria-label="${L('Pilih pemain untuk bicara berdua', 'Select player for 1-on-1 talk')}">
             ${STATE.roster.map((p, i) => `<option value="${i}">${i < 5 ? ROLES[i] : 'SUB'}: ${p?.baseName ?? ''} (Morale ${p?.morale ?? 74}, ${p?.stamina ?? 92}%)</option>`).join('')}
           </select>
           <div class="indiv-talk-btns">

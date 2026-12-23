@@ -186,7 +186,7 @@ export function evaluatePlayingTimePromises(): void {
         p.transferListed = true;
         p.morale = addMorale(p.morale ?? 74, -14);
         p.unhappyReason = L(
-          `Dicadangkan ${p.benchedStreak} seri beruntun — tidak puas & minta masuk Starter atau Transfer!`,
+          `Sudah ${p.benchedStreak} seri beruntun di bangku cadangan. Dia meminta tempat di susunan utama atau dijual.`,
           `Benched for ${p.benchedStreak} straight series — unhappy & demands Starting spot or Transfer!`
         );
         STATE.logs.unshift({

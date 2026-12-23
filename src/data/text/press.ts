@@ -675,7 +675,7 @@ export const PRESS_SITUATIONS: PressSituation[] = [
     en: '{terburuk} has struggled lately. Is his spot safe?',
     answers: [
       { id: 'BACK', eff: { player: 6, media: -1 }, text: ['Dia tetap pilihan pertama. Pemain tidak lupa cara bermain dalam sebulan.', 'Posisinya aman. Yang dia butuhkan adalah ketenangan, bukan ancaman.'], en: 'He stays first choice.', remember: { type: 'backed', key: '{subjectId}' } },
-      { id: 'WARN', eff: { player: -3, squad: 1, fans: 1 }, text: ['Tidak ada kursi yang dijamin. Itu berlaku untuk semua orang.', 'Pemain cadangan berlatih sangat baik. Dia tahu artinya.'], en: 'No seat is guaranteed.' },
+      { id: 'WARN', eff: { player: -3, squad: 1, fans: 1 }, text: ['Tidak ada kursi yang dijamin. Itu berlaku untuk semua orang.', 'Posisi itu terbuka untuk siapa pun yang berlatih lebih baik. Dia tahu artinya.'], en: 'No seat is guaranteed.' },
       { id: 'PRIVATE', eff: { player: 1, media: -2 }, text: ['Pembicaraan tentang pemain dilakukan dengan pemainnya, bukan di sini.'], en: 'I discuss players with the players.' }
     ]
   },

@@ -26,6 +26,8 @@ import {
   rollMapMechanic
 } from '../data/heroes';
 import { ROLES } from '../data/rosters';
+import type { TalkMood } from '../data/text/talks';
+import { prepareTalkLines, privateReaction, talkReaction } from './teamTalk';
 import { INDIV_TALKS, INTER_TALKS, optLabel, PRE_TALKS, SHOUTS } from '../data/tactics';
 import {
   delegateDraftToCoach,
@@ -182,6 +184,7 @@ export function startMatchExperience(opts: StartMatchOptions): void {
     timeoutActiveForGame: false,
     oppStanceDelta: aiRead.countered ? aiRead.delta : 0
   };
+  prepareTalkLines(STATE.match);
   STATE.screen = 'MATCH';
   requestRender();
 }
@@ -255,31 +258,31 @@ export function deliverTalk(talkObj: TalkDef, isIntermission: boolean): void {
     if (!p) return;
     initPlayerDyn(p);
     let delta = talkObj.mBase;
-    let moodTxt = L('🔥 Termotivasi!', '🔥 Fired up!');
+    let mood: TalkMood = 'FIRED';
     let cls = 'green';
 
     if (talkObj.bestUnderdog && isUnderdog) delta += 5;
     if (talkObj.bestFavorite && isFavorite) delta += 4;
     if (talkObj.riskyLowMorale && (p.morale ?? 74) < 52 && p.rating < 90) {
       delta = -3;
-      moodTxt = L('😬 Merasa Tertekan', '😬 Looks Nervous');
+      mood = 'NERVOUS';
       cls = 'red';
     } else if (talkObj.bestFavorite && isUnderdog && p.rating < 88) {
       delta = 0;
-      moodTxt = L('😐 Terlihat Ragu', '😐 Looks Unsure');
+      mood = 'UNSURE';
       cls = 'gold';
     } else if (delta >= 9) {
-      moodTxt = L('🔥 Sangat Terbakar!', '🔥 Super Fired Up!');
+      mood = 'FIRED';
       cls = 'green';
     } else if (delta >= 5) {
-      moodTxt = L('😌 Fokus & Siap', '😌 Focused & Ready');
+      mood = 'READY';
       cls = 'cyan';
     } else {
-      moodTxt = L('👍 Menerima Arahan', '👍 Listens Calmly');
+      mood = 'LISTEN';
       cls = '';
     }
     p.morale = addMorale(p.morale ?? 74, delta);
-    reactions.push({ slot: idx < 5 ? ROLES[idx] : 'SUB', name: p.baseName, delta, moodTxt, cls });
+    reactions.push({ slot: idx < 5 ? ROLES[idx] : 'SUB', name: p.baseName, delta, moodTxt: talkReaction(p, mood), cls });
   });
 
   m.talkBuff = { power: 0, early: 0, mid: 0, late: 0, obj: 0, clutch: 0, ...talkObj.buff };
@@ -318,19 +321,18 @@ export function deliverIndivTalk(slotIdx: number, talkId: string, isInter: boole
   if (!p || !tk) return;
   initPlayerDyn(p);
   let d = tk.delta;
-  let note = L(tk.noteId, tk.noteEn);
-  if (tk.risky && (p.morale ?? 74) < 45) {
-    d = -2;
-    note = L('Agak terbebani ekspektasi (-2 Morale)', 'Slightly stressed by pressure (-2 Morale)');
-  }
+  const bad = Boolean(tk.risky) && (p.morale ?? 74) < 45;
+  if (bad) d = -2;
+  const note = privateReaction(p, tk.id, bad, bad ? 'Weighed down by the expectation' : tk.noteEn);
   p.morale = addMorale(p.morale ?? 74, d);
   if (tk.stam) p.stamina = clamp((p.stamina ?? 92) + tk.stam, 20, 100);
   const rec: TalkReaction = {
     slot: slotIdx < 5 ? ROLES[slotIdx] : 'SUB',
     name: p.baseName,
     delta: d,
-    moodTxt: `💬 ${note}`,
-    cls: d > 0 ? 'green' : 'red'
+    moodTxt: note,
+    cls: d > 0 ? 'green' : 'red',
+    extra: tk.stam ? `Stamina +${tk.stam}` : undefined
   };
   if (!isInter) {
     m.indivTalkUsed = true;
@@ -1680,6 +1682,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     m.subChangedThisBreak = false;
     m.talkBuff = { power: 0, early: 0, mid: 0, late: 0, obj: 0, clutch: 0 };
     adaptEnemyPlan(m, gRec);
+    prepareTalkLines(m);
   } else {
     m.phase = 'SERIES_END';
   }

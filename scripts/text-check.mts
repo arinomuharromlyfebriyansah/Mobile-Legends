@@ -1,4 +1,4 @@
-// Run: npx tsx scripts/text-check.mts   (style lint for src/data/text/** + repetition simulation over 3 seasons; exits 1 on failure)
+// Run: npx tsx scripts/text-check.mts   (style lint for src/data/text/** + repetition simulation; SHOW=1 lists problems, DUMP=1 prints talks; exits 1 on failure)
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
 g.document = mkEl(); g.window = g; g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; g.alert = () => {};
@@ -6,6 +6,12 @@ const SRC = new URL('../src', import.meta.url).pathname;
 const { STATE } = await import(SRC + '/core/state.ts');
 const { PRESS_SITUATIONS } = await import(SRC + '/data/text/press.ts');
 const { INBOX_TOPICS } = await import(SRC + '/data/text/inbox.ts');
+const chatText = await import(SRC + '/data/text/chat.ts');
+const talkText = await import(SRC + '/data/text/talks.ts');
+const { TRAINING_NOTES } = await import(SRC + '/data/text/training.ts');
+const tactics = await import(SRC + '/data/tactics.ts');
+const chat = await import(SRC + '/engine/playerChat.ts');
+const live = await import(SRC + '/engine/liveMatch.ts');
 const nar = await import(SRC + '/engine/narrative.ts');
 const season = await import(SRC + '/engine/season.ts');
 const cal = await import(SRC + '/engine/calendar.ts');
@@ -24,6 +30,20 @@ for (const [topic, def] of Object.entries<any>(INBOX_TOPICS))
     lines.push({ id: `${topic}.${i}.title`, text: l.title }, { id: `${topic}.${i}.body`, text: l.body });
   });
 
+// Talks, chat and training: 'conditions :: text' lines
+const OPP = new Set(['hasNext', 'bigNext', 'nextSoon', 'nextTomorrow']);
+const addRaw = (id: string, raw: string[], oppNeedsFact: boolean): void => {
+  for (const c of nar.lines(`lint.${id}`, raw)) {
+    const conds = c.when ? nar.parseWhen(c.when) : [];
+    lines.push({ id: c.id, text: c.item });
+    if (oppNeedsFact && c.item.includes('{lawan}') && !conds.some((x: any) => OPP.has(x.fact) && !x.negate)) { console.log(`LINT ${c.id}: {lawan} without hasNext`); process.exitCode = 1; }
+  }
+};
+const walk = (id: string, o: any, opp: boolean): void => { if (Array.isArray(o)) addRaw(id, o, opp); else for (const [k, v] of Object.entries(o)) walk(`${id}.${k}`, v, opp); };
+walk('coach', chatText.COACH_LINES, true); walk('reply', chatText.PLAYER_REPLIES, true); walk('shared', chatText.SHARED_REPLIES, true);
+walk('talk', talkText.TALK_LINES, false); walk('react', talkText.TALK_REACTIONS, false); walk('private', talkText.PRIVATE_REACTIONS, false);
+addRaw('training', TRAINING_NOTES, true);
+
 const RULES: [string, RegExp][] = [
   ['exclamation mark', /!/],
   ['digit in dialogue (use a chip)', /\d/],
@@ -38,6 +58,14 @@ let bad = 0;
 for (const l of lines) for (const [name, re] of RULES) if (re.test(l.text)) { bad++; console.log(`LINT ${l.id}: ${name}\n     ${l.text}`); }
 const dup = new Map<string, string>();
 for (const l of lines) { if (l.id.endsWith('.title')) continue; if (dup.has(l.text)) { bad++; console.log(`LINT duplicate: ${l.id} = ${dup.get(l.text)}`); } dup.set(l.text, l.id); }
+
+// Every topic, tone and personality needs a line that works with no special facts
+for (const [trait, groups] of Object.entries<any>(chatText.PLAYER_REPLIES))
+  for (const [topic, group] of Object.entries<string>((await import(SRC + '/data/chatLines.ts')).TOPIC_GROUP))
+    for (const outcome of ['POSITIVE', 'NEUTRAL', 'NEGATIVE']) for (const starter of [true, false]) for (const tone of ['CALM', 'HARSH']) {
+      const n = nar.lines(`rp.${trait}.${group}.${outcome}`, groups[group][outcome]).filter((c: any) => nar.matchScore(c.when, { topic, group, trait, starter, bench: !starter, tone, lossStreak: 1 }) >= 0).length;
+      if (n < 1) { bad++; console.log(`LINT no reply: ${trait} ${topic} ${outcome} ${starter ? 'starter' : 'bench'} ${tone}`); }
+    }
 
 // --- 2. Repetition ------------------------------------------------------------
 const SEEDS = Number(process.env.SEEDS ?? 40);
@@ -76,14 +104,54 @@ for (let seed = 0; seed < SEEDS; seed++) {
   seasons++;
   Object.keys(STATE.narrative.seen).forEach((k) => used.add(k));
 }
+
+// --- 3. Chat, team talks and training over seasons played by hand --------------------
+const TOPICS = Object.keys(chatText.COACH_LINES), TONES = ['CALM', 'FIRM', 'HARSH'];
+const stat: Record<string, { n: number; rep: number }> = {};
+const history: Record<string, string[]> = {};
+const note = (kind: string, text: string, gap: number, who = ''): void => {
+  const st = (stat[kind] ??= { n: 0, rep: 0 }); st.n++;
+  if (!text || /[{}]|undefined|null|::/.test(text)) { broken++; problems.add(`${kind}: "${text}"`); }
+  const h = (history[kind + who] ??= []);
+  if (h.slice(-gap).includes(text)) { st.rep++; problems.add(`${kind} repeat: ${text}`); }
+  h.push(text);
+};
+for (let seed = 0; seed < 12; seed++) {
+  season.startCareerS18(clubs[seed % clubs.length]); STATE.screen = 'SEASON';
+  for (const k of Object.keys(history)) delete history[k];
+  let k = seed;
+  for (let guard = 0; guard < 140 && STATE.calDay < 70 && STATE.screen === 'SEASON'; guard++) {
+    // two or three talks a week, spread over players, topics and tones
+    if (STATE.calDay % 3 === 0) {
+      const idx = k % STATE.roster.filter(Boolean).length; const topic = TOPICS[(k * 5 + seed) % TOPICS.length] as any; const tone = TONES[(k * 2 + (k >> 2)) % 3] as any;
+      const preview = chat.getDefaultManagerLine(STATE.roster[idx], topic, tone);
+      const r = chat.sendPlayerChat(idx, topic, tone, ''); k++;
+      if (r) { const log = chat.getPlayerChat(STATE.roster[idx].id); const said = log[log.length - 2].text; if (said !== preview) { broken++; problems.add('preview differs from what was sent'); } note('chat coach', said, 10); note('chat reply', r.reply, 15);
+        if (process.env.DUMP) console.log(`[${STATE.roster[idx].personality} ${topic} ${tone} ${r.outcome}]\n  C: ${said}\n  P: ${r.reply}`); }
+    }
+    const um = cal.getUserMatchOnDay(STATE.calDay);
+    if (um) {
+      const keep = STATE.screen;
+      live.startMatchExperience({ context: 'REGULAR', label: '', bestOf: 3, uTeam: STATE.teams.find((t: any) => t.isUser), opp: um.opp, isA: true, onFinish: 'REGULAR' } as any);
+      for (const t of Object.values<string>(STATE.match.talkLines)) note('talk options', t, 10);
+      live.deliverPreTalk(tactics.PRE_TALKS[(k + seed) % 5].id); live.deliverIndivTalk(k % 5, ['ENC', 'CHAL', 'RELAX'][k % 3], false);
+      const rs = STATE.match.preTalkReactions.map((r: any) => r.moodTxt);
+      if (new Set(rs).size !== rs.length) { broken++; problems.add('two players react identically'); }
+      rs.forEach((t: string) => note('reactions', t, 12));
+      STATE.match = null; STATE.screen = keep;
+      season.quickSimMatchToday(true);
+    } else { const d = STATE.calDay; season.advanceDay(true); const l = STATE.dayLog[d]; if (l?.note) { note('training notes', l.note, 12); if (process.env.DUMP) console.log(`  (day ${d} ${l.sess}) ${l.note}`); } }
+  }
+}
 const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
 console.log(`\n${lines.length} texts, ${PRESS_SITUATIONS.length} press situations, ${Object.keys(INBOX_TOPICS).length} letter topics. Lint problems: ${bad}`);
 console.log(`${seasons} seasons: ${questions} questions (${(questions / seasons).toFixed(1)}/season), letters ${(perSeasonMail / seasons).toFixed(1)}/season`);
 console.log(`same question within a season ${pct(repeatSeason, questions)}, within 8 conferences ${pct(repeatNear, questions)}; same letter within 12 letters ${pct(letterRepeatNear, letters)}; broken slots ${broken}`);
+for (const [k, v] of Object.entries(stat)) console.log(`${k}: ${v.n} shown, repeated soon ${pct(v.rep, v.n)}`);
 console.log('situations:', Object.entries(sitCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / seasons).toFixed(1)}`).join(', '));
 const never = PRESS_SITUATIONS.filter((s: any) => !sitCount[s.id]).map((s: any) => s.id);
 console.log('never seen (live-only, knockout or rare):', never.join(', ') || '-');
 if (process.env.SHOW) [...problems].slice(0, 25).forEach((x) => console.log('  !', x));
-const ok = bad === 0 && broken === 0 && repeatNear / questions < 0.02 && letterRepeatNear / letters < 0.02;
+const ok = bad === 0 && broken === 0 && repeatNear / questions < 0.02 && letterRepeatNear / letters < 0.02 && Object.values(stat).every((v) => v.rep / v.n < 0.05) && !process.exitCode;
 console.log(ok ? '\nPASS' : '\nFAIL');
 if (!ok) process.exit(1);

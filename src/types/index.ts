@@ -230,6 +230,8 @@ export interface NarrativeEvent {
 }
 export interface NarrativeState {
   tick: number;
+  /** Separate counters for frequent kinds of text (talks, training, chat). */
+  ticks?: Record<string, number>;
   /** Line id -> tick when it was last shown. */
   seen: Record<string, number>;
   events: NarrativeEvent[];
@@ -1006,6 +1008,9 @@ export interface LogEntry {
 export interface DayLogEntry {
   kind: 'train' | 'match' | 'bye';
   txt: string;
+  /** Training done that day and the assistant's note about it. */
+  sess?: TrainSessionId[];
+  note?: string;
   won?: boolean;
 }
 
@@ -1103,13 +1108,12 @@ export interface TalkDef {
 }
 
 export interface IndivTalkDef {
-  id: string;
+  id: 'ENC' | 'CHAL' | 'RELAX';
   idName: string;
   enName: string;
   delta: number;
   risky?: boolean;
   stam?: number;
-  noteId: string;
   noteEn: string;
 }
 
@@ -1119,6 +1123,8 @@ export interface TalkReaction {
   delta: number;
   moodTxt: string;
   cls: string;
+  /** Extra effect besides morale, e.g. stamina. */
+  extra?: string;
 }
 
 export interface TrainSessionDef {
@@ -1426,6 +1432,8 @@ export interface ActiveMatchState {
   games: GameResultRecord[];
   preTalkDone: boolean;
   preTalkId: string | null;
+  /** Wording of the talk options for this break (engine/teamTalk.ts). */
+  talkLines?: Record<string, string>;
   preTalkReactions: TalkReaction[];
   indivTalkUsed: boolean;
   interTalkDone: boolean;

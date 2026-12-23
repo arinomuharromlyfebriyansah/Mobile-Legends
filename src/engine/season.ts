@@ -605,11 +605,11 @@ export function advanceDay(silent = false): boolean {
   const [am, pm] = executeDayTraining(STATE.calDay, false);
   if (r) {
     simRoundMatches(r, null);
-    STATE.dayLog[STATE.calDay] = { kind: 'bye', txt: `BYE (${TRAIN_SESSIONS[am].icon}+${TRAIN_SESSIONS[pm].icon})` };
+    STATE.dayLog[STATE.calDay] = { ...STATE.dayLog[STATE.calDay], kind: 'bye', txt: 'BYE' };
   } else if (!silent) {
     STATE.logs.unshift({
       type: 'info',
-      text: `📅 ${fmtDay(STATE.calDay)}: ${TRAIN_SESSIONS[am].icon} ${L(TRAIN_SESSIONS[am].idName, TRAIN_SESSIONS[am].enName)} + ${TRAIN_SESSIONS[pm].icon} ${L(TRAIN_SESSIONS[pm].idName, TRAIN_SESSIONS[pm].enName)}`
+      text: `${fmtDay(STATE.calDay)}: ${L(TRAIN_SESSIONS[am].idName, TRAIN_SESSIONS[am].enName)}, ${L(TRAIN_SESSIONS[pm].idName, TRAIN_SESSIONS[pm].enName)}`
     });
   }
   STATE.calDay++;

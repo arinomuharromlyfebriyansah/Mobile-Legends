@@ -101,7 +101,7 @@ function renderPlayerList(cur: Player | null): string {
                 <span class="chat-player-meta">
                   <span class="tag purple">${L(PERSONALITY_INFO[trait].id, PERSONALITY_INFO[trait].en)}</span>
                   <span class="tag ${mb.cls}">${mb.txt}</span>
-                  ${canChatToday(p) ? '' : `<span class="tag">${L('Sudah ngobrol', 'Talked today')}</span>`}
+                  ${canChatToday(p) ? '' : `<span class="tag">${L('Sudah bicara', 'Talked today')}</span>`}
                 </span>
               </button>
             </li>
@@ -116,8 +116,8 @@ function renderThread(p: Player): string {
   const msgs = getPlayerChat(p.id);
   if (!msgs.length) {
     return renderTileEmpty(
-      L(`Belum ada obrolan dengan ${p.baseName}.`, `No conversation with ${p.baseName} yet.`),
-      L('Pilih topik dan nada bicara, lalu kirim pesan.', 'Pick a topic and tone, then send a message.')
+      L(`Belum pernah bicara berdua dengan ${p.baseName}.`, `No conversation with ${p.baseName} yet.`),
+      L('Pilih topik dan nada bicara. Kalimatnya bisa ditulis sendiri atau dibiarkan otomatis.', 'Pick a topic and tone, then send a message.')
     );
   }
   return `
@@ -133,7 +133,7 @@ function renderThread(p: Player): string {
             : '';
           const outCls = m.outcome === 'POSITIVE' ? 'green' : m.outcome === 'NEGATIVE' ? 'red' : '';
           const outLbl =
-            m.outcome === 'POSITIVE' ? L('Respons Positif', 'Positive') : m.outcome === 'NEGATIVE' ? L('Respons Negatif', 'Negative') : L('Netral', 'Neutral');
+            m.outcome === 'POSITIVE' ? L('Diterima baik', 'Positive') : m.outcome === 'NEGATIVE' ? L('Ditolak', 'Negative') : L('Netral', 'Neutral');
           return `
             <div class="chat-msg ${isMgr ? 'from-manager' : 'from-player'}">
               <div class="chat-msg-head">
@@ -177,17 +177,17 @@ export function renderChatTab(): string {
         ${TONES.map((t) => `<button type="button" class="opt-btn mini ${selTone === t ? 'active' : ''}" role="radio" aria-checked="${selTone === t}" data-action="chat-tone" data-tone="${t}">${L(TONE_INFO[t].id, TONE_INFO[t].en)}</button>`).join('')}
       </div>
       <label class="form-field">
-        <span class="lbl-sm">${L('Pesanmu (opsional — kosongkan untuk kalimat otomatis)', 'Your message (optional — leave empty for an auto line)')}</span>
+        <span class="lbl-sm">${L('Tulis sendiri, atau biarkan kosong untuk memakai kalimat ini', 'Write your own, or leave empty to use this line')}</span>
         <textarea id="chatDraftText" class="form-input chat-textarea" rows="2" maxlength="280" placeholder="${esc(getDefaultManagerLine(p, selTopic, selTone))}">${esc(draftText)}</textarea>
       </label>
       <button type="button" class="btn-primary btn-full" data-action="chat-send" ${can ? '' : 'disabled'}>
-        ${icon('message', 14)} ${can ? L(`Kirim ke ${p.baseName}`, `Send to ${p.baseName}`) : L('Sudah ngobrol hari ini — lanjutkan hari dulu', 'Already talked today — advance the day first')}
+        ${icon('message', 14)} ${can ? L(`Sampaikan kepada ${p.baseName}`, `Send to ${p.baseName}`) : L('Sudah bicara hari ini', 'Already talked today')}
       </button>
     </div>
   `;
 
   const threadTile = renderTile({
-    title: L(`Obrolan 4 Mata · ${p.baseName}`, `1-on-1 Chat · ${p.baseName}`),
+    title: L(`Bicara berdua dengan ${p.baseName}`, `1-on-1 with ${p.baseName}`),
     iconName: 'message',
     size: 'l',
     action: `<button type="button" class="btn-sm" data-action="dash-open-player" data-slot="${s.idx}">${icon('barChart', 12)} ${L('Profil', 'Profile')}</button>`,

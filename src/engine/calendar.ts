@@ -1,3 +1,4 @@
+import { trainingNote } from './trainingNotes';
 import type {
   CalendarRound,
   Familiarity,
@@ -189,7 +190,7 @@ export function executeDayTraining(d: number, morningOnly = false): [TrainSessio
   if (!morningOnly) {
     applyTrainingSlot(pm);
     overnightRecovery();
-    STATE.dayLog[d] = { kind: 'train', txt: `${TRAIN_SESSIONS[am].icon}+${TRAIN_SESSIONS[pm].icon}` };
+    STATE.dayLog[d] = { kind: 'train', txt: '', sess: [am, pm], note: trainingNote(d, am, pm) };
   }
   return [am, pm];
 }

@@ -17,10 +17,14 @@ import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
-import { HARSH_WORDS, MANAGER_LINES, RESPONSE_LINES, TOPIC_GROUP, TOPIC_INFO } from '../data/chatLines';
-import { fmtDay } from './calendar';
+import { HARSH_WORDS, MANAGER_LINES_EN, RESPONSE_LINES_EN, TOPIC_GROUP, TOPIC_INFO } from '../data/chatLines';
+import { COACH_LINES, PLAYER_REPLIES, SHARED_REPLIES } from '../data/text/chat';
+import { getDerbyInfo } from './boardEngine';
+import { fmtDay, getNextUserMatch } from './calendar';
+import { fillSlots, forget, lines, markSeen, missingSlots, peekText, pickText, recall, remember, type Choice, type Facts, type Slots } from './narrative';
+import { currentRuns } from './pressRoom';
 import { managerShortName } from './coachCarousel';
-import { adjustChemistry, pushInboxMessage } from './lockerRoom';
+import { adjustChemistry } from './lockerRoom';
 import { addMorale, addSharpness } from './team';
 
 const TRAITS: PersonalityTrait[] = [
@@ -115,17 +119,78 @@ export function canChatToday(p: Player): boolean {
   return p.lastChatKey !== chatKey();
 }
 
-function pick<T>(arr: T[]): T {
-  return arr[Math.floor(STATE.rng() * arr.length)] || arr[0];
-}
-
 function fill(text: string, p: Player): string {
   return text.replace(/\{name\}/g, p.baseName).replace(/\{coach\}/g, managerShortName(STATE.managerProfile));
 }
 
 export function getDefaultManagerLine(p: Player, topic: ChatTopic, tone: ChatTone): string {
-  const ln = MANAGER_LINES[topic][tone];
-  return fill(L(ln.id, ln.en), p);
+  const line = coachLine(p, topic, tone);
+  return L(line ? fillSlots(line.item, chatSlots(p)) : '', fill(MANAGER_LINES_EN[topic][tone], p));
+}
+
+/** A reminder that minutes were promised only makes sense once some matches have passed. */
+const PROMISE_DUE_DAYS = 6;
+
+function chatSlots(p: Player): Slots {
+  const next = getNextUserMatch(STATE.calDay);
+  return { nama: p.baseName, lawan: next && next.daysAway <= 7 ? next.opp.short : '' };
+}
+
+/** Everything a line may react to: form, role, results, and what was said to this player before. */
+function chatFacts(p: Player, topic: ChatTopic, tone: ChatTone): Facts {
+  const starter = STATE.roster.indexOf(p) < 5;
+  const form = recentForm(p);
+  const runs = currentRuns();
+  const next = getNextUserMatch(STATE.calDay);
+  const soon = next !== null && next.daysAway <= 7;
+  const past = getPlayerChat(p.id);
+  const said = past.filter((m) => m.from === 'MANAGER');
+  const answered = past.filter((m) => m.from === 'PLAYER');
+  const lastOutcome = answered[answered.length - 1]?.outcome;
+  const promise = recall('chatSoon', p.id);
+  const morale = p.morale ?? 70;
+  return {
+    topic,
+    tone,
+    group: TOPIC_GROUP[topic],
+    trait: ensurePersonality(p),
+    starter,
+    bench: !starter,
+    unhappy: Boolean(p.unhappy),
+    formHigh: form !== null && form >= 7.4,
+    formLow: form !== null && form < 6.4,
+    moraleLow: morale < 45,
+    tired: (p.stamina ?? 92) < 50 || (p.burnoutDays ?? 0) > 0,
+    young: (p.age ?? 20) <= 18,
+    senior: (p.age ?? 20) >= 25,
+    winStreak: runs.wins,
+    lossStreak: runs.losses,
+    lastWon: runs.wins > 0,
+    lastLost: runs.losses > 0,
+    hasNext: soon,
+    bigNext: soon && Boolean(getDerbyInfo(STATE.config.franchiseId, next.opp.id)),
+    again: said[said.length - 1]?.topic === topic,
+    lastBad: lastOutcome === 'NEGATIVE',
+    warm: getRapport(p) >= 65,
+    cold: getRapport(p) <= 35,
+    promised: Boolean(promise) && !starter && STATE.calDay - promise!.day >= PROMISE_DUE_DAYS,
+    kept: Boolean(promise) && starter,
+    backed: Boolean(recall('backed', p.id, 28)),
+    blamed: Boolean(recall('blame', undefined, 14))
+  };
+}
+
+function coachLine(p: Player, topic: ChatTopic, tone: ChatTone): Choice<string> | null {
+  return peekText(lines(`co.${topic}.${tone}`, COACH_LINES[topic][tone]), chatFacts(p, topic, tone), 'coach');
+}
+
+function replyLine(p: Player, facts: Facts, outcome: ChatOutcome): string {
+  const trait = ensurePersonality(p);
+  const group = TOPIC_GROUP[facts.topic as ChatTopic];
+  const slots = chatSlots(p);
+  const pool = [...lines(`rp.${trait}.${group}.${outcome}`, PLAYER_REPLIES[trait][group][outcome]), ...lines(`rp.ALL.${outcome}`, SHARED_REPLIES[outcome])];
+  const line = pickText(pool.filter((c) => !missingSlots(c.item, slots).length), facts, 'chat');
+  return line ? fillSlots(line.item, slots) : '';
 }
 
 export function detectHarshText(text: string): boolean {
@@ -168,7 +233,13 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
   let tone = toneIn;
   const harshTyped = typed ? detectHarshText(typed) : false;
   if (harshTyped) tone = 'HARSH';
+  // Facts are read before the talk changes morale or adds to the history
+  const facts = chatFacts(p, topic, tone);
   const managerText = typed || getDefaultManagerLine(p, topic, tone);
+  if (!typed) {
+    const used = coachLine(p, topic, tone);
+    if (used) markSeen(used.id, 'coach');
+  }
 
   // ---- score ----
   let score = TOPIC_BASE[topic] + (TOPIC_MOD[trait][topic] ?? 0) + TONE_MOD[trait][TONE_IDX[tone]];
@@ -241,18 +312,23 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
   if (wantsOut && score < -6 && !p.unhappy && STATE.rng() < 0.6) {
     p.unhappy = true;
     p.transferListed = true;
-    p.unhappyReason = L('Sakit hati setelah obrolan dengan pelatih — minta dijual!', 'Upset after a talk with the manager — wants to leave!');
+    p.unhappyReason = L('Percakapan terakhir dengan pelatih berakhir buruk. Dia meminta dijual.', 'Upset after a talk with the manager — wants to leave!');
     sendLetter('chat_clash', {
-category: 'MORALE', urgent: true, key: p.id,
-slots: { pemain: p.baseName }, chips: ['Masuk daftar transfer', `Hubungan ${p.rapport ?? 50}`],
- titleEn: `Locker Room Clash: ${p.baseName} Requests a Transfer`,
- bodyEn: `Your last talk with ${p.baseName} went badly. He is now transfer-listed at his own request. Try to repair it with a calm talk about his role & minutes.`
-});
+      category: 'MORALE',
+      urgent: true,
+      key: p.id,
+      slots: { pemain: p.baseName },
+      chips: ['Masuk daftar transfer', `Hubungan ${p.rapport ?? 50}`],
+      titleEn: `Locker Room Clash: ${p.baseName} Requests a Transfer`,
+      bodyEn: `Your last talk with ${p.baseName} went badly. He is now transfer-listed at his own request. Try to repair it with a calm talk about his role & minutes.`
+    });
   }
   p.lastChatKey = chatKey();
 
-  const line = pick(RESPONSE_LINES[trait][group][outcome]);
-  const replyText = fill(L(line.id, line.en), p);
+  const replyText = L(replyLine(p, facts, outcome), fill(RESPONSE_LINES_EN[trait][group][outcome][0], p));
+  // Minutes promised to a substitute are remembered; he brings them up when nothing happens
+  if (facts.kept) forget('chatSoon', p.id);
+  if (topic === 'REASSURE' && tone !== 'HARSH' && !typed && facts.bench && outcome !== 'NEGATIVE' && !recall('chatSoon', p.id)) remember('chatSoon', p.id);
 
   const parts: string[] = [];
   const fmt = (n: number) => (n > 0 ? `+${n}` : `${n}`);
@@ -261,14 +337,14 @@ slots: { pemain: p.baseName }, chips: ['Masuk daftar transfer', `Hubungan ${p.ra
   if (dChem) parts.push(`${L('Chemistry', 'Chemistry')} ${fmt(dChem)}`);
   if (dRapport) parts.push(`${L('Hubungan', 'Rapport')} ${fmt(dRapport)}`);
   if (resolved) parts.push(L('Keluhan selesai', 'Complaint resolved'));
-  if (p.unhappy && wantsOut && score < -6) parts.push(L('Minta transfer!', 'Transfer request!'));
+  if (p.unhappy && wantsOut && score < -6) parts.push(L('Meminta dijual', 'Transfer request'));
   const effectTxt = parts.join(' · ') || L('Tidak ada perubahan', 'No change');
 
   pushChat(p.id, { from: 'MANAGER', text: managerText, topic, tone });
   if (harshTyped && tone !== toneIn) {
     pushChat(p.id, {
       from: 'SYSTEM',
-      text: L('Kata-katamu terdengar kasar, jadi pesan ini dibaca sebagai nada Keras.', 'Your wording sounded insulting, so this message reads as Harsh.')
+      text: L('Pilihan kata itu terdengar menghina, sehingga pesannya diterima dengan nada keras.', 'Your wording sounded insulting, so this message reads as Harsh.')
     });
   }
   pushChat(p.id, { from: 'PLAYER', text: replyText, outcome, effectTxt });
@@ -276,7 +352,7 @@ slots: { pemain: p.baseName }, chips: ['Masuk daftar transfer', `Hubungan ${p.ra
   STATE.logs.unshift({
     type: outcome === 'NEGATIVE' ? 'loss' : outcome === 'POSITIVE' ? 'win' : 'info',
     text: L(
-      `Obrolan 4 mata dengan ${p.baseName} (${TOPIC_INFO[topic].id}): ${effectTxt}`,
+      `Bicara berdua dengan ${p.baseName} (${TOPIC_INFO[topic].id}): ${effectTxt}`,
       `1-on-1 chat with ${p.baseName} (${TOPIC_INFO[topic].en}): ${effectTxt}`
     )
   });

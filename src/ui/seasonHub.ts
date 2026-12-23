@@ -64,6 +64,7 @@ import {
   getWeekOfDay,
   setDayTraining
 } from '../engine/calendar';
+import { trainingEffects } from '../engine/trainingNotes';
 import { navigateToHubTab, openClubInfo } from '../engine/clubInfoEngine';
 import {
   calcCurrentMonthlyWageBillJt,
@@ -525,6 +526,16 @@ export function renderGameplanEditor(compact = false, activePhase: GamePhase | n
   `;
 }
 
+/** Latest training notes, newest first. They exist in Indonesian only. */
+function trainingDiary(max: number): { day: number; note: string; sess: TrainSessionId[] }[] {
+  if (getLang() !== 'id') return [];
+  return Object.entries(STATE.dayLog)
+    .map(([d, log]) => ({ day: Number(d), note: log.note ?? '', sess: log.sess ?? [] }))
+    .filter((n) => n.note)
+    .sort((a, b) => b.day - a.day)
+    .slice(0, max);
+}
+
 export function renderCalendarTab(): string {
   const w = STATE.calView;
   const startDay = w * 7;
@@ -609,8 +620,8 @@ export function renderCalendarTab(): string {
                     log
                       ? log.kind === 'match'
                         ? `<span class="${log.won ? 'txt-win' : 'txt-loss'} txt-bold">${stripEmoji(log.txt)}</span>`
-                        : stripEmoji(log.txt) || 'Done'
-                      : 'Done'
+                        : (log.sess ?? []).map((id) => `<div>${L(TRAIN_SESSIONS[id].idName, TRAIN_SESSIONS[id].enName)}</div>`).join('') || L('Selesai', 'Done')
+                      : L('Selesai', 'Done')
                   }
                 </div>
               `
@@ -643,7 +654,7 @@ export function renderCalendarTab(): string {
   });
 
   const guideTile = renderTile({
-    title: L('Panduan Efek Sesi Latihan', 'Training Session Effects'),
+    title: L('Isi setiap sesi latihan', 'What each session does'),
     iconName: 'fileText',
     size: 'full',
     body: `
@@ -652,7 +663,8 @@ export function renderCalendarTab(): string {
           (s) => `
           <div class="train-guide-item">
             <div class="train-guide-name">${stripEmoji(L(s.idName, s.enName))}</div>
-            <div class="train-guide-desc">${stripEmoji(L(s.idDesc, s.enDesc))}</div>
+            ${getLang() === 'id' ? `<div class="train-guide-desc">${s.idDesc}</div>` : ''}
+            <div class="train-guide-fx num">${trainingEffects(s.id).map((e) => `<span class="tag">${e}</span>`).join('')}</div>
           </div>
         `
         ).join('')}
@@ -660,9 +672,33 @@ export function renderCalendarTab(): string {
     `
   });
 
+  const notes = trainingDiary(5);
+  const diaryTile = notes.length
+    ? renderTile({
+        title: L('Catatan asisten pelatih', "Assistant's notes"),
+        iconName: 'message',
+        size: 'full',
+        body: `
+      <ul class="train-diary">
+        ${notes
+          .map(
+            (n) => `
+          <li>
+            <div class="train-diary-day">${fmtDay(n.day)}<span class="txt-muted">${n.sess.map((id) => L(TRAIN_SESSIONS[id].idName, TRAIN_SESSIONS[id].enName)).join(', ')}</span></div>
+            <p>${n.note}</p>
+          </li>
+        `
+          )
+          .join('')}
+      </ul>
+    `
+      })
+    : '';
+
   return `
     <div class="tile-grid">
       ${calendarTile}
+      ${diaryTile}
       ${guideTile}
     </div>
   `;
@@ -2181,6 +2217,8 @@ function renderOverviewDashboard(
   // 1. Next Match Tile (L — 8 col) — merges matchday/next opponent intel + training-day plan
   const targetOpp = todayMatch ? todayMatch.opp : nextMatch ? nextMatch.opp : null;
   const [amSess, pmSess] = getDayPlan(STATE.calDay);
+  const yesterday = trainingDiary(1).find((n) => n.day === STATE.calDay - 1);
+  const diaryLine = yesterday ? `<div class="nm-vod-note"><span class="txt-muted">${L('Catatan latihan kemarin:', '')}</span> ${yesterday.note}</div>` : '';
   const trainingLabel = `${L(TRAIN_SESSIONS[amSess].idName, TRAIN_SESSIONS[amSess].enName)} + ${L(TRAIN_SESSIONS[pmSess].idName, TRAIN_SESSIONS[pmSess].enName)}`;
 
   let nextMatchBody = '';
@@ -2250,6 +2288,7 @@ function renderOverviewDashboard(
             : L('Jadwalkan sesi VOD & Scouting (≥40%) di Kalender Latihan untuk membuka rencana Early–Late & Lord lawan.', 'Schedule VOD & Scouting (≥40%) in Training Calendar to reveal enemy Early–Late & Lord plans.')
         }
       </div>
+      ${diaryLine}
     `;
 
     nextMatchFooter = `

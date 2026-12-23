@@ -5790,3 +5790,70 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
   flex: 1;
   align-content: flex-start;
 }
+
+/* Player reactions in words: name and value on one line, what the coach sees below */
+.react-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+
+.react-note .match-react-val {
+  grid-row: 1;
+  grid-column: 2;
+  white-space: nowrap;
+}
+
+.react-text {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.train-guide-fx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.train-diary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.train-diary li {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 70ch);
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.train-diary li:last-child {
+  border-bottom: none;
+}
+
+.train-diary p {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.train-diary-day {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.train-diary-day .txt-muted {
+  font-weight: 400;
+}
+
+@media (max-width: 720px) {
+  .train-diary li {
+    grid-template-columns: 1fr;
+  }
+}

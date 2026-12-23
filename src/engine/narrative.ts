@@ -91,9 +91,28 @@ export function lastSeen(id: string): number {
   return ensureNarrative().seen[id] ?? 0;
 }
 
-export function markSeen(id: string): void {
+export function markSeen(id: string, channel?: string): void {
   const n = ensureNarrative();
-  n.seen[id] = ++n.tick;
+  if (!channel) {
+    n.seen[id] = ++n.tick;
+    return;
+  }
+  n.ticks ??= {};
+  n.ticks[channel] = (n.ticks[channel] ?? 0) + 1;
+  n.seen[id] = n.ticks[channel];
+}
+
+/** Splits 'conditions :: text' lines into choices. Cached: the data never changes. */
+const lineCache = new Map<string, Choice<string>[]>();
+export function lines(prefix: string, raw: string[]): Choice<string>[] {
+  const hit = lineCache.get(prefix);
+  if (hit) return hit;
+  const out = raw.map((l, i) => {
+    const at = l.indexOf(' :: ');
+    return at < 0 ? { id: `${prefix}.${i}`, item: l } : { id: `${prefix}.${i}`, when: l.slice(0, at), item: l.slice(at + 4) };
+  });
+  lineCache.set(prefix, out);
+  return out;
 }
 
 /** A line shown within this many picks (roughly ten conferences) counts as recent. */
@@ -102,20 +121,29 @@ const FRESH_AFTER = 160;
 /**
  * Most specific match first, among lines that have not been shown recently: a plainer line that is
  * new beats a precise one the player has just read. If everything is recent, the oldest wins.
+ *
+ * Kinds of text that appear far more often than interviews use their own `channel`, so they do not
+ * push the memory of what was asked and written out of date.
  */
-export function pickText<T>(pool: Choice<T>[], facts: Facts): Choice<T> | null {
+export function pickText<T>(pool: Choice<T>[], facts: Facts, channel?: string): Choice<T> | null {
+  const chosen = peekText(pool, facts, channel);
+  if (chosen) markSeen(chosen.id, channel);
+  return chosen;
+}
+
+/** The line pickText would return now, without marking it as shown (for previews). */
+export function peekText<T>(pool: Choice<T>[], facts: Facts, channel?: string): Choice<T> | null {
   const matches = pool.map((c) => ({ c, s: matchScore(c.when, facts) })).filter((x) => x.s >= 0);
   if (!matches.length) return null;
-  const now = ensureNarrative().tick;
+  const n = ensureNarrative();
+  const now = channel ? (n.ticks?.[channel] ?? 0) : n.tick;
   const unread = matches.filter((x) => lastSeen(x.c.id) === 0 || now - lastSeen(x.c.id) > FRESH_AFTER);
   const usable = unread.length ? unread : matches;
   const best = unread.length ? Math.max(...usable.map((x) => x.s)) : -1;
   const top = usable.filter((x) => x.s >= best).map((x) => x.c);
   const oldest = Math.min(...top.map((c) => lastSeen(c.id)));
   const fresh = top.filter((c) => lastSeen(c.id) === oldest);
-  const chosen = fresh[Math.floor(jitter(fresh[0].id) * fresh.length)] ?? fresh[0];
-  markSeen(chosen.id);
-  return chosen;
+  return fresh[Math.floor(jitter(`${channel ? `${channel}${now}` : ''}${fresh[0].id}`) * fresh.length)] ?? fresh[0];
 }
 
 /** Rotates through interchangeable wordings of the same thing. */
