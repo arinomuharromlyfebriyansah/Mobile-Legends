@@ -1,4 +1,5 @@
 import type { AttrKey, Player, PlayerAttributes, ScoutAssignment, ScoutPool, Team } from '../types';
+import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
@@ -201,15 +202,27 @@ function poolPlayers(pool: ScoutPool): Player[] {
 
 function postScoutReport(p: Player): void {
   const v = scoutView(p);
-  const verdictId =
-    v.pa.est >= 90 ? 'Calon bintang masa depan — rekomendasi kuat!' : v.ovr.est >= 85 ? 'Siap main di MPL sekarang.' : v.pa.est >= 84 ? 'Prospek menarik untuk dikembangkan.' : 'Belum sesuai standar tim utama.';
   const verdictEn =
-    v.pa.est >= 90 ? 'Future star — strong recommendation!' : v.ovr.est >= 85 ? 'Ready for MPL right now.' : v.pa.est >= 84 ? 'Interesting development prospect.' : 'Not first-team standard yet.';
-  pushInboxMessage({
+    v.pa.est >= 90
+      ? 'Future star — strong recommendation!'
+      : v.ovr.est >= 85
+        ? 'Ready for MPL right now.'
+        : v.pa.est >= 84
+          ? 'Interesting development prospect.'
+          : 'Not first-team standard yet.';
+  sendLetter('scout_report', {
     category: 'SCOUT',
-    titleId: `🔎 Laporan Scout: ${p.baseName} (${p.role}, ${p.orgName})`,
-    titleEn: `🔎 Scout Report: ${p.baseName} (${p.role}, ${p.orgName})`,
-    bodyId: `Perkiraan OVR ${fmtScoutRange(v.ovr)}, potensi ${fmtScoutRange(v.pa)}, usia ${p.age ?? 20}. Sikap: ${professionalismHint(p)}. ${verdictId}`,
+    key: p.id,
+    facts: { verdict: v.pa.est >= 90 ? 'STAR' : v.ovr.est >= 85 ? 'READY' : v.pa.est >= 84 ? 'PROSPECT' : 'NO' },
+    slots: { pemain: p.baseName },
+    chips: [
+      `${p.role}, ${p.orgName}`,
+      `Usia ${p.age ?? 20}`,
+      `OVR ${fmtScoutRange(v.ovr)}`,
+      `Potensi ${fmtScoutRange(v.pa)}`,
+      `Sikap: ${professionalismHint(p)}`
+    ],
+    titleEn: `Scout Report: ${p.baseName} (${p.role}, ${p.orgName})`,
     bodyEn: `Estimated OVR ${fmtScoutRange(v.ovr)}, potential ${fmtScoutRange(v.pa)}, age ${p.age ?? 20}. Attitude: ${professionalismHint(p)}. ${verdictEn}`
   });
 }

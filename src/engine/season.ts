@@ -102,6 +102,9 @@ import {
 } from './team';
 import { initOffSeasonWindow, returnLoanPlayer } from './transferEngine';
 import { startSeasonStaff } from './staff';
+import { sendLetter } from './inboxVoice';
+import { nerfedSignature } from './pressRoom';
+import { resetNarrative } from './narrative';
 import { leagueHeadlines, onUserSeriesResult, settleMediaSeason } from './media';
 
 export function createDefaultManagerProfile(): ManagerProfile {
@@ -143,6 +146,9 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   STATE.managerCareer.reputation = BACKGROUND_INFO[mgr.background].rep;
   STATE.managerProfile = mgr;
   STATE.playerChats = {};
+  STATE.media = null;
+  STATE.matchLog = [];
+  resetNarrative();
   STATE.chatSelectedId = null;
   STATE.roster = roster.map((p) => initPlayerDyn(p));
   // Real S18 coach assignments, then the user replaces this club's coach -> domino chain.
@@ -191,13 +197,12 @@ export function acceptManagerJob(clubOrgId: string): void {
   initBoardForClub(club.orgId, false);
   initOffSeasonWindow(Math.max(18, STATE.seasonNum - 1), STATE.seasonNum);
 
-  pushInboxMessage({
-    category: 'BOARD',
-    titleId: `🤝 Resmi Melatih ${club.name} (Season ${STATE.seasonNum})!`,
-    titleEn: `🤝 Appointed Head Manager of ${club.name} (Season ${STATE.seasonNum})!`,
-    bodyId: `Selamat datang di ${club.name}! Manajemen memberimu Transfer Budget penuh untuk membangun skuad di Bursa Transfer Off-Season (6 Hari). Target: ${club.expectationId}.`,
-    bodyEn: `Welcome to ${club.name}! The Board handed you full Transfer Budget control for the 6-Day Off-Season Window. Target: ${club.expectationEn}.`
-  });
+  sendLetter('board_welcome', {
+category: 'BOARD',
+slots: { tim: club.name, target: club.expectationId.charAt(0).toLowerCase() + club.expectationId.slice(1) }, chips: ['Bursa transfer: 6 hari'],
+ titleEn: `Appointed Head Manager of ${club.name} (Season ${STATE.seasonNum})!`,
+ bodyEn: `Welcome to ${club.name}! The Board handed you full Transfer Budget control for the 6-Day Off-Season Window. Target: ${club.expectationEn}.`
+});
 
   STATE.screen = 'OFFSEASON';
   void autoSaveCareer();
@@ -316,22 +321,21 @@ export function launchSeason(): void {
   if (STATE.config.gameType === 'CAREER_S18') postPendingCarouselNews();
   const buffNames = patch.buffedIds.slice(0, 4).map((id) => getHeroById(id)?.name || id).join(', ');
   const nerfNames = patch.nerfedIds.slice(0, 4).map((id) => getHeroById(id)?.name || id).join(', ');
+  const nerfHit = nerfedSignature();
   initPreSeasonCup(STATE.seasonNum || 18);
   initMdlLeague(STATE.seasonNum || 18);
-  pushInboxMessage({
-    category: 'PATCH',
-    titleId: `🧪 ${patch.version} Resmi Rilis: ${patch.titleId}`,
-    titleEn: `🧪 ${patch.version} Patch Notes: ${patch.titleEn}`,
-    bodyId: `${patch.summaryId} Hero Buff: ${patch.buffedIds.map((id) => getHeroById(id)?.name || id).join(', ')}. Hero Nerf: ${patch.nerfedIds.map((id) => getHeroById(id)?.name || id).join(', ')}.`,
-    bodyEn: `${patch.summaryEn} Buffed: ${patch.buffedIds.map((id) => getHeroById(id)?.name || id).join(', ')}. Nerfed: ${patch.nerfedIds.map((id) => getHeroById(id)?.name || id).join(', ')}.`
-  });
-  pushInboxMessage({
-    category: 'COMPETITION',
-    titleId: `🏆 Pre-Season Invitational Cup & MDL S${(STATE.seasonNum || 18) - 4} Dimulai!`,
-    titleEn: `🏆 Pre-Season Invitational Cup & Parallel MDL Begin!`,
-    bodyId: `Gunakan Week 0 Pra-Musim untuk memainkan Pre-Season Cup (Live atau Quick Sim) demi membangun Team Chemistry sebelum MPL ID Week 1. Liga MDL Indonesia (16 tim) juga akan berjalan paralel setiap minggu untuk scouting wonderkid!`,
-    bodyEn: `Use Week 0 Pre-Season to play the Pre-Season Cup (Live or Quick Sim) to build Team Chemistry before MPL ID Week 1. Parallel MDL Indonesia (16 teams) will also run every week for wonderkid scouting!`
-  });
+  sendLetter('patch', {
+category: 'PATCH',
+facts: { nerfed: Boolean(nerfHit) }, slots: { versi: patch.version, namaPatch: patch.titleId, ringkas: patch.summaryId, heroNerf: nerfHit?.hero ?? '', pemilikHero: nerfHit?.owner ?? '' }, details: [`Diperkuat: ${patch.buffedIds.map((id) => getHeroById(id)?.name || id).join(', ')}`, `Dilemahkan: ${patch.nerfedIds.map((id) => getHeroById(id)?.name || id).join(', ')}`],
+ titleEn: `${patch.version} Patch Notes: ${patch.titleEn}`,
+ bodyEn: `${patch.summaryEn} Buffed: ${patch.buffedIds.map((id) => getHeroById(id)?.name || id).join(', ')}. Nerfed: ${patch.nerfedIds.map((id) => getHeroById(id)?.name || id).join(', ')}.`
+});
+  sendLetter('cup_start', {
+category: 'COMPETITION',
+chips: ['Chemistry dan morale bertambah'],
+ titleEn: `Pre-Season Invitational Cup & Parallel MDL Begin!`,
+ bodyEn: `Use Week 0 Pre-Season to play the Pre-Season Cup (Live or Quick Sim) to build Team Chemistry before MPL ID Week 1. Parallel MDL Indonesia (16 teams) will also run every week for wonderkid scouting!`
+});
   STATE.logs = [
     {
       type: 'coach',
@@ -948,13 +952,12 @@ export function initInternational(): void {
     gf: null,
     champion: null
   };
-  pushInboxMessage({
-    category: 'COMPETITION',
-    titleId: `🌍 Lolos ke ${evInfo.eventName}!`,
-    titleEn: `🌍 Qualified for ${evInfo.eventName}!`,
-    bodyId: `${po.champion.name} & ${po.runnerUp.name} resmi mewakili Indonesia di panggung ${evInfo.eventName} melawan juara PH, MY, EECA, dan MENA!`,
-    bodyEn: `${po.champion.name} & ${po.runnerUp.name} officially represent Indonesia at ${evInfo.eventName} against top PH, MY, EECA, and MENA champions!`
-  });
+  sendLetter('intl_qualified', {
+category: 'COMPETITION',
+facts: { userIn: po.champion.isUser || po.runnerUp.isUser }, slots: { tim: STATE.config.teamName, ajang: evInfo.eventName, juara: po.champion.name, runner: po.runnerUp.name },
+ titleEn: `Qualified for ${evInfo.eventName}!`,
+ bodyEn: `${po.champion.name} & ${po.runnerUp.name} officially represent Indonesia at ${evInfo.eventName} against top PH, MY, EECA, and MENA champions!`
+});
   STATE.prepDone = {};
   STATE.roster.forEach((p) => {
     if (p) {
@@ -1140,13 +1143,12 @@ export function finalizeSeason(playedIntl: boolean): void {
     intlEventName: evInfo.eventName,
     mvpName: awards.regSeasonMvp.name
   });
-  pushInboxMessage({
-    category: 'COMPETITION',
-    titleId: `🏅 Penghargaan Akhir Musim MPL ID S${STATE.seasonNum}`,
-    titleEn: `🏅 MPL ID S${STATE.seasonNum} End-of-Season Awards`,
-    bodyId: `MVP Reguler: ${awards.regSeasonMvp.name} (${awards.regSeasonMvp.club}) | Finals MVP: ${awards.finalsMvp.name} | Rookie: ${awards.rookieOfSeason.name} | Best Coach: ${awards.bestCoach.name}.`,
-    bodyEn: `Regular MVP: ${awards.regSeasonMvp.name} (${awards.regSeasonMvp.club}) | Finals MVP: ${awards.finalsMvp.name} | Rookie: ${awards.rookieOfSeason.name} | Best Coach: ${awards.bestCoach.name}.`
-  });
+  sendLetter('awards', {
+category: 'COMPETITION',
+details: [`MVP musim reguler: ${awards.regSeasonMvp.name} (${awards.regSeasonMvp.club})`, `MVP final: ${awards.finalsMvp.name}`, `Pendatang baru terbaik: ${awards.rookieOfSeason.name}`, `Pelatih terbaik: ${awards.bestCoach.name}`],
+ titleEn: `MPL ID S${STATE.seasonNum} End-of-Season Awards`,
+ bodyEn: `Regular MVP: ${awards.regSeasonMvp.name} (${awards.regSeasonMvp.club}) | Finals MVP: ${awards.finalsMvp.name} | Rookie: ${awards.rookieOfSeason.name} | Best Coach: ${awards.bestCoach.name}.`
+});
 
   STATE.summary = {
     userTeam,

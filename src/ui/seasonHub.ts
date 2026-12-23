@@ -1726,7 +1726,7 @@ export function renderInboxTab(): string {
                     <span class="inbox-mini-dot ${dotCls}" aria-hidden="true"></span>
                     <span class="inbox-row-content">
                       <span class="inbox-row-top">
-                        <span class="inbox-row-cat">${L(catId, catEn)}</span>
+                        <span class="inbox-row-cat">${msg.from ?? L(catId, catEn)}</span>
                         <span class="inbox-row-day num">${msg.dayLabel}</span>
                       </span>
                       <span class="inbox-row-title">${stripEmoji(L(msg.titleId, msg.titleEn))}</span>
@@ -1748,8 +1748,10 @@ export function renderInboxTab(): string {
                   <span class="inbox-detail-day num">${activeMsg.dayLabel}</span>
                 </div>
                 <h2 class="inbox-detail-title">${stripEmoji(L(activeMsg.titleId, activeMsg.titleEn))}</h2>
+                ${activeMsg.from ? `<p class="inbox-detail-from">${L('Dari', 'From')} ${activeMsg.from}</p>` : ''}
               </header>
               <div class="inbox-detail-body">${stripEmoji(L(activeMsg.bodyId, activeMsg.bodyEn))}</div>
+              ${activeMsg.chips?.length && getLang() === 'id' ? `<ul class="inbox-chips" aria-label="Data terkait">${activeMsg.chips.map((c) => `<li class="num">${c}</li>`).join('')}</ul>` : ''}
               ${
                 ctxLink
                   ? `

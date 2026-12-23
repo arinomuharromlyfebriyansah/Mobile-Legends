@@ -1,11 +1,7 @@
-import type {
-  BoardObjective,
-  BoardState,
-  JobMarketOffer,
-  JobMarketState,
-  ManagerCareerState,
-  MatchContext
-} from '../types';
+import type { BoardObjective, BoardState, JobMarketOffer, JobMarketState, ManagerCareerState, MatchContext } from '../types';
+import { sendLetter } from './inboxVoice';
+import { numberWord } from './narrative';
+import { currentRuns } from './pressRoom';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
@@ -29,9 +25,7 @@ const RIVALRY_PAIRS: { a: string; b: string; info: DerbyInfo }[] = [
 ];
 
 export function getDerbyInfo(orgA: string, orgB: string): DerbyInfo | null {
-  const found = RIVALRY_PAIRS.find(
-    (p) => (p.a === orgA && p.b === orgB) || (p.a === orgB && p.b === orgA)
-  );
+  const found = RIVALRY_PAIRS.find((p) => (p.a === orgA && p.b === orgB) || (p.a === orgB && p.b === orgA));
   return found ? found.info : null;
 }
 
@@ -167,12 +161,14 @@ export function adjustBoardConfidence(delta: number, noteId: string, noteEn: str
   if (b.logs.length > 35) b.logs.pop();
 
   if (b.confidence <= 25 && prev > 25) {
-    pushInboxMessage({
+    const runs = currentRuns();
+    sendLetter('board_warning', {
       category: 'BOARD',
       urgent: true,
-      titleId: `⚠️ Peringatan Keras Board: Posisimu Di Ujung Tanduk (${b.confidence}/100)!`,
-      titleEn: `⚠️ Board Warning: Your Job Is On The Line (${b.confidence}/100)!`,
-      bodyId: `Kepercayaan manajemen ${STATE.config.teamName} merosot ke ${b.confidence}/100! Jika kepercayaan turun ke ≤ 10 saat evaluasi akhir musim, kontrakmu akan diputus (Sacked). Segera perbaiki performa tim!`,
+      facts: { lossStreak: runs.losses },
+      slots: { kalahBeruntun: numberWord(runs.losses) },
+      chips: [`Kepercayaan ${b.confidence}/100`, 'Kontrak diputus bila 10 atau kurang di akhir musim'],
+      titleEn: `Board Warning: Your Job Is On The Line (${b.confidence}/100)!`,
       bodyEn: `${STATE.config.teamName} Board confidence fell to ${b.confidence}/100! If confidence hits ≤ 10 at end-of-season review, you will be SACKED. Turn results around immediately!`
     });
   }
@@ -200,14 +196,7 @@ export function refreshLiveBoardObjectives(userRank: number): void {
   }
 }
 
-export function recordBoardMatchReaction(
-  oppId: string,
-  oppName: string,
-  won: boolean,
-  context: MatchContext,
-  userRank: number,
-  userStreak: number
-): void {
+export function recordBoardMatchReaction(oppId: string, oppName: string, won: boolean, context: MatchContext, userRank: number, userStreak: number): void {
   if (STATE.config.gameType !== 'CAREER_S18') return;
   const b = ensureBoardState();
   const derby = context === 'REGULAR' || context === 'PLAYOFF' ? getDerbyInfo(STATE.config.franchiseId, oppId) : null;
@@ -217,14 +206,16 @@ export function recordBoardMatchReaction(
       b.derbyWins++;
       adjustBoardConfidence(
         10,
-        `${derby.icon} MENANG ${derby.nameId}! Fans & manajemen euforia (+10).`,
+        `${derby.icon} MENANG ${derby.nameId}! Fans dan manajemen gembira (+10).`,
         `${derby.icon} WON ${derby.nameEn}! Fans & Board ecstatic (+10).`
       );
-      pushInboxMessage({
+      sendLetter('board_derby_win', {
         category: 'BOARD',
-        titleId: `${derby.icon} Board Puas: Kemenangan Besar di ${derby.nameId}!`,
-        titleEn: `${derby.icon} Board Delighted: Huge ${derby.nameEn} Victory!`,
-        bodyId: `Mengalahkan rival abadi ${oppName} mengangkat pamor klub dan menaikkan kepercayaan manajemen menjadi ${b.confidence}/100!`,
+        key: oppId,
+        facts: { boardLow: b.confidence < 45 },
+        slots: { lawan: oppName },
+        chips: [`Kepercayaan ${b.confidence}/100`, '+10'],
+        titleEn: `Board Delighted: Huge ${derby.nameEn} Victory!`,
         bodyEn: `Beating fierce rivals ${oppName} boosted club pride and lifted Board Confidence to ${b.confidence}/100!`
       });
     } else {
@@ -234,12 +225,13 @@ export function recordBoardMatchReaction(
         `${derby.icon} KALAH ${derby.nameId} vs ${oppName} — tekanan publik meningkat (-9).`,
         `${derby.icon} LOST ${derby.nameEn} vs ${oppName} — fan backlash (-9).`
       );
-      pushInboxMessage({
+      sendLetter('board_derby_loss', {
         category: 'BOARD',
         urgent: b.confidence <= 35,
-        titleId: `${derby.icon} Board Kecewa: Kekalahan di ${derby.nameId}`,
-        titleEn: `${derby.icon} Board Disappointed: ${derby.nameEn} Defeat`,
-        bodyId: `Kekalahan dari rival ${oppName} memicu kritik keras fans. Kepercayaan manajemen kini ${b.confidence}/100.`,
+        key: oppId,
+        slots: { lawan: oppName },
+        chips: [`Kepercayaan ${b.confidence}/100`, '−9'],
+        titleEn: `Board Disappointed: ${derby.nameEn} Defeat`,
         bodyEn: `Losing to rivals ${oppName} drew heavy fan criticism. Board Confidence is now ${b.confidence}/100.`
       });
     }
@@ -250,18 +242,10 @@ export function recordBoardMatchReaction(
   if (context === 'REGULAR') {
     if (won) {
       const bonus = userStreak >= 4 ? 3 : 2;
-      adjustBoardConfidence(
-        bonus,
-        `Kemenangan MPL vs ${oppName} (Peringkat #${userRank}).`,
-        `MPL victory vs ${oppName} (Rank #${userRank}).`
-      );
+      adjustBoardConfidence(bonus, `Kemenangan MPL vs ${oppName} (Peringkat #${userRank}).`, `MPL victory vs ${oppName} (Rank #${userRank}).`);
     } else {
       const pen = userRank >= 8 ? -4 : -2;
-      adjustBoardConfidence(
-        pen,
-        `Kekalahan MPL vs ${oppName} (Peringkat #${userRank}).`,
-        `MPL defeat vs ${oppName} (Rank #${userRank}).`
-      );
+      adjustBoardConfidence(pen, `Kekalahan MPL vs ${oppName} (Peringkat #${userRank}).`, `MPL defeat vs ${oppName} (Rank #${userRank}).`);
     }
   } else if (context === 'PLAYOFF') {
     adjustBoardConfidence(
@@ -378,20 +362,19 @@ export function evaluateEndOfSeasonBoard(params: {
         ? `Failed mandatory Board objectives for 2 consecutive seasons at ${club.name}.`
         : `Board confidence plummeted to ${b.confidence}/100 after a disappointing Season ${STATE.seasonNum}.`;
 
-    pushInboxMessage({
+    sendLetter('board_sacked', {
       category: 'BOARD',
       urgent: true,
-      titleId: `🚨 PEMECATAN RESMI: ${club.name} Memutus Kontrakmu!`,
-      titleEn: `🚨 SACKED: ${club.name} Terminated Your Contract!`,
-      bodyId: `${b.sackReasonId} Namun kariermu BELUM berakhir — masuk ke Bursa Lowongan Pelatih (Manager Job Market) untuk melatih klub MPL ID lain dan buktikan kualitasmu!`,
+      slots: { tim: club.name },
+      chips: [b.sackReasonId ?? '', 'Bursa lowongan pelatih terbuka'],
+      titleEn: `SACKED: ${club.name} Terminated Your Contract!`,
       bodyEn: `${b.sackReasonEn} Your career is NOT over — enter the Manager Job Market to interview with another MPL ID franchise and rebuild your legacy!`
     });
   } else {
-    pushInboxMessage({
+    sendLetter(mandatoryMet ? 'board_review_good' : 'board_review_bad', {
       category: 'BOARD',
-      titleId: `🏛️ Evaluasi Akhir Musim Board ${club.short}: ${mandatoryMet ? 'Target Tercapai!' : 'Peringatan!'}`,
-      titleEn: `🏛️ ${club.short} End-of-Season Board Review: ${mandatoryMet ? 'Target Met!' : 'Warning!'}`,
-      bodyId: `Kepercayaan Board: ${b.confidence}/100. ${mandatoryMet ? 'Manajemen puas dan mendukung penuh rencanamu di Bursa Transfer Off-Season!' : 'Target wajib gagal musim ini — satu kegagalan lagi dapat berujung pemecatan!'}`,
+      chips: [`Kepercayaan ${b.confidence}/100`, mandatoryMet ? 'Target wajib tercapai' : 'Target wajib gagal'],
+      titleEn: `${club.short} End-of-Season Board Review: ${mandatoryMet ? 'Target Met!' : 'Warning!'}`,
       bodyEn: `Board Confidence: ${b.confidence}/100. ${mandatoryMet ? 'The Board backs your plans heading into the Off-Season Transfer Window!' : 'Mandatory objective failed this season — another failure risks sacking!'}`
     });
   }

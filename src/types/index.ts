@@ -220,17 +220,36 @@ export interface HeroDraftEvaluation {
   phaseEdge: HeroPowerCurve;
 }
 
+/** Text memory: what has been said and what later lines may refer back to (engine/narrative.ts) */
+export interface NarrativeEvent {
+  type: string;
+  key: string;
+  value: number;
+  season: number;
+  day: number;
+}
+export interface NarrativeState {
+  tick: number;
+  /** Line id -> tick when it was last shown. */
+  seen: Record<string, number>;
+  events: NarrativeEvent[];
+}
+
 /** Narrative & media (engine/media.ts) */
 export interface PressAnswer {
   id: string;
   textId: string;
   textEn: string;
+  /** Stored when chosen, so later questions can bring it up again. */
+  remember?: { type: string; key?: string; value?: number };
   eff: { squad?: number; player?: number; fans?: number; media?: number; board?: number; mindGames?: boolean };
 }
 export interface PressQuestion {
   id: string;
   textId: string;
   textEn: string;
+  /** Fictional reporter who asks it, e.g. "Dita, Arena Siar". */
+  reporter?: string;
   /** Player the question is about (for per-player effects). */
   playerId?: string;
   answers: PressAnswer[];
@@ -568,6 +587,10 @@ export interface InboxMessage {
   bodyEn: string;
   read: boolean;
   urgent?: boolean;
+  /** Who wrote it (Indonesian label). */
+  from?: string;
+  /** Numbers and gameplay effects, shown apart from the message itself. */
+  chips?: string[];
 }
 
 export interface MdlTeamStanding {
@@ -1500,6 +1523,7 @@ export interface GameState {
   /** Per-game log of the user's matches for post-match analysis. */
   matchLog: MatchLogEntry[];
   media: MediaState | null;
+  narrative: NarrativeState | null;
   inbox: InboxMessage[];
   inboxFilter: InboxCategory;
   mdlLeague: MdlLeagueState | null;

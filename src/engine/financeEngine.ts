@@ -1,4 +1,5 @@
 import type { ClubFinanceState, FinanceLedgerEntry, Player, SquadRoleType } from '../types';
+import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
@@ -267,13 +268,12 @@ export function settleEndOfSeasonFinances(regularRank: number): {
   fin.transferBudgetJt = Math.max(500, Math.min(Math.max(1200, fin.balanceJt), fin.transferBudgetJt + boostFromProfit));
 
   const netJt = mplPrizeJt + intl.amountJt - wages6MoJt - upkeepJt;
-  pushInboxMessage({
-    category: 'TRANSFER',
-    titleId: `💰 Laporan Keuangan Akhir Musim S${STATE.seasonNum}`,
-    titleEn: `💰 Season ${STATE.seasonNum} Financial Settlement`,
-    bodyId: `Hadiah MPL (#${finalRank}): ${fmtJt(mplPrizeJt)}${intl.amountJt ? ` + Global: ${fmtJt(intl.amountJt)}` : ''} | Pengeluaran Gaji 6 bln & Operasional: -${fmtJt(wages6MoJt + upkeepJt)}. Saldo Kas: ${fmtJt(fin.balanceJt)} | Budget Transfer Off-Season: ${fmtJt(fin.transferBudgetJt)}.`,
-    bodyEn: `MPL Prize (#${finalRank}): ${fmtJt(mplPrizeJt)}${intl.amountJt ? ` + Global: ${fmtJt(intl.amountJt)}` : ''} | 6-Mo Wages & Upkeep: -${fmtJt(wages6MoJt + upkeepJt)}. Club Balance: ${fmtJt(fin.balanceJt)} | Off-Season Transfer Budget: ${fmtJt(fin.transferBudgetJt)}.`
-  });
+  sendLetter('season_accounts', {
+category: 'TRANSFER',
+facts: { profit: netJt >= 0 }, details: [`Hadiah MPL (posisi ${finalRank}): ${fmtJt(mplPrizeJt)}`, ...(intl.amountJt ? [`Hadiah internasional: ${fmtJt(intl.amountJt)}`] : []), `Gaji dan operasional: −${fmtJt(wages6MoJt + upkeepJt)}`, `Saldo kas: ${fmtJt(fin.balanceJt)}`, `Anggaran transfer: ${fmtJt(fin.transferBudgetJt)}`],
+ titleEn: `Season ${STATE.seasonNum} Financial Settlement`,
+ bodyEn: `MPL Prize (#${finalRank}): ${fmtJt(mplPrizeJt)}${intl.amountJt ? ` + Global: ${fmtJt(intl.amountJt)}` : ''} | 6-Mo Wages & Upkeep: -${fmtJt(wages6MoJt + upkeepJt)}. Club Balance: ${fmtJt(fin.balanceJt)} | Off-Season Transfer Budget: ${fmtJt(fin.transferBudgetJt)}.`
+});
 
   return { mplPrizeJt, intlPrizeJt: intl.amountJt, wages6MoJt, upkeepJt, netJt };
 }
@@ -339,13 +339,12 @@ export function renewPlayerContract(
     `Contract Renewal Bonus: ${p.baseName} (${len} Seasons)`,
     false
   );
-  pushInboxMessage({
-    category: 'TRANSFER',
-    titleId: `✍️ Kontrak Diperpanjang: ${p.baseName} (${len} Musim)`,
-    titleEn: `✍️ Contract Renewed: ${p.baseName} (${len} Seasons)`,
-    bodyId: `${p.baseName} menandatangani kontrak baru ${fmtJt(wageJt)}/bln selama ${len} musim (Peran: ${squadRole}, Bonus: ${fmtJt(signingBonusJt)}). Morale pemain meningkat!`,
-    bodyEn: `${p.baseName} signed a new ${len}-season contract at ${fmtJt(wageJt)}/mo (Role: ${squadRole}, Bonus: ${fmtJt(signingBonusJt)}). Player morale boosted!`
-  });
+  sendLetter('contract_renewed', {
+category: 'TRANSFER',
+slots: { pemain: p.baseName }, chips: [`${fmtJt(wageJt)}/bulan`, `${len} musim`, `Peran: ${squadRole}`, `Bonus ${fmtJt(signingBonusJt)}`, 'Morale naik'],
+ titleEn: `Contract Renewed: ${p.baseName} (${len} Seasons)`,
+ bodyEn: `${p.baseName} signed a new ${len}-season contract at ${fmtJt(wageJt)}/mo (Role: ${squadRole}, Bonus: ${fmtJt(signingBonusJt)}). Player morale boosted!`
+});
   requestRender();
   return {
     ok: true,

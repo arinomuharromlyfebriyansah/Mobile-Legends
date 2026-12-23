@@ -1,3 +1,4 @@
+import { sendLetter } from './inboxVoice';
 import { getClubHeadCoach } from './coachCarousel';
 import type {
   MdlBracketMatch,
@@ -63,9 +64,7 @@ export function initMdlLeague(seasonNum: number): MdlLeagueState {
   const teams: MdlTeamStanding[] = [
     ...MDL_CLUBS.map((mc) => {
       const roster = mdlPlayers.filter((p) => p.clubId === mc.id);
-      const avg = roster.length
-        ? roster.reduce((a, p) => a + p.rating, 0) / roster.length
-        : 72 + rng() * 3;
+      const avg = roster.length ? roster.reduce((a, p) => a + p.rating, 0) / roster.length : 72 + rng() * 3;
       return {
         id: mc.id,
         name: mc.name,
@@ -138,12 +137,7 @@ export function getSortedMdlStandings(mdl: MdlLeagueState): MdlTeamStanding[] {
   });
 }
 
-function simMdlSeries(
-  a: MdlTeamStanding,
-  b: MdlTeamStanding,
-  bo: 3 | 5,
-  mdl: MdlLeagueState
-): { scoreA: number; scoreB: number; winner: MdlTeamStanding } {
+function simMdlSeries(a: MdlTeamStanding, b: MdlTeamStanding, bo: 3 | 5, mdl: MdlLeagueState): { scoreA: number; scoreB: number; winner: MdlTeamStanding } {
   const rng = STATE.rng;
   const need = Math.ceil(bo / 2);
   let sa = 0;
@@ -163,11 +157,7 @@ function simMdlSeries(
     let mvpIdx = -1;
     let bestR = -1;
     squad.forEach((ps, idx) => {
-      const perf = clamp(
-        6.5 + (ps.ovr - 71) * 0.14 + (won ? 0.65 : -0.45) + (rng() - 0.45) * 1.4,
-        5.0,
-        9.8
-      );
+      const perf = clamp(6.5 + (ps.ovr - 71) * 0.14 + (won ? 0.65 : -0.45) + (rng() - 0.45) * 1.4, 5.0, 9.8);
       const prevTotal = ps.avgRating * ps.games;
       ps.games += gCount;
       if (won) ps.wins += won ? (tm.id === a.id ? sa : sb) : 0;
@@ -232,15 +222,13 @@ export function simMdlWeek(weekNum: number): void {
       mdl.phase = 'PLAYOFFS';
 
       // Send MDL Scout Spotlight Alert to Inbox
-      const topScout = [...mdl.playerStats]
-        .filter((ps) => ps.games > 0)
-        .sort((a, b) => b.avgRating - a.avgRating || b.mvps - a.mvps)[0];
+      const topScout = [...mdl.playerStats].filter((ps) => ps.games > 0).sort((a, b) => b.avgRating - a.avgRating || b.mvps - a.mvps)[0];
       if (topScout) {
-        pushInboxMessage({
+        sendLetter('mdl_spotlight', {
           category: 'SCOUT',
-          titleId: `🔍 Laporan Scout MDL: ${topScout.name} (${topScout.clubShort}) Menggila!`,
-          titleEn: `🔍 MDL Scout Report: ${topScout.name} (${topScout.clubShort}) On Fire!`,
-          bodyId: `Fase Swiss MDL Indonesia S${mdl.seasonNum - 4} selesai! ${topScout.name} (${topScout.role}, Usia ${topScout.age}, OVR ${topScout.ovr}, PA ${topScout.potential}) memimpin rating MDL dengan ⭐ ${topScout.avgRating} (${topScout.mvps} MVP). Cek tab Kompetisi → MDL Indonesia untuk memantau semua talenta!`,
+          slots: { pemain: topScout.name, klub: topScout.clubShort },
+          chips: [`${topScout.role}, usia ${topScout.age}`, `Rating ${topScout.avgRating}`, `${topScout.mvps} MVP`],
+          titleEn: `MDL Scout Report: ${topScout.name} (${topScout.clubShort}) On Fire!`,
           bodyEn: `MDL Indonesia Swiss Stage is complete! ${topScout.name} (${topScout.role}, Age ${topScout.age}, OVR ${topScout.ovr}, PA ${topScout.potential}) leads MDL with ⭐ ${topScout.avgRating} (${topScout.mvps} MVPs). Check Competitions → MDL Indonesia to scout prospects!`
         });
       }
@@ -304,16 +292,14 @@ export function simMdlWeek(weekNum: number): void {
     mdl.playoffMatches.push(gf);
     mdl.championName = res.winner.name;
     mdl.phase = 'COMPLETED';
-    const topMvp = [...mdl.playerStats]
-      .filter((ps) => ps.games > 0)
-      .sort((x, y) => y.mvps - x.mvps || y.avgRating - x.avgRating)[0] || null;
+    const topMvp = [...mdl.playerStats].filter((ps) => ps.games > 0).sort((x, y) => y.mvps - x.mvps || y.avgRating - x.avgRating)[0] || null;
     mdl.mvpPlayer = topMvp;
 
-    pushInboxMessage({
+    sendLetter('mdl_champion', {
       category: 'COMPETITION',
-      titleId: `🏆 Juara MDL Indonesia S${mdl.seasonNum - 4}: ${res.winner.name}!`,
-      titleEn: `🏆 MDL Indonesia Champion: ${res.winner.name}!`,
-      bodyId: `${res.winner.name} menjuarai MDL Indonesia setelah menang ${res.scoreA}-${res.scoreB} di Grand Final!${topMvp ? ` MVP MDL: ${topMvp.name} (${topMvp.clubShort}, ⭐ ${topMvp.avgRating}, OVR ${topMvp.ovr}).` : ''}`,
+      slots: { klub: res.winner.name, skor: `${res.scoreA}-${res.scoreB}` },
+      chips: [topMvp && `MVP: ${topMvp.name} (${topMvp.clubShort})`],
+      titleEn: `MDL Indonesia Champion: ${res.winner.name}!`,
       bodyEn: `${res.winner.name} won the MDL Indonesia title (${res.scoreA}-${res.scoreB} in the Grand Final)!${topMvp ? ` MDL MVP: ${topMvp.name} (${topMvp.clubShort}, ⭐ ${topMvp.avgRating}, OVR ${topMvp.ovr}).` : ''}`
     });
   }
@@ -348,10 +334,7 @@ export function initPreSeasonCup(seasonNum: number): PreSeasonCupState {
   return cup;
 }
 
-function quickBo3PreSeason(
-  a: { id: string; name: string; power: number },
-  b: { id: string; name: string; power: number }
-): PreSeasonCupMatch {
+function quickBo3PreSeason(a: { id: string; name: string; power: number }, b: { id: string; name: string; power: number }): PreSeasonCupMatch {
   const rng = STATE.rng;
   let sa = 0;
   let sb = 0;
@@ -397,11 +380,12 @@ function finalizePreSeasonOutcome(cup: PreSeasonCupState, outcome: 'CHAMPION' | 
         : `⚔️ Pre-Season Cup Semifinalist (${cup.championName} wins). Early squad synergy built (+${chemBoost} Chemistry).`;
 
   STATE.logs.unshift({ type: outcome === 'CHAMPION' ? 'win' : 'info', text: L(summaryId, summaryEn) });
-  pushInboxMessage({
+  sendLetter('cup_result', {
     category: 'COMPETITION',
-    titleId: outcome === 'CHAMPION' ? '🏆 Juara Pre-Season Cup!' : `🏟️ Hasil Pre-Season Cup S${cup.seasonNum}`,
-    titleEn: outcome === 'CHAMPION' ? '🏆 Pre-Season Cup Champions!' : `🏟️ S${cup.seasonNum} Pre-Season Cup Result`,
-    bodyId: summaryId,
+    facts: { outcome },
+    slots: { juara: cup.championName ?? '' },
+    chips: [`Chemistry +${chemBoost}`, `Morale +${morBoost}`],
+    titleEn: outcome === 'CHAMPION' ? 'Pre-Season Cup Champions!' : `S${cup.seasonNum} Pre-Season Cup Result`,
     bodyEn: summaryEn
   });
 }
@@ -422,12 +406,7 @@ export function simPreSeasonCup(silent = false): void {
   if (!cup.final) cup.final = quickBo3PreSeason(fA, fB);
   cup.championName = cup.final.winnerName;
 
-  const outcome =
-    cup.final.winnerId === 'USER'
-      ? 'CHAMPION'
-      : cup.semi1.winnerId === 'USER'
-        ? 'RUNNER_UP'
-        : 'SEMI';
+  const outcome = cup.final.winnerId === 'USER' ? 'CHAMPION' : cup.semi1.winnerId === 'USER' ? 'RUNNER_UP' : 'SEMI';
   finalizePreSeasonOutcome(cup, outcome);
   if (!silent) requestRender();
 }
@@ -468,12 +447,7 @@ export function playPreSeasonCupLive(): void {
   }
 }
 
-export function commitPreSeasonUserMatch(
-  stage: 'SEMI' | 'FINAL',
-  opp: Team,
-  scoreU: number,
-  scoreO: number
-): void {
+export function commitPreSeasonUserMatch(stage: 'SEMI' | 'FINAL', opp: Team, scoreU: number, scoreO: number): void {
   const cup = STATE.preSeasonCup;
   if (!cup) return;
   const uWon = scoreU > scoreO;
@@ -550,9 +524,7 @@ export function generateSeasonAwards(standings: Team[]): SeasonAwards {
 
   // AI MPL starters from active world DB
   if (STATE.config.gameType === 'CAREER_S18' && STATE.worldPlayers.length > 0) {
-    const aiMpl = STATE.worldPlayers.filter(
-      (p) => p.tier === 'MPL' && p.clubId && p.clubId !== STATE.config.franchiseId && !p.transferListed
-    );
+    const aiMpl = STATE.worldPlayers.filter((p) => p.tier === 'MPL' && p.clubId && p.clubId !== STATE.config.franchiseId && !p.transferListed);
     aiMpl.forEach((p) => {
       const r = rankMap.get(p.clubId || '') ?? 6;
       const avg = clamp(6.6 + (p.rating - 77) * 0.11 + (6 - Math.min(6, r)) * 0.14, 6.2, 9.1);
@@ -587,10 +559,7 @@ export function generateSeasonAwards(standings: Team[]): SeasonAwards {
   const fmvp = champCands[0] || mvp;
 
   // Rookie of the Season (age <= 20)
-  const rookie =
-    cands.filter((c) => c.age <= 20 && c.name !== mvp.name)[0] ||
-    cands.filter((c) => c.age <= 20)[0] ||
-    mvp;
+  const rookie = cands.filter((c) => c.age <= 20 && c.name !== mvp.name)[0] || cands.filter((c) => c.age <= 20)[0] || mvp;
 
   // Best Coach (from Champion or #1 Seed)
   const topClub = champTeam || standings[0];

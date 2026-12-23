@@ -1,4 +1,5 @@
 import type { AttrKey, Player, TrainSessionId } from '../types';
+import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
@@ -116,9 +117,8 @@ function currentOvr(p: Player): number {
 
 function clubOf(p: Player): string | null {
   if (STATE.roster.some((x) => x && x.id === p.id)) return STATE.config.franchiseId;
-  return p.tier === 'MPL' ? p.clubId ?? null : null;
+  return p.tier === 'MPL' ? (p.clubId ?? null) : null;
 }
-
 
 /** Mentor for a young player: an experienced, professional teammate (same role preferred). */
 export function findMentor(p: Player, squad: Player[]): Player | null {
@@ -237,19 +237,22 @@ export function postDevelopmentReport(): void {
     const d = now - prev;
     const mentor = findMentor(p, squad);
     const potGap = (p.potential ?? now) - now;
-    const ceiling = potGap <= 0.5 ? L('sudah di puncak potensinya', 'at his ceiling') : potGap >= 8 ? L('masih punya ruang berkembang besar', 'lots of room to grow') : '';
+    const ceiling =
+      potGap <= 0.5 ? L('sudah di puncak potensinya', 'at his ceiling') : potGap >= 8 ? L('masih punya ruang berkembang besar', 'lots of room to grow') : '';
     return {
       d,
+      name: p.baseName,
       txtId: `${p.baseName} (${p.role}, ${p.age} th): ${d >= 0 ? '+' : ''}${d.toFixed(1)} OVR, ${professionalismHint(p)}${mentor ? `, dibimbing ${mentor.baseName}` : ''}${ceiling ? `, ${ceiling}` : ''}`,
       txtEn: `${p.baseName} (${p.role}, age ${p.age}): ${d >= 0 ? '+' : ''}${d.toFixed(1)} OVR, ${professionalismHint(p)}${mentor ? `, mentored by ${mentor.baseName}` : ''}${ceiling ? `, ${ceiling}` : ''}`
     };
   });
   lines.sort((a, b) => b.d - a.d);
-  pushInboxMessage({
+  sendLetter('dev_report', {
     category: 'SCOUT',
-    titleId: '📈 Laporan Perkembangan Pemain (Staf Pelatih)',
+    facts: { declining: lines[lines.length - 1].d < 0.05 && lines[0].d >= 0.3, flat: lines[0].d < 0.3 },
+    slots: { atas: lines[0].name, bawah: lines[lines.length - 1].name },
+    details: lines.map((x) => x.txtId),
     titleEn: '📈 Player Development Report (Coaching Staff)',
-    bodyId: lines.map((x) => x.txtId).join(' • '),
     bodyEn: lines.map((x) => x.txtEn).join(' • ')
   });
 }

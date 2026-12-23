@@ -8,6 +8,7 @@ import type {
   TransferNegotiationState,
   TransferNewsItem
 } from '../types';
+import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
@@ -173,14 +174,12 @@ export function initOffSeasonWindow(fromSeason: number, toSeason: number): OffSe
   // Check expiring user players
   const expiringUser = STATE.roster.filter((p): p is Player => Boolean(p && !p.contract?.isLoan && (p.contract?.seasonsLeft ?? 2) <= 1));
   if (expiringUser.length > 0) {
-    pushInboxMessage({
-      category: 'TRANSFER',
-      urgent: expiringUser.some((p) => (p.contract?.seasonsLeft ?? 1) === 0),
-      titleId: `📋 Kontrak Skuad Perlu Diperpanjang (${expiringUser.length} Pemain)`,
-      titleEn: `📋 Squad Contracts Expiring Soon (${expiringUser.length} Players)`,
-      bodyId: `Pemain dengan kontrak ≤ 1 musim: ${expiringUser.map((p) => `${p.baseName} (${p.contract?.seasonsLeft ?? 0} thn)`).join(', ')}. Perpanjang di tab Keuangan sebelum lepas gratis (Bosman)!`,
-      bodyEn: `Players with ≤ 1 season remaining: ${expiringUser.map((p) => `${p.baseName} (${p.contract?.seasonsLeft ?? 0} yr)`).join(', ')}. Renew in Finances before they leave on a free Bosman!`
-    });
+    sendLetter('contracts_expiring', {
+category: 'TRANSFER', urgent: expiringUser.some((p) => (p.contract?.seasonsLeft ?? 1) === 0),
+facts: { free: expiringUser.some((p) => (p.contract?.seasonsLeft ?? 1) === 0) }, details: expiringUser.map((p) => `${p.baseName}: sisa ${p.contract?.seasonsLeft ?? 0} musim`),
+ titleEn: `Squad Contracts Expiring Soon (${expiringUser.length} Players)`,
+ bodyEn: `Players with ≤ 1 season remaining: ${expiringUser.map((p) => `${p.baseName} (${p.contract?.seasonsLeft ?? 0} yr)`).join(', ')}. Renew in Finances before they leave on a free Bosman!`
+});
   }
 
   // Run Day 1 AI market moves & rumors
@@ -537,13 +536,12 @@ export function submitContractOffer(
   if (neg.cashOfferJt > 0) {
     recordTransferFeeInCareer(neg.cashOfferJt, `${p.baseName} (${oldClubName} → ${club.short}, ${fmtJt(neg.cashOfferJt)})`);
   }
-  pushInboxMessage({
-    category: 'TRANSFER',
-    titleId: `✍️ Rekrutan Resmi: ${p.baseName} (${p.role}, OVR ${p.rating})`,
-    titleEn: `✍️ Official Signing: ${p.baseName} (${p.role}, OVR ${p.rating})`,
-    bodyId: `${p.baseName} resmi bergabung dari ${oldClubName} (Biaya: ${fmtJt(neg.cashOfferJt)}, Gaji: ${fmtJt(wage)}/bln, Kontrak: ${len} musim, Peran: ${rolePromise}).`,
-    bodyEn: `${p.baseName} officially joined from ${oldClubName} (Fee: ${fmtJt(neg.cashOfferJt)}, Wage: ${fmtJt(wage)}/mo, ${len} seasons, Role: ${rolePromise}).`
-  });
+  sendLetter('signing', {
+category: 'TRANSFER',
+slots: { pemain: p.baseName, klub: oldClubName }, chips: [`${p.role}, OVR ${p.rating}`, `Biaya ${fmtJt(neg.cashOfferJt)}`, `Gaji ${fmtJt(wage)}/bulan`, `${len} musim`, `Peran: ${rolePromise}`],
+ titleEn: `Official Signing: ${p.baseName} (${p.role}, OVR ${p.rating})`,
+ bodyEn: `${p.baseName} officially joined from ${oldClubName} (Fee: ${fmtJt(neg.cashOfferJt)}, Wage: ${fmtJt(wage)}/mo, ${len} seasons, Role: ${rolePromise}).`
+});
   requestRender();
 }
 
@@ -834,14 +832,12 @@ export function runAutonomousAiMarketDay(dayNum: number): void {
         `📨 TAWARAN MASUK: ${buyer.name} menawar ${target.baseName} dari ${STATE.config.teamName} sebesar ${fmtJt(feeJt)}!`,
         `📨 INCOMING BID: ${buyer.name} bids ${fmtJt(feeJt)} for ${STATE.config.teamName}'s ${target.baseName}!`
       );
-      pushInboxMessage({
-        category: 'TRANSFER',
-        urgent: true,
-        titleId: `💰 Tawaran Transfer Masuk: ${buyer.name} Incar ${target.baseName} (${fmtJt(feeJt)})`,
-        titleEn: `💰 Incoming Bid: ${buyer.name} Offers ${fmtJt(feeJt)} for ${target.baseName}`,
-        bodyId: `${buyer.name} mengajukan penawaran resmi ${fmtJt(feeJt)} untuk ${target.baseName} (${target.role}, OVR ${target.rating}). Tanggapi (Terima / Counter +20% / Tolak) di Bursa Transfer Off-Season!`,
-        bodyEn: `${buyer.name} submitted an official ${fmtJt(feeJt)} bid for ${target.baseName} (${target.role}, OVR ${target.rating}). Respond (Accept / Counter +20% / Reject) in the Off-Season Transfer Hub!`
-      });
+      sendLetter('bid_in', {
+category: 'TRANSFER', urgent: true, key: target.id,
+facts: { mainstay: target.rating >= 84 }, slots: { pemain: target.baseName, klub: buyer.name }, chips: [`Tawaran ${fmtJt(feeJt)}`, `${target.role}, OVR ${target.rating}`],
+ titleEn: `Incoming Bid: ${buyer.name} Offers ${fmtJt(feeJt)} for ${target.baseName}`,
+ bodyEn: `${buyer.name} submitted an official ${fmtJt(feeJt)} bid for ${target.baseName} (${target.role}, OVR ${target.rating}). Respond (Accept / Counter +20% / Reject) in the Off-Season Transfer Hub!`
+});
     }
   }
 }
@@ -932,13 +928,12 @@ export function rejectIncomingOffer(offerId: string): void {
   const p = STATE.roster.find((r) => r && r.id === offer.playerId);
   if (p && offer.buyerPrestige > fin.prestige + 4 && (p.ambition ?? 6) >= 7) {
     p.morale = addMorale(p.morale ?? 74, -8);
-    pushInboxMessage({
-      category: 'MORALE',
-      titleId: `😒 ${p.baseName} Kecewa Tawaran ${offer.buyerClubName} Ditolak`,
-      titleEn: `😒 ${p.baseName} Unhappy After ${offer.buyerClubName} Bid Rejected`,
-      bodyId: `${p.baseName} merasa klub besar ${offer.buyerClubName} adalah peluang besar. Morale turun -8.`,
-      bodyEn: `${p.baseName} felt ${offer.buyerClubName} was a big step up. Morale dropped -8.`
-    });
+    sendLetter('bid_rejected', {
+category: 'MORALE', key: p.id,
+slots: { pemain: p.baseName, klub: offer.buyerClubName }, chips: ['Morale −8'],
+ titleEn: `${p.baseName} Unhappy After ${offer.buyerClubName} Bid Rejected`,
+ bodyEn: `${p.baseName} felt ${offer.buyerClubName} was a big step up. Morale dropped -8.`
+});
   }
   requestRender();
 }

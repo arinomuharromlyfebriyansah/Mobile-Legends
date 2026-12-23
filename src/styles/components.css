@@ -5704,3 +5704,89 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
     display: none;
   }
 }
+
+/* Inbox letters and press conferences */
+.inbox-detail-from {
+  margin-top: 4px;
+  font-size: var(--fs-data);
+  color: var(--text-secondary);
+}
+
+.inbox-detail-body {
+  max-width: 68ch;
+  color: var(--text-primary);
+}
+
+.inbox-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0 20px 18px;
+}
+
+.inbox-chips li {
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.press-q + .press-q {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.press-reporter {
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.press-question {
+  max-width: 62ch;
+  margin: 2px 0 var(--sp-3);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.press-answers {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.press-answer {
+  padding: 10px var(--sp-3);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.press-answer small,
+.press-said small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.press-said {
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--accent-club);
+}
+
+.inbox-row-cat {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.inbox-detail-body:has(+ .inbox-chips) {
+  flex: 0 0 auto;
+}
+
+.inbox-chips {
+  flex: 1;
+  align-content: flex-start;
+}

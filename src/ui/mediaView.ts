@@ -70,26 +70,20 @@ export function renderMediaTab(): string {
             .map((q) => {
               const chosen = conf.answered[q.id];
               return `
-          <div class="plan-sec">
-            <p class="txt-bold">${L(q.textId, q.textEn)}</p>
-            <div class="kv-list">
+          <section class="press-q" aria-label="${L('Pertanyaan wartawan', 'Reporter question')}">
+            ${q.reporter ? `<p class="press-reporter">${q.reporter}</p>` : ''}
+            <p class="press-question">${L(q.textId, q.textEn)}</p>
+            <div class="press-answers">
               ${q.answers
-                .map(
-                  (a) => `
-                <div class="kv-row">
-                  <span class="kv-lbl">${L(a.textId, a.textEn)} <span class="txt-muted">(${effectHint(a.eff)})</span></span>
-                  <span class="kv-val">${
-                    chosen
-                      ? chosen === a.id
-                        ? `<span class="tag green">${L('Dijawab', 'Answered')}</span>`
-                        : ''
-                      : `<button type="button" class="btn-sm" data-action="press-answer" data-q="${q.id}" data-a="${a.id}">${L('Jawab', 'Answer')}</button>`
-                  }</span>
-                </div>`
+                .filter((a) => !chosen || chosen === a.id)
+                .map((a) =>
+                  chosen
+                    ? `<div class="press-said"><span>${L(a.textId, a.textEn)}</span><small>${effectHint(a.eff)}</small></div>`
+                    : `<button type="button" class="opt-btn press-answer" data-action="press-answer" data-q="${q.id}" data-a="${a.id}"><span>${L(a.textId, a.textEn)}</span><small>${effectHint(a.eff)}</small></button>`
                 )
                 .join('')}
             </div>
-          </div>`;
+          </section>`;
             })
             .join('')
         : `<p class="txt-muted">${L('Tidak ada konferensi pers yang menunggu. Media akan memanggil setelah setiap seri dan sebelum derby.', 'No press conference pending. The media call after every series and before derbies.')}</p>`
@@ -114,7 +108,7 @@ export function renderMediaTab(): string {
       <div class="page-head">
         <div>
           <h1 class="page-title">${L('Media & Fans', 'Media & Fans')}</h1>
-          <div class="page-subtitle">${L('Apa yang kamu katakan di depan media berdampak pada skuad, fans, board, dan lawan.', 'What you say to the media affects your squad, fans, board and opponents.')}</div>
+          <div class="page-subtitle">${L('Ucapan di depan media memengaruhi skuad, pendukung, manajemen, dan lawan. Sebagian akan ditanyakan lagi.', 'What you say to the media affects your squad, fans, board and opponents.')}</div>
         </div>
       </div>
       <div class="tile-grid">

@@ -10,14 +10,8 @@
  *
  * Engine only: no HTML, no CSS.
  */
-import type {
-  Coach,
-  CoachCarouselState,
-  CoachMoveEvent,
-  CoachMoveKind,
-  ManagerProfile,
-  Team
-} from '../types';
+import type { Coach, CoachCarouselState, CoachMoveEvent, CoachMoveKind, ManagerProfile, Team } from '../types';
+import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
@@ -28,9 +22,17 @@ import { pushInboxMessage } from './lockerRoom';
 export const USER_COACH_ID = 'USER';
 
 const PHILOSOPHY_TAG: Record<Coach['perkId'], { tag: string; id: string; en: string }> = {
-  PLAYOFF: { tag: 'Big Game Manager', id: '+4.5 Power khusus di babak Playoff & Turnamen Internasional', en: '+4.5 Team Power in Playoffs & International Championship' },
+  PLAYOFF: {
+    tag: 'Big Game Manager',
+    id: '+4.5 Power khusus di babak Playoff & Turnamen Internasional',
+    en: '+4.5 Team Power in Playoffs & International Championship'
+  },
   FLEX: { tag: 'Role Architect', id: 'Mengurangi penalti salah role dari -10 menjadi hanya -5', en: 'Cuts Out-of-Role penalty in half (from -10 down to -5)' },
-  CHEM: { tag: 'Chemistry Guru', id: 'Meningkatkan bonus Chemistry sebesar 1.5x + bonus dasar +1.5', en: 'Multiplies Team Chemistry bonus by 1.5x plus +1.5 flat synergy' },
+  CHEM: {
+    tag: 'Chemistry Guru',
+    id: 'Meningkatkan bonus Chemistry sebesar 1.5x + bonus dasar +1.5',
+    en: 'Multiplies Team Chemistry bonus by 1.5x plus +1.5 flat synergy'
+  },
   GAME3: { tag: 'Reverse Sweep', id: '+6.0 Power di Game Penentuan (Game 3 / 5 / 7)', en: '+6.0 Power in Decider Games (Game 3 / 5 / 7)' },
   AGGRO_BOOST: { tag: 'Aggro Master', id: '+3.5 Power ekstra saat memakai Stance: Early Snowball', en: '+3.5 extra Power with Early Snowball stance' },
   SCALE_BOOST: { tag: 'Late Macro', id: '+3.5 Power ekstra saat memakai Stance: Late Scaling', en: '+3.5 extra Power with Late Scaling stance' },
@@ -138,7 +140,8 @@ function ensurePool(): Coach[] {
   COACHES.forEach((base) => {
     const idx = STATE.coachesPool.findIndex((c) => c.id === base.id);
     if (idx === -1) STATE.coachesPool.push({ ...base });
-    else if (STATE.coachesPool[idx].rep === undefined) STATE.coachesPool[idx] = { ...base, ...STATE.coachesPool[idx], rep: base.rep, assistant: base.assistant, isReal: base.isReal };
+    else if (STATE.coachesPool[idx].rep === undefined)
+      STATE.coachesPool[idx] = { ...base, ...STATE.coachesPool[idx], rep: base.rep, assistant: base.assistant, isReal: base.isReal };
   });
   return STATE.coachesPool;
 }
@@ -644,15 +647,11 @@ export function postPendingCarouselNews(): void {
   byChain.forEach((events) => {
     const sorted = events.sort((a, b) => a.step - b.step);
     const hasUser = sorted.some((e) => e.kind === 'USER_APPOINTED');
-    pushInboxMessage({
+    sendLetter('coach_moves', {
       category: 'BOARD',
-      titleId: hasUser
-        ? `Efek Domino Bursa Pelatih: ${sorted.length} Pergerakan`
-        : `Bursa Pelatih MPL ID: ${sorted.length} Pergerakan Pelatih`,
-      titleEn: hasUser
-        ? `Coaching Carousel Domino: ${sorted.length} Moves`
-        : `MPL ID Coaching Carousel: ${sorted.length} Coach Moves`,
-      bodyId: sorted.map((e, i) => `${i + 1}. ${e.textId}`).join(' '),
+      facts: { userMove: hasUser },
+      details: sorted.map((e, i) => `${i + 1}. ${e.textId}`),
+      titleEn: hasUser ? `Coaching Carousel Domino: ${sorted.length} Moves` : `MPL ID Coaching Carousel: ${sorted.length} Coach Moves`,
       bodyEn: sorted.map((e, i) => `${i + 1}. ${e.textEn}`).join(' ')
     });
     sorted.forEach((e) => {

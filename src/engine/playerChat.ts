@@ -13,6 +13,7 @@ import type {
   PersonalityTrait,
   Player
 } from '../types';
+import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
@@ -241,14 +242,12 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
     p.unhappy = true;
     p.transferListed = true;
     p.unhappyReason = L('Sakit hati setelah obrolan dengan pelatih — minta dijual!', 'Upset after a talk with the manager — wants to leave!');
-    pushInboxMessage({
-      category: 'MORALE',
-      urgent: true,
-      titleId: `Konflik Ruang Ganti: ${p.baseName} Minta Dijual`,
-      titleEn: `Locker Room Clash: ${p.baseName} Requests a Transfer`,
-      bodyId: `Obrolan terakhirmu dengan ${p.baseName} berakhir buruk. Ia kini masuk daftar transfer atas permintaannya sendiri. Coba perbaiki hubungan lewat obrolan tenang soal peran & jam main.`,
-      bodyEn: `Your last talk with ${p.baseName} went badly. He is now transfer-listed at his own request. Try to repair it with a calm talk about his role & minutes.`
-    });
+    sendLetter('chat_clash', {
+category: 'MORALE', urgent: true, key: p.id,
+slots: { pemain: p.baseName }, chips: ['Masuk daftar transfer', `Hubungan ${p.rapport ?? 50}`],
+ titleEn: `Locker Room Clash: ${p.baseName} Requests a Transfer`,
+ bodyEn: `Your last talk with ${p.baseName} went badly. He is now transfer-listed at his own request. Try to repair it with a calm talk about his role & minutes.`
+});
   }
   p.lastChatKey = chatKey();
 

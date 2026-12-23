@@ -13,6 +13,9 @@ import { DAY_SHORT_EN, DAY_SHORT_ID } from '../data/tactics';
 import { applyAttrGrowth } from './ovr';
 import { addMorale } from './team';
 import { staffBurnoutRiskMult } from './staff';
+import { sendLetter } from './inboxVoice';
+import { numberWord } from './narrative';
+import { ensurePersonality } from './playerChat';
 
 let msgSeq = 1;
 
@@ -122,12 +125,17 @@ export function checkBurnoutAfterMatch(starters: (Player | null)[]): void {
             `🏥 BURNOUT ALERT: ${p.baseName} suffered Wrist Strain / Burnout (7 days, -6.5 OVR)! Schedule Rest or rotate a sub.`
           )
         });
-        pushInboxMessage({
+        sendLetter('burnout', {
           category: 'BURNOUT',
           urgent: true,
-          titleId: `🏥 Medis: ${p.baseName} Mengalami Burnout / Wrist Strain`,
-          titleEn: `🏥 Medical: ${p.baseName} Suffered Burnout / Wrist Strain`,
-          bodyId: `${p.baseName} (${p.role}) dipaksa bermain dalam kondisi kelelahan ekstrem (Stamina ${stam}% / Fatigue ${fatigue}%). Performa turun selama 7 hari ke depan. Segera beri sesi Rest & Recovery atau rotasi dengan pemain cadangan!`,
+          key: p.id,
+          facts: {
+            othersTired: starters.filter((x) => x && x !== p && (x.stamina ?? 92) < 40).length,
+            mainstay: p.rating >= 84
+          },
+          slots: { pemain: p.baseName },
+          chips: [`${p.role}`, `Stamina ${stam}%`, 'Performa turun 7 hari', 'Bantu dengan Rest & Recovery'],
+          titleEn: `Medical: ${p.baseName} Suffered Burnout / Wrist Strain`,
           bodyEn: `${p.baseName} (${p.role}) played under extreme fatigue (Stamina ${stam}% / Fatigue ${fatigue}%). Performance drops for the next 7 days. Schedule Rest & Recovery or rotate in a bench player!`
         });
       }
@@ -140,11 +148,12 @@ export function tickDailyBurnoutRecovery(extraHeal = 0): void {
     if (!p || !p.burnoutDays || p.burnoutDays <= 0) return;
     p.burnoutDays = Math.max(0, p.burnoutDays - (1 + extraHeal));
     if (p.burnoutDays === 0) {
-      pushInboxMessage({
+      sendLetter('burnout_clear', {
         category: 'BURNOUT',
-        titleId: `💚 Medis: ${p.baseName} Pulih dari Burnout`,
-        titleEn: `💚 Medical: ${p.baseName} Cleared from Burnout`,
-        bodyId: `${p.baseName} telah pulih sepenuhnya dari kelelahan/cedera pergelangan tangan dan siap bertanding 100%.`,
+        key: p.id,
+        slots: { pemain: p.baseName },
+        chips: ['Performa kembali normal'],
+        titleEn: `Medical: ${p.baseName} Cleared from Burnout`,
         bodyEn: `${p.baseName} has fully recovered from burnout/wrist strain and is 100% match-ready.`
       });
     }
@@ -187,12 +196,14 @@ export function evaluatePlayingTimePromises(): void {
             `😠 LOCKER ROOM: ${p.baseName} is unhappy after ${p.benchedStreak} straight series on the bench!`
           )
         });
-        pushInboxMessage({
+        sendLetter('bench_complaint', {
           category: 'MORALE',
           urgent: true,
-          titleId: `😠 Keluhan Ruang Ganti: ${p.baseName} Menuntut Jam Terbang`,
-          titleEn: `😠 Locker Room Complaint: ${p.baseName} Demands Playing Time`,
-          bodyId: `${p.baseName} (${p.role}, OVR ${p.rating}) sudah dicadangkan ${p.benchedStreak} seri beruntun meski berstatus pemain inti/bintang. Morale turun drastis dan ia meminta masuk daftar transfer kecuali segera diberi kesempatan bermain atau diajak bicara di tab Skuad.`,
+          key: p.id,
+          facts: { trait: ensurePersonality(p) },
+          slots: { pemain: p.baseName, beruntun: numberWord(p.benchedStreak) },
+          chips: [`${p.role}, OVR ${p.rating}`, `Dicadangkan ${p.benchedStreak} seri`, 'Morale −14', 'Masuk daftar transfer'],
+          titleEn: `Locker Room Complaint: ${p.baseName} Demands Playing Time`,
           bodyEn: `${p.baseName} (${p.role}, OVR ${p.rating}) has been benched for ${p.benchedStreak} consecutive series despite star/starter expectations. Morale dropped sharply and he requested a transfer listing unless played or reassured in the Squad tab.`
         });
       }
@@ -209,11 +220,13 @@ export function resolvePlayerComplaint(rosterIdx: number): void {
   p.transferListed = false;
   p.morale = addMorale(p.morale ?? 74, 9);
   adjustChemistry(2);
-  pushInboxMessage({
+  sendLetter('complaint_settled', {
     category: 'MORALE',
-    titleId: `🤝 Pembicaraan 4 Mata Berhasil: ${p.baseName}`,
-    titleEn: `🤝 1-on-1 Talk Successful: ${p.baseName}`,
-    bodyId: `${p.baseName} menerima penjelasanmu mengenai rotasi tim dan menarik permintaan transfer sementara. Pastikan ia mendapat jam main dalam 3 seri ke depan!`,
+    key: p.id,
+    facts: { trait: ensurePersonality(p) },
+    slots: { pemain: p.baseName },
+    chips: ['Morale +9', 'Permintaan transfer ditarik', 'Mainkan dalam 3 seri ke depan'],
+    titleEn: `1-on-1 Talk Successful: ${p.baseName}`,
     bodyEn: `${p.baseName} accepted your rotation plan and withdrew his transfer request for now. Make sure he gets playing time within the next 3 series!`
   });
   requestRender();
@@ -249,11 +262,13 @@ export function tryHeroPoolExpansion(p: Player, patch: SeasonalPatch | null): vo
       `🎭 HERO POOL UP! ${p.baseName} (${p.role}) mastered ${learned.name} as a new Signature Hero!`
     )
   });
-  pushInboxMessage({
+  sendLetter('new_hero', {
     category: 'SCOUT',
-    titleId: `🎭 Hero Pool Baru: ${p.baseName} Kuasai ${learned.name}!`,
-    titleEn: `🎭 New Signature Hero: ${p.baseName} Mastered ${learned.name}!`,
-    bodyId: `Hasil sesi Hero Pool Expansion: ${p.baseName} (${p.role}) kini resmi menambahkan ${learned.name} ke daftar Signature Heroes (${p.signatureHeroes.join(', ')}). Bonus proficiency aktif di fase 10-Ban Hero Draft!`,
+    key: p.id,
+    facts: { metaHero: getEffectiveMetaTier(learned, patch) === 'S' },
+    slots: { pemain: p.baseName, hero: learned.name },
+    chips: [`Signature: ${p.signatureHeroes.join(', ')}`, 'Bonus kemahiran saat draft'],
+    titleEn: `New Signature Hero: ${p.baseName} Mastered ${learned.name}!`,
     bodyEn: `Hero Pool Expansion breakthrough: ${p.baseName} (${p.role}) officially added ${learned.name} to their Signature Heroes (${p.signatureHeroes.join(', ')}). Proficiency bonus is now active in 10-Ban Hero Draft!`
   });
 }

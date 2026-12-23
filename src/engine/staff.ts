@@ -1,4 +1,5 @@
 import type { ClubStaffState, FacilityType, StaffMember, StaffRole } from '../types';
+import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp, hashSeed } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
@@ -55,13 +56,45 @@ export function staffAbilityCap(): number {
   return Math.round(clamp(8 + fin.prestige / 10 + (rep - 50) / 10, 9, 20));
 }
 
-const FIRST = ['Andi', 'Bima', 'Citra', 'Dimas', 'Eka', 'Fajar', 'Gita', 'Hendra', 'Indra', 'Joko', 'Kirana', 'Lukas', 'Maya', 'Nanda', 'Oki', 'Putri', 'Rangga', 'Sari', 'Tio', 'Yuda', 'Rafael', 'Mikee', 'Jomar', 'Aiman'];
+const FIRST = [
+  'Andi',
+  'Bima',
+  'Citra',
+  'Dimas',
+  'Eka',
+  'Fajar',
+  'Gita',
+  'Hendra',
+  'Indra',
+  'Joko',
+  'Kirana',
+  'Lukas',
+  'Maya',
+  'Nanda',
+  'Oki',
+  'Putri',
+  'Rangga',
+  'Sari',
+  'Tio',
+  'Yuda',
+  'Rafael',
+  'Mikee',
+  'Jomar',
+  'Aiman'
+];
 const LAST = ['Pratama', 'Santoso', 'Wijaya', 'Saputra', 'Halim', 'Nugroho', 'Kusuma', 'Siregar', 'Lim', 'Tan', 'Reyes', 'Cruz', 'Rahman', 'Hakim'];
 
 function makeStaff(role: StaffRole, ability: number, rng: () => number, seq: number): StaffMember {
   const name = `${FIRST[Math.floor(rng() * FIRST.length)]} ${LAST[Math.floor(rng() * LAST.length)]}`;
   const ab = Math.round(clamp(ability, 4, 20));
-  return { id: `STF_${STATE.seasonNum}_${role}_${seq}_${Math.floor(rng() * 1e6)}`, name, role, ability: ab, wageJt: staffWageJt(ab), joinedSeason: STATE.seasonNum || 18 };
+  return {
+    id: `STF_${STATE.seasonNum}_${role}_${seq}_${Math.floor(rng() * 1e6)}`,
+    name,
+    role,
+    ability: ab,
+    wageJt: staffWageJt(ab),
+    joinedSeason: STATE.seasonNum || 18
+  };
 }
 
 /** Club staff state for the user's current club (created on first use / after a club change). */
@@ -130,8 +163,13 @@ export function hireStaff(candidateId: string): { ok: boolean; reason?: string }
   const st = ensureClubStaff();
   const c = st.candidates.find((x) => x.id === candidateId);
   if (!c) return { ok: false };
-  if (staffOf(c.role).length >= STAFF_MAX[c.role]) return { ok: false, reason: L('Posisi ini sudah penuh — lepas staf lama dulu.', 'This post is full — release the current staff first.') };
-  if (c.ability > staffAbilityCap()) return { ok: false, reason: L('Kandidat menolak: gengsi klub / reputasi manajer belum cukup.', 'Candidate declined: club prestige / manager reputation too low.') };
+  if (staffOf(c.role).length >= STAFF_MAX[c.role])
+    return { ok: false, reason: L('Posisi ini sudah penuh — lepas staf lama dulu.', 'This post is full — release the current staff first.') };
+  if (c.ability > staffAbilityCap())
+    return {
+      ok: false,
+      reason: L('Kandidat menolak: gengsi klub / reputasi manajer belum cukup.', 'Candidate declined: club prestige / manager reputation too low.')
+    };
   st.members.push({ ...c, joinedSeason: STATE.seasonNum || 18 });
   st.candidates = st.candidates.filter((x) => x.id !== c.id);
   recordFinanceEntry('EXPENSE', c.wageJt, `Bonus tanda tangan staf: ${c.name}`, `Staff signing bonus: ${c.name}`, true);
@@ -159,7 +197,13 @@ export function startFacilityUpgrade(f: FacilityType): { ok: boolean; reason?: s
   const cost = facilityUpgradeCostJt(f);
   const fin = ensureClubFinances();
   if (fin.transferBudgetJt < cost) return { ok: false, reason: L(`Anggaran kurang (butuh ${fmtJt(cost)}).`, `Not enough budget (needs ${fmtJt(cost)}).`) };
-  recordFinanceEntry('EXPENSE', cost, `Upgrade ${facilityLabel(f)} → Lv ${st.facilities[f] + 1}`, `Upgrade ${facilityLabel(f)} → Lv ${st.facilities[f] + 1}`, true);
+  recordFinanceEntry(
+    'EXPENSE',
+    cost,
+    `Upgrade ${facilityLabel(f)} → Lv ${st.facilities[f] + 1}`,
+    `Upgrade ${facilityLabel(f)} → Lv ${st.facilities[f] + 1}`,
+    true
+  );
   st.upgrade = { facility: f, daysLeft: FACILITY_UPGRADE_DAYS };
   requestRender();
   return { ok: true };
@@ -174,11 +218,12 @@ export function staffDailyTick(days = 1): void {
     const f = st.upgrade.facility;
     st.facilities[f] = Math.min(5, st.facilities[f] + 1);
     st.upgrade = null;
-    pushInboxMessage({
+    sendLetter('facility_done', {
       category: 'BOARD',
-      titleId: `🏗️ ${facilityLabel(f)} naik ke Level ${st.facilities[f]}!`,
-      titleEn: `🏗️ ${facilityLabel(f)} upgraded to Level ${st.facilities[f]}!`,
-      bodyId: 'Pembangunan selesai. Efeknya langsung berlaku untuk latihan, pemulihan, dan analisis tim.',
+      key: f,
+      slots: { fasilitas: facilityLabel(f) },
+      chips: [`Level ${st.facilities[f]}`],
+      titleEn: `${facilityLabel(f)} upgraded to Level ${st.facilities[f]}!`,
       bodyEn: 'Construction finished. Its effect applies immediately to training, recovery and analysis.'
     });
   }
