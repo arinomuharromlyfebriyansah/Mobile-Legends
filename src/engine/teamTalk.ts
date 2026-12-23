@@ -27,7 +27,7 @@ function talkFacts(m: ActiveMatchState): { facts: Facts; slots: Slots } {
   const total = calcUserTeamStats().total;
   const meeting = lastMeeting(m.opp.id);
   const last = m.games[m.games.length - 1];
-  const wonLast = last ? last.winner === m.uTeam.id : false;
+  const wonLast = last ? last.winner === 'USER' : false;
   const objU = (last?.uLords ?? 0) * 2 + (last?.uTurtles ?? 0);
   const objO = (last?.oLords ?? 0) * 2 + (last?.oTurtles ?? 0);
   const need = m.winsNeeded - 1;

@@ -1,5 +1,6 @@
-import { L } from '../core/i18n';
+import { getLang, L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
+import { fmtDay } from '../engine/calendar';
 import { answerPress, ensureMedia, fanMoodLabel, mediaRelLabel, skipPressConference } from '../engine/media';
 import { statBar } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
@@ -86,20 +87,37 @@ export function renderMediaTab(): string {
           </section>`;
             })
             .join('')
-        : `<p class="txt-muted">${L('Tidak ada konferensi pers yang menunggu. Media akan memanggil setelah setiap seri dan sebelum derby.', 'No press conference pending. The media call after every series and before derbies.')}</p>`
+        : `<p class="txt-muted">${L('Tidak ada konferensi pers yang menunggu. Wartawan datang setelah setiap seri dan sebelum laga klasik.', 'No press conference pending. The media call after every series and before derbies.')}</p>`
   });
+
+  const voices = getLang() === 'id' && m.voices?.season === (STATE.seasonNum || 18) && m.voices.items.length ? m.voices : null;
+  const voicesTile = voices
+    ? renderTile({
+        title: 'Suara pendukung',
+        iconName: 'users',
+        size: 'm',
+        body: `
+      <p class="news-meta">${voices.about}, ${fmtDay(voices.day)}</p>
+      <ul class="fan-voices">${voices.items.map((v) => `<li><b>${v.name}</b><p>${v.text}</p></li>`).join('')}</ul>`
+      })
+    : '';
 
   const headlines = m.headlines.filter((h) => h.season === (STATE.seasonNum || 18)).slice(0, 15);
   const newsTile = renderTile({
-    title: L('Berita & Headline', 'News & Headlines'),
+    title: L('Berita', 'News'),
     iconName: 'fileText',
-    size: 'full',
+    size: voices ? 'l' : 'full',
     body: headlines.length
-      ? `<div class="kv-list">${headlines
+      ? `<ul class="news-list">${headlines
           .map(
-            (h) => `<div class="kv-row"><span class="kv-lbl ${h.tone === 'good' ? 'txt-win' : h.tone === 'bad' ? 'txt-loss' : 'txt-sec'}">${L(h.textId, h.textEn)}</span><span class="kv-val txt-muted num">S${h.season} D${h.day + 1}</span></div>`
+            (h) => `
+          <li class="news-item ${h.tone}">
+            <p class="news-title">${L(h.textId, h.textEn)}</p>
+            ${h.deckId && getLang() === 'id' ? `<p class="news-deck">${h.deckId}</p>` : ''}
+            <p class="news-meta">${h.outlet ? `${h.outlet}, ` : ''}${fmtDay(h.day)}</p>
+          </li>`
           )
-          .join('')}</div>`
+          .join('')}</ul>`
       : `<p class="txt-muted">${L('Belum ada berita musim ini.', 'No stories this season yet.')}</p>`
   });
 
@@ -114,6 +132,7 @@ export function renderMediaTab(): string {
       <div class="tile-grid">
         ${moodTile}
         ${pressTile}
+        ${voicesTile}
         ${newsTile}
       </div>
     </section>

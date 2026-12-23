@@ -6,6 +6,7 @@ import { ensureAiClubs } from './aiClubs';
 import { adjustBoardConfidence, getDerbyInfo } from './boardEngine';
 import { sendLetter } from './inboxVoice';
 import { numberWord, remember, type Facts, type Slots } from './narrative';
+import { fanVoices, fanVoicesOnQuote, resultTopic, writeStory } from './news';
 import { ensurePersonality } from './playerChat';
 import { briefAfterSeries, briefBeforeMatch, buildPressQuestions, lastMeeting } from './pressRoom';
 import { addMorale } from './team';
@@ -24,6 +25,7 @@ import { addMorale } from './team';
 
 const PRESS_EXPIRY_DAYS = 3;
 const MAX_HEADLINES = 40;
+const PLAYOFF_SPOTS = 6;
 
 export function ensureMedia(): MediaState {
   if (!STATE.media || typeof STATE.media !== 'object') {
@@ -58,20 +60,56 @@ function toldOnce(key: string): boolean {
   return false;
 }
 
-export function addHeadline(textId: string, textEn: string, tone: 'good' | 'bad' | 'info', aboutUser = false): void {
+interface StoryInput {
+  tone: 'good' | 'bad' | 'info';
+  titleEn: string;
+  facts?: Facts;
+  slots?: Slots;
+  aboutUser?: boolean;
+  /** The press officer forwards only the stories that matter; match reports stay in the news list. */
+  letter?: boolean;
+}
+
+/** Publishes one story. The wording comes from data/text/news.ts and depends on the facts. */
+function publish(topic: string, input: StoryInput): void {
   const m = ensureMedia();
-  m.headlines.unshift({ season: STATE.seasonNum || 18, day: STATE.calDay, textId, textEn, tone, aboutUser });
+  const story = writeStory(topic, input.facts ?? {}, { tim: STATE.config.teamName, ...input.slots });
+  if (!story) return;
+  const { tone, titleEn, aboutUser = false, letter = false } = input;
+  m.headlines.unshift({ season: STATE.seasonNum || 18, day: STATE.calDay, textId: story.title, textEn: titleEn, tone, aboutUser, deckId: story.deck, outlet: story.outlet });
   if (m.headlines.length > MAX_HEADLINES) m.headlines.length = MAX_HEADLINES;
-  if (aboutUser) {
+  if (letter) {
     sendLetter(tone === 'bad' ? 'story_bad' : 'story_good', {
       category: 'MEDIA',
       facts: { fansAngry: m.fanMood < 35, fansHappy: m.fanMood >= 75 },
-      slots: { judul: textId },
-      chips: [`Suasana fans: ${fanMoodLabel(m.fanMood)}`],
-      titleEn: textEn,
+      slots: { judul: story.title },
+      chips: [story.outlet, `Suasana fans: ${fanMoodLabel(m.fanMood)}`],
+      titleEn,
       bodyEn: 'See the Media & Fans tab for the public reaction.'
     });
   }
+}
+
+/** Answers strong enough to be quoted, most newsworthy first. */
+const QUOTABLE = ['vow', 'needle', 'blame', 'promise', 'backed', 'own'];
+
+/** A finished conference can become a story that quotes what the coach said. */
+function publishQuote(conf: PressConference): void {
+  const said = conf.questions
+    .map((q) => ({ q, a: q.answers.find((x) => x.id === conf.answered[q.id]) }))
+    .filter((x) => x.a?.remember && QUOTABLE.includes(x.a.remember.type) && x.a.remember.key !== 'NONE' && !x.a.eff.mindGames)
+    .sort((x, y) => QUOTABLE.indexOf(x.a!.remember!.type) - QUOTABLE.indexOf(y.a!.remember!.type))[0];
+  if (!said?.a) return;
+  const kind = said.a.remember!.type;
+  const subject = STATE.roster.find((p) => p && p.id === said.q.playerId)?.baseName ?? '';
+  // The first sentence makes the headline, unless it says too little on its own
+  const full = said.a.textId;
+  const first = /^.*?[.?](?=\s|$)/.exec(full)?.[0] ?? full;
+  const quote = (first.length < 40 && full.length <= 90 ? full : first).replace(/\.$/, '');
+  const slots: Slots = { lawan: conf.oppShort, kutipan: quote, subjek: subject };
+  publish(`quote_${kind}`, { tone: kind === 'blame' ? 'bad' : 'info', titleEn: `${STATE.config.teamName} coach: "${said.a.textEn}"`, slots, aboutUser: true });
+  const items = fanVoicesOnQuote(kind, slots);
+  if (items.length) ensureMedia().voices = { about: 'Tentang ucapan Coach', day: STATE.calDay, season: STATE.seasonNum || 18, items };
 }
 
 function adjustFans(delta: number): void {
@@ -151,16 +189,18 @@ export function answerPress(questionId: string, answerId: string): void {
     m.mindGames = { oppId: conf.oppId, success };
     const d = ensureAiClubs()[conf.oppId];
     if (d) d.morale = clamp(d.morale + (success ? -8 : 5), 15, 100);
-    addHeadline(
-      success ? `${conf.oppShort} terpancing komentar pelatih ${STATE.config.teamName}` : `${conf.oppShort} membalas: "Kami akan bicara di Land of Dawn."`,
-      success ? `${conf.oppShort} rattled by ${STATE.config.teamName} coach's comments!` : `${conf.oppShort} hit back: "We will talk in the Land of Dawn."`,
-      success ? 'good' : 'bad',
-      true
-    );
+    publish(success ? 'mind_success' : 'mind_fail', {
+      tone: success ? 'good' : 'bad',
+      titleEn: success ? `${conf.oppShort} rattled by ${STATE.config.teamName} coach's comments` : `${conf.oppShort} hit back: "We will talk in the Land of Dawn."`,
+      slots: { lawan: conf.oppShort },
+      aboutUser: true,
+      letter: true
+    });
   }
   if (conf.questions.every((x) => conf.answered[x.id])) {
     conf.done = true;
     remember('attended');
+    publishQuote(conf);
   }
   requestRender();
 }
@@ -211,23 +251,24 @@ export function onUserSeriesResult(opp: Team, won: boolean, uScore: number, oSco
     if (!won && m.mindGames.success === false) adjustFans(-3);
     m.mindGames = null;
   }
-  const user = STATE.teams.find((t) => t.isUser);
-  const streak = user?.streak ?? 0;
-  if (derby) {
-    addHeadline(
-      won ? `${derby.nameId}: ${STATE.config.teamName} menaklukkan ${opp.short} ${uScore}-${oScore}` : `${derby.nameId}: ${opp.short} mempermalukan ${STATE.config.teamName} ${oScore}-${uScore}`,
-      won ? `${derby.nameEn}: ${STATE.config.teamName} conquer ${opp.short} ${uScore}-${oScore}!` : `${derby.nameEn}: ${opp.short} humble ${STATE.config.teamName} ${oScore}-${uScore}`,
-      won ? 'good' : 'bad',
-      true
-    );
-  } else if (upset) {
-    addHeadline(`Kejutan pekan ini: ${STATE.config.teamName} tumbangkan ${opp.short}`, `Shock result! ${STATE.config.teamName} topple ${opp.short}`, 'good', true);
-  } else if (won && [4, 6, 9, 12, 16].includes(streak)) {
-    addHeadline(`${STATE.config.teamName} tak terbendung: ${streak} kemenangan beruntun`, `${STATE.config.teamName} unstoppable: ${streak} straight wins`, 'good', true);
-  } else if (!won && (STATE.board?.confidence ?? 60) < 35 && !toldOnce(`PRESSURE:${Math.floor(STATE.calDay / 21)}`)) {
-    addHeadline(`Kursi pelatih ${STATE.config.teamName} mulai panas`, `Pressure mounts on the ${STATE.config.teamName} coach`, 'bad', true);
-  }
+  const streak = STATE.teams.find((x) => x.isUser)?.streak ?? 0;
   const brief = briefAfterSeries({ opp, won, uScore, oScore, context, rank: userRank, upset, bigLoss, mindPlayed });
+  const slots: Slots = { ...brief.slots, oskor: `${oScore}-${uScore}`, beruntun: numberWord(streak) };
+  const team = STATE.config.teamName;
+  const milestone = won && [4, 6, 9, 12, 16].includes(streak);
+  const topic = !derby && !upset && milestone ? 'streak_win' : resultTopic(won, Boolean(derby), upset);
+  publish(topic, {
+    tone: won ? 'good' : 'bad',
+    titleEn: won ? `${team} beat ${opp.short} ${uScore}-${oScore}` : `${opp.short} beat ${team} ${oScore}-${uScore}`,
+    facts: brief.facts,
+    slots,
+    aboutUser: true,
+    letter: Boolean(derby) || upset || milestone
+  });
+  if (!won && !derby && (STATE.board?.confidence ?? 60) < 35 && !toldOnce(`PRESSURE:${Math.floor(STATE.calDay / 21)}`)) {
+    publish('pressure', { tone: 'bad', titleEn: `Pressure mounts on the ${team} coach`, slots, aboutUser: true, letter: true });
+  }
+  m.voices = { about: `Setelah ${won ? 'menang' : 'kalah'} melawan ${opp.short}`, day: STATE.calDay, season: STATE.seasonNum || 18, items: fanVoices(won, brief.facts, slots) };
   openPress('POST', opp, buildPressQuestions('POST', brief), brief.facts);
   sendMoodLetter(brief.facts, brief.slots);
 }
@@ -281,24 +322,43 @@ export function onUpcomingBigMatch(opp: Team, context: 'REGULAR' | 'PLAYOFF' | '
   openPress('PRE', opp, buildPressQuestions('PRE', brief), brief.facts);
 }
 
-/** League-wide stories after each round (streaks, slumps, upsets among AI clubs). */
+/** League-wide stories after each round: streaks, slumps and a new team at the top. */
 export function leagueHeadlines(): void {
   if (STATE.config.gameType !== 'CAREER_S18') return;
-  const ai = STATE.teams.filter((t) => !t.isUser);
+  const m = ensureMedia();
+  const ai = STATE.teams.filter((x) => !x.isUser);
   // Streak stories only at milestones, crisis stories once per club per season
-  ai.filter((t) => [5, 8, 12, 16].includes(t.streak)).forEach((t) => {
-    if (!toldOnce(`STREAK:${t.id}:${t.streak}`)) addHeadline(`${t.short} melaju dengan ${t.streak} kemenangan beruntun`, `${t.short} roll on with ${t.streak} straight wins`, 'info');
-  });
+  for (const x of ai) {
+    if ([5, 8, 12, 16].includes(x.streak) && !toldOnce(`STREAK:${x.id}:${x.streak}`)) {
+      publish('league_streak', { tone: 'info', titleEn: `${x.short} roll on with ${x.streak} straight wins`, slots: { klub: x.short, beruntun: numberWord(x.streak) } });
+    }
+    // A streak ending is news too
+    const memo = m as unknown as Record<string, number>;
+    const prev = memo[`LAST_STREAK_${x.id}`] ?? 0;
+    if (prev >= 5 && x.streak === 0) {
+      publish('league_end', { tone: 'info', titleEn: `${x.short}'s ${prev}-match winning run finally ends`, slots: { klub: x.short, beruntun: numberWord(prev) } });
+    }
+    memo[`LAST_STREAK_${x.id}`] = x.streak;
+  }
   const sorted = [...STATE.teams].sort((a, b) => b.wins - a.wins || b.gameW - b.gameL - (a.gameW - a.gameL));
   const last = sorted[sorted.length - 1];
-  if (last && !last.isUser && last.losses >= 5 && last.wins <= 1 && !toldOnce(`CRISIS:${last.id}`)) addHeadline(`Krisis di ${last.short}: baru ${last.wins} kemenangan`, `Crisis at ${last.short}: only ${last.wins} win(s) so far`, 'info');
-  // A streak ending is news too
-  ai.forEach((t) => {
-    const key = `LAST_STREAK_${t.id}`;
-    const prev = (ensureMedia() as unknown as Record<string, number>)[key] ?? 0;
-    if (prev >= 5 && t.streak === 0) addHeadline(`Rekor ${prev} kemenangan beruntun ${t.short} akhirnya terhenti`, `${t.short}'s ${prev}-match winning run finally ends`, 'info');
-    (ensureMedia() as unknown as Record<string, number>)[key] = t.streak;
-  });
+  if (last && !last.isUser && last.losses >= 5 && last.wins <= 1 && !toldOnce(`CRISIS:${last.id}`)) {
+    publish('league_crisis', { tone: 'info', titleEn: `Crisis at ${last.short}: only ${last.wins} win(s) so far`, slots: { klub: last.short } });
+  }
+  // The table means little before every club has played a few times
+  const leader = sorted[0];
+  const rank = sorted.findIndex((x) => x.isUser) + 1;
+  const third = Math.floor(STATE.calDay / 21);
+  if (STATE.calDay >= 21) {
+    if (m.leaderId && m.leaderId !== leader.id && !toldOnce(`LEADER:${leader.id}:${third}`)) {
+      publish(leader.isUser ? 'user_leader' : 'league_leader', { tone: leader.isUser ? 'good' : 'info', titleEn: `${leader.isUser ? STATE.config.teamName : leader.short} take over at the top`, slots: { klub: leader.short }, aboutUser: leader.isUser, letter: leader.isUser });
+    }
+    if (STATE.calDay >= 35 && (m.userRank ?? 9) <= PLAYOFF_SPOTS && rank > PLAYOFF_SPOTS && !toldOnce(`DROP:${third}`)) {
+      publish('user_drop', { tone: 'bad', titleEn: `${STATE.config.teamName} drop out of the playoff places`, aboutUser: true, letter: true });
+    }
+  }
+  m.leaderId = leader.id;
+  m.userRank = rank;
 }
 
 /** Season end: fan mood shapes fanbase, media relationship shapes reputation. */

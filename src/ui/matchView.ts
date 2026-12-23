@@ -806,7 +806,7 @@ function renderLiveMatch(m: ActiveMatchState): string {
           <div class="live-gold-chart-wrap">
             ${renderGoldDiffChart(live.goldHistory || [], m.uTeam.short, m.opp.short)}
           </div>
-          <div class="lbl-sm live-feed-lbl">${L('Live Commentary', 'Live Commentary')}</div>
+          <div class="lbl-sm live-feed-lbl">${L('Komentar pertandingan', 'Live commentary')}</div>
           <div class="live-feed live-feed-compact">
             ${
               live.feed.length > 0
@@ -814,12 +814,12 @@ function renderLiveMatch(m: ActiveMatchState): string {
                     .map(
                       (ev) => `
                     <div class="ev ${ev.team} ${ev.big ? 'big' : ''}">
-                      <span class="ev-t">[${fmtClock(ev.sec)}]</span>${stripEmoji(ev.text)}
+                      <span class="ev-t">${fmtClock(ev.sec)}</span>${stripEmoji(ev.text)}${ev.chips?.length ? `<span class="ev-chips num">${ev.chips.map((c) => `<span>${c}</span>`).join('')}</span>` : ''}
                     </div>
                   `
                     )
                     .join('')
-                : renderTileEmpty(L('Menunggu aksi pertama...', 'Waiting for opening action...'))
+                : renderTileEmpty(L('Menunggu aksi pertama', 'Waiting for opening action...'))
             }
           </div>
         </div>
@@ -876,13 +876,13 @@ function renderLiveMatch(m: ActiveMatchState): string {
   const shoutDisabled = live.shoutCd > 0 || live.shoutsLeft <= 0;
   const shoutDisabledReason =
     live.shoutsLeft <= 0
-      ? L('Kuota Touchline Shout sudah habis di game ini', 'No Touchline Shouts remaining this game')
+      ? L('Jatah teriakan di game ini sudah habis', 'No Touchline Shouts remaining this game')
       : live.shoutCd > 0
-        ? L(`Sedang cooldown (${live.shoutCd}s tersisa)`, `On cooldown (${live.shoutCd}s remaining)`)
+        ? L(`Tunggu ${live.shoutCd} detik lagi`, `On cooldown (${live.shoutCd}s remaining)`)
         : '';
 
   const shoutsTile = renderTile({
-    title: L('Touchline Shouts', 'Touchline Shouts'),
+    title: L('Teriakan pelatih', 'Touchline shouts'),
     iconName: 'megaphone',
     action: `<span class="num live-shout-status ${live.shoutCd > 0 ? 'txt-warn' : live.shoutsLeft > 0 ? 'txt-sec' : 'txt-muted'}">${
       live.shoutCd > 0 ? `CD ${live.shoutCd}s · ` : ''

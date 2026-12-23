@@ -157,9 +157,9 @@ export function pickVariant(id: string, variants: string[]): string {
 
 /** Fills {slots}. A number word that opens a sentence is capitalised; names keep their own casing. */
 export function fillSlots(text: string, slots: Slots): string {
-  return text.replace(/(^|[.?!] )?\{(\w+)\}/g, (_, lead: string | undefined, k: string) => {
+  return text.replace(/([.?!] )?\{(\w+)\}/g, (_, lead: string | undefined, k: string, at: number) => {
     const v = slots[k] ?? '';
-    const opens = lead !== undefined && NUMBERS.includes(v);
+    const opens = (lead !== undefined || at === 0) && NUMBERS.includes(v);
     return `${lead ?? ''}${opens ? v.charAt(0).toUpperCase() + v.slice(1) : v}`;
   });
 }

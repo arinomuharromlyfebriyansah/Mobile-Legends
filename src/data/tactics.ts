@@ -15,35 +15,35 @@ import { L } from '../core/i18n';
 
 export const GAMEPLAN_OPTS: Record<PlanCategory, GameplanOption[]> = {
   early: [
-    { id: 'INVADE', icon: '🗡️', idName: 'Invade Jungle', enName: 'Jungle Invade', idDesc: 'Rusuh buff lawan sejak lv 1 (kuat vs Freeze, risiko tinggi)', enDesc: 'Invade enemy buffs lv 1 (beats Freeze, high risk)', beats: 'FREEZE' },
-    { id: 'GANK', icon: '🎯', idName: 'Rotasi Gank Lane', enName: 'Lane Gank Rotation', idDesc: 'Camp Focus Lane bareng Roam & Mid (kuat vs Plates)', enDesc: 'Camp Focus Lane with Roam & Mid (beats Plates)', beats: 'PLATES' },
-    { id: 'FREEZE', icon: '🧊', idName: 'Safe Farm & Freeze', enName: 'Safe Farm & Freeze', idDesc: 'Jaga carry & freeze minion aman (kuat vs Gank)', enDesc: 'Protect carry & freeze waves (beats Gank)', beats: 'GANK' },
-    { id: 'PLATES', icon: '🏰', idName: 'Tekan Turret Plate', enName: 'Turret Plate Push', idDesc: 'Prio lane & curi gold shield turret (kuat vs Invade)', enDesc: 'Lane prio & farm turret plates (beats Invade)', beats: 'INVADE' }
+    { id: 'INVADE', icon: '🗡️', idName: 'Invade Jungle', enName: 'Jungle Invade', idDesc: 'Masuk ke jungle lawan sejak awal. Berisiko, tetapi mengganggu tim yang bermain aman.', enDesc: 'Invade enemy buffs lv 1 (beats Freeze, high risk)', beats: 'FREEZE' },
+    { id: 'GANK', icon: '🎯', idName: 'Rotasi Gank Lane', enName: 'Lane Gank Rotation', idDesc: 'Roam dan Mid berulang kali mendatangi lane fokus. Kuat melawan tim yang mengejar turret.', enDesc: 'Camp Focus Lane with Roam & Mid (beats Plates)', beats: 'PLATES' },
+    { id: 'FREEZE', icon: '🧊', idName: 'Safe Farm & Freeze', enName: 'Safe Farm & Freeze', idDesc: 'Menahan minion dekat turret sendiri supaya carry aman. Kuat melawan gank.', enDesc: 'Protect carry & freeze waves (beats Gank)', beats: 'GANK' },
+    { id: 'PLATES', icon: '🏰', idName: 'Tekan Turret Plate', enName: 'Turret Plate Push', idDesc: 'Menekan lane untuk mengambil gold dari turret. Kuat melawan invade.', enDesc: 'Lane prio & farm turret plates (beats Invade)', beats: 'INVADE' }
   ],
   mid: [
-    { id: 'GROUP', icon: '⚔️', idName: '5-Man Snowball', enName: '5-Man Teamfight', idDesc: 'Kumpul 5 orang hancurkan inner turret (kuat vs Split)', enDesc: 'Group 5-man & dive inner turrets (beats Split)', beats: 'SPLIT' },
-    { id: 'PICK', icon: '🌿', idName: 'Bush Trap & Pick-off', enName: 'Bush Pick-off', idDesc: 'Culik core lawan di semak rotasi (kuat vs Group)', enDesc: 'Ambush enemy carries in rotation bushes (beats Group)', beats: 'GROUP' },
-    { id: 'SPLIT', icon: '🔀', idName: '1-3-1 Split Push', enName: '1-3-1 Split Push', idDesc: 'Tekan 3 lane serentak, pecah fokus lawan (kuat vs Tempo)', enDesc: 'Pressure all 3 lanes simultaneously (beats Tempo)', beats: 'TEMPO' },
-    { id: 'TEMPO', icon: '⚡', idName: 'Fast Rotate & Vision', enName: 'Vision & Tempo', idDesc: 'Kuasai vision sungai & curi jungle (kuat vs Pick-off)', enDesc: 'Dominate river vision & steal camps (beats Pick-off)', beats: 'PICK' }
+    { id: 'GROUP', icon: '⚔️', idName: '5-Man Snowball', enName: '5-Man Teamfight', idDesc: 'Bergerak berlima dan merobohkan turret dalam. Kuat melawan split push.', enDesc: 'Group 5-man & dive inner turrets (beats Split)', beats: 'SPLIT' },
+    { id: 'PICK', icon: '🌿', idName: 'Bush Trap & Pick-off', enName: 'Bush Pick-off', idDesc: 'Menunggu pemain lawan yang berjalan sendirian. Kuat melawan tim yang selalu berkumpul.', enDesc: 'Ambush enemy carries in rotation bushes (beats Group)', beats: 'GROUP' },
+    { id: 'SPLIT', icon: '🔀', idName: '1-3-1 Split Push', enName: '1-3-1 Split Push', idDesc: 'Menekan tiga lane sekaligus supaya lawan terpecah. Kuat melawan rotasi cepat.', enDesc: 'Pressure all 3 lanes simultaneously (beats Tempo)', beats: 'TEMPO' },
+    { id: 'TEMPO', icon: '⚡', idName: 'Fast Rotate & Vision', enName: 'Vision & Tempo', idDesc: 'Menguasai penglihatan di sungai dan bergerak lebih dulu. Kuat melawan jebakan semak.', enDesc: 'Dominate river vision & steal camps (beats Pick-off)', beats: 'PICK' }
   ],
   late: [
-    { id: 'FRONT', icon: '🛡️', idName: 'Front-to-Back War', enName: 'Front-to-Back', idDesc: 'Lindungi Goldlaner, war 5v5 terstruktur (kuat vs Pick)', enDesc: 'Protect Goldlaner in structured 5v5 (beats Pick)', beats: 'PICK' },
-    { id: 'PICK', icon: '🥷', idName: 'Late Assassin Hunt', enName: 'Late Pick-off', idDesc: 'Incar Marksman/Mage lawan sebelum war (kuat vs Highground)', enDesc: 'Delete enemy carry before fights (beats Highground)', beats: 'HIGHGROUND' },
-    { id: 'SPLIT', icon: '🏃', idName: 'Split Push / Backdoor', enName: 'Split / Backdoor', idDesc: 'Paksa lawan recall, cari celah Base (kuat vs Front-to-Back)', enDesc: 'Force recalls & threaten backdoor (beats Front)', beats: 'FRONT' },
-    { id: 'HIGHGROUND', icon: '🏯', idName: 'High Ground Defense', enName: 'High Ground Def', idDesc: 'Tahan base & counter-engage mematikan (kuat vs Split)', enDesc: 'Hold base & lethal counter-engage (beats Split)', beats: 'SPLIT' }
+    { id: 'FRONT', icon: '🛡️', idName: 'Front-to-Back War', enName: 'Front-to-Back', idDesc: 'Semua pemain melindungi Gold lane dalam perkelahian lima lawan lima. Kuat melawan perburuan assassin.', enDesc: 'Protect Goldlaner in structured 5v5 (beats Pick)', beats: 'PICK' },
+    { id: 'PICK', icon: '🥷', idName: 'Late Assassin Hunt', enName: 'Late Pick-off', idDesc: 'Mengincar Marksman atau Mage lawan sebelum perkelahian besar. Kuat melawan pertahanan base.', enDesc: 'Delete enemy carry before fights (beats Highground)', beats: 'HIGHGROUND' },
+    { id: 'SPLIT', icon: '🏃', idName: 'Split Push / Backdoor', enName: 'Split / Backdoor', idDesc: 'Memaksa lawan pulang, lalu mencari celah ke base. Kuat melawan formasi front-to-back.', enDesc: 'Force recalls & threaten backdoor (beats Front)', beats: 'FRONT' },
+    { id: 'HIGHGROUND', icon: '🏯', idName: 'High Ground Defense', enName: 'High Ground Def', idDesc: 'Bertahan di tanah tinggi dan membalas ketika lawan masuk. Kuat melawan split push.', enDesc: 'Hold base & lethal counter-engage (beats Split)', beats: 'SPLIT' }
   ],
   turtle: [
-    { id: 'CONTEST', icon: '💥', idName: 'Full 5-Man Contest', enName: 'Full Contest', idDesc: 'Komit penuh 5 orang berebut pit Turtle', enDesc: 'Commit all 5 players to contest Turtle pit' },
-    { id: 'DANCE', icon: '💃', idName: 'Turtle Dance (Zoning & Bait)', enName: 'Turtle Dance (Bait)', idDesc: 'Roam/EXP zoning, tarik reset HP Turtle, pancing lawan blunder!', enDesc: 'Zone river, reset Turtle HP & bait enemy overcommit!' },
-    { id: 'TRADE', icon: '🔄', idName: 'Cross-Map Trade', enName: 'Cross-Map Trade', idDesc: 'Lepas Turtle, tukar dengan Turret Plate & Gold lane seberang', enDesc: 'Concede Turtle for guaranteed opposite turret & gold' },
-    { id: 'STEAL', icon: '🎯', idName: 'Poke & Retri Steal', enName: 'Poke & Retri Steal', idDesc: 'Minim risiko wipeout, incar steal Retribution Jungler', enDesc: 'Low wipeout risk, fish for Jungler Retri steal' }
+    { id: 'CONTEST', icon: '💥', idName: 'Full 5-Man Contest', enName: 'Full Contest', idDesc: 'Lima pemain datang ke pit dan memperebutkannya secara langsung.', enDesc: 'Commit all 5 players to contest Turtle pit' },
+    { id: 'DANCE', icon: '💃', idName: 'Turtle Dance (Zoning & Bait)', enName: 'Turtle Dance (Bait)', idDesc: 'Memukul lalu mundur supaya lawan terpancing masuk ke posisi buruk.', enDesc: 'Zone river, reset Turtle HP & bait enemy overcommit!' },
+    { id: 'TRADE', icon: '🔄', idName: 'Cross-Map Trade', enName: 'Cross-Map Trade', idDesc: 'Merelakan Turtle, lalu mengambil turret dan gold di sisi seberang.', enDesc: 'Concede Turtle for guaranteed opposite turret & gold' },
+    { id: 'STEAL', icon: '🎯', idName: 'Poke & Retri Steal', enName: 'Poke & Retri Steal', idDesc: 'Menghindari perkelahian dan mengandalkan Retribution jungler untuk mencuri.', enDesc: 'Low wipeout risk, fish for Jungler Retri steal' }
   ],
   lord: [
-    { id: 'DANCE', icon: '🐉', idName: 'Lord Dance (Reset & Bait)', enName: 'Lord Dance (Bait)', idDesc: 'Hit Lord → tarik reset saat lawan datang → ambush bush & ambil bersih!', enDesc: 'Hit Lord → reset on approach → bush ambush & clean secure!' },
-    { id: 'BURST', icon: '⚡', idName: 'Fast Burst & Retri', enName: 'Fast Burst Lord', idDesc: 'Hancurkan Lord secepat kilat & adu Retribution Jungler', enDesc: 'Melt Lord fast & force Retribution duel' },
-    { id: 'SPLIT', icon: '🌊', idName: 'Wave Setup + Lord', enName: '3-Lane Wave Setup', idDesc: 'Dorong 3 lane minion dulu biar lawan sibuk clear, lalu ambil Lord', enDesc: 'Push all 3 waves first to pin enemy, then secure Lord' },
-    { id: 'CONTEST_TF', icon: '⚔️', idName: 'Force Teamfight Dulu', enName: 'Force Fight First', idDesc: 'Jangan hit Lord — paksa war 5v5 sungai dulu baru eksekusi Lord', enDesc: 'Skip Lord hit — force 5v5 river fight before securing' },
-    { id: 'STEAL', icon: '🛡️', idName: 'High Ground & Steal', enName: 'Defend & Steal', idDesc: 'Jaga Base aman sambil kirim Jungler cari momen Retri Steal', enDesc: 'Guard Base while Jungler hunts for miracle steal' }
+    { id: 'DANCE', icon: '🐉', idName: 'Lord Dance (Reset & Bait)', enName: 'Lord Dance (Bait)', idDesc: 'Memukul Lord, mundur saat lawan datang, lalu menyergap dari semak.', enDesc: 'Hit Lord → reset on approach → bush ambush & clean secure!' },
+    { id: 'BURST', icon: '⚡', idName: 'Fast Burst & Retri', enName: 'Fast Burst Lord', idDesc: 'Menghabisi Lord secepat mungkin. Bergantung pada adu Retribution jungler.', enDesc: 'Melt Lord fast & force Retribution duel' },
+    { id: 'SPLIT', icon: '🌊', idName: 'Wave Setup + Lord', enName: '3-Lane Wave Setup', idDesc: 'Mendorong tiga lane lebih dulu supaya lawan sibuk, baru mengambil Lord.', enDesc: 'Push all 3 waves first to pin enemy, then secure Lord' },
+    { id: 'CONTEST_TF', icon: '⚔️', idName: 'Force Teamfight Dulu', enName: 'Force Fight First', idDesc: 'Memenangkan perkelahian di sungai lebih dulu. Lord diambil setelahnya.', enDesc: 'Skip Lord hit — force 5v5 river fight before securing' },
+    { id: 'STEAL', icon: '🛡️', idName: 'High Ground & Steal', enName: 'Defend & Steal', idDesc: 'Bertahan di base sambil mengirim jungler untuk mencuri Lord.', enDesc: 'Guard Base while Jungler hunts for miracle steal' }
   ]
 };
 
@@ -53,11 +53,11 @@ export function optLabel(cat: PlanCategory, id: string): string {
 }
 
 export const SHOUTS: ShoutDef[] = [
-  { id: 'FOCUS_OBJ', icon: '🐉', idName: 'Fokus Objektif & Pit!', enName: 'Focus Objectives!', idDesc: '+Obj & Retri selama 3 menit (bagus jelang Turtle/Lord)', enDesc: '+Obj & Retri for 3 mins (best before Turtle/Lord)', dur: 180, eff: { obj: 3.4, power: 0.6 } },
-  { id: 'CALM', icon: '🧊', idName: 'Tenangkan Tempo / Reset!', enName: 'Calm Down & Reset!', idDesc: 'Redam tilt, +Defense & +Morale saat tertekan', enDesc: 'Calm tilt, +Defense & +Morale under pressure', dur: 180, eff: { def: 2.8, power: 1.0, morale: 4 } },
-  { id: 'ALL_IN', icon: '🔥', idName: 'Gas Pol! All-In Fight!', enName: 'Push Forward! All-In!', idDesc: '+Power & Kill pressure besar (kuras stamina ekstra)', enDesc: 'Big +Power & kill pressure (drains extra stamina)', dur: 150, eff: { aggro: 3.2, power: 2.2, stamCost: 3 } },
-  { id: 'PRAISE', icon: '👏', idName: 'Mantap! Pertahankan!', enName: 'Praise & Keep It Up!', idDesc: 'Boost konsistensi & morale jika sedang unggul', enDesc: 'Boosts consistency & morale when leading', dur: 180, eff: { leadOnly: true, power: 2.0, morale: 5 } },
-  { id: 'DEMAND', icon: '💢', idName: 'Bangun! Tuntut Lebih!', enName: 'Demand More!', idDesc: 'Suntikan kebangkitan jika sedang tertinggal', enDesc: 'Wake-up surge when trailing behind', dur: 165, eff: { behindOnly: true, power: 2.8, morale: 5 } }
+  { id: 'FOCUS_OBJ', icon: '🐉', idName: 'Kejar objektif', enName: 'Focus objectives', idDesc: 'Menguatkan perebutan objektif. Paling berguna menjelang Turtle atau Lord.', enDesc: '+Obj & Retri for 3 mins (best before Turtle/Lord)', dur: 180, eff: { obj: 3.4, power: 0.6 } },
+  { id: 'CALM', icon: '🧊', idName: 'Tenangkan permainan', enName: 'Calm down and reset', idDesc: 'Menambah pertahanan dan morale ketika tim tertekan.', enDesc: 'Calm tilt, +Defense & +Morale under pressure', dur: 180, eff: { def: 2.8, power: 1.0, morale: 4 } },
+  { id: 'ALL_IN', icon: '🔥', idName: 'Serang sekarang', enName: 'Push forward', idDesc: 'Menambah daya serang, tetapi menguras stamina.', enDesc: 'Big +Power & kill pressure (drains extra stamina)', dur: 150, eff: { aggro: 3.2, power: 2.2, stamCost: 3 } },
+  { id: 'PRAISE', icon: '👏', idName: 'Pertahankan ini', enName: 'Keep it up', idDesc: 'Menambah morale. Hanya berhasil bila tim tidak tertinggal.', enDesc: 'Boosts consistency & morale when leading', dur: 180, eff: { leadOnly: true, power: 2.0, morale: 5 } },
+  { id: 'DEMAND', icon: '💢', idName: 'Tuntut lebih', enName: 'Demand more', idDesc: 'Membangunkan tim yang tertinggal. Tidak berguna saat unggul jauh.', enDesc: 'Wake-up surge when trailing behind', dur: 165, eff: { behindOnly: true, power: 2.8, morale: 5 } }
 ];
 
 export const PRE_TALKS: TalkDef[] = [

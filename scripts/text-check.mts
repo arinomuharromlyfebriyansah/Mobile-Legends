@@ -9,6 +9,8 @@ const { INBOX_TOPICS } = await import(SRC + '/data/text/inbox.ts');
 const chatText = await import(SRC + '/data/text/chat.ts');
 const talkText = await import(SRC + '/data/text/talks.ts');
 const { TRAINING_NOTES } = await import(SRC + '/data/text/training.ts');
+const { LIVE_LINES } = await import(SRC + '/data/text/live.ts');
+const newsText = await import(SRC + '/data/text/news.ts');
 const tactics = await import(SRC + '/data/tactics.ts');
 const chat = await import(SRC + '/engine/playerChat.ts');
 const live = await import(SRC + '/engine/liveMatch.ts');
@@ -43,6 +45,8 @@ const walk = (id: string, o: any, opp: boolean): void => { if (Array.isArray(o))
 walk('coach', chatText.COACH_LINES, true); walk('reply', chatText.PLAYER_REPLIES, true); walk('shared', chatText.SHARED_REPLIES, true);
 walk('talk', talkText.TALK_LINES, false); walk('react', talkText.TALK_REACTIONS, false); walk('private', talkText.PRIVATE_REACTIONS, false);
 addRaw('training', TRAINING_NOTES, true);
+walk('live', LIVE_LINES, false); walk('news', newsText.NEWS, false); walk('fans', newsText.FAN_VOICES, false); walk('fansq', newsText.FAN_ON_QUOTES, false);
+for (const l of lines) if (l.id.startsWith('lint.news.') && l.text.split(' | ').length !== 2) { console.log(`LINT ${l.id}: needs "judul | isi"`); process.exitCode = 1; }
 
 const RULES: [string, RegExp][] = [
   ['exclamation mark', /!/],
@@ -143,15 +147,46 @@ for (let seed = 0; seed < 12; seed++) {
     } else { const d = STATE.calDay; season.advanceDay(true); const l = STATE.dayLog[d]; if (l?.note) { note('training notes', l.note, 12); if (process.env.DUMP) console.log(`  (day ${d} ${l.sess}) ${l.note}`); } }
   }
 }
+// --- 4. Live commentary, news and fans over seasons played live -----------------------
+STATE.autoPause = false;
+let games = 0, sameGame = 0, feedLines = 0;
+for (let seed = 0; seed < 5; seed++) {
+  season.startCareerS18(clubs[seed]); STATE.screen = 'SEASON'; STATE.autoPause = false;
+  for (const k of Object.keys(history)) delete history[k];
+  const newsSeen = new Set<any>(); let voiceRef: any = null;
+  for (let guard = 0; guard < 900 && STATE.calDay < 70 && STATE.screen !== 'PLAYOFFS'; guard++) {
+    if (STATE.screen === 'MATCH') {
+      const m = STATE.match;
+      if (m.phase === 'PREMATCH') live.quickDraftAndStartLive();
+      else if (m.phase === 'LIVE') {
+        for (let i = 0; i < 20; i++) live.tickLiveGame();
+        if (m.phase === 'LIVE') live.triggerShout(tactics.SHOUTS[(guard + seed) % 5].id);
+        const L = m.live; live.liveSkipToEnd(); games++;
+        const texts = L.feed.map((e: any) => e.text).reverse(); feedLines += texts.length;
+        sameGame += texts.length - new Set(texts).size;
+        if (texts.length !== new Set(texts).size) problems.add('same game: ' + texts.find((t: string, i: number) => texts.indexOf(t) !== i));
+        texts.forEach((t: string) => note('commentary', t, 40));
+        if (process.env.DUMP && games % 9 === 1) { console.log(`\n=== ${m.uTeam.short} vs ${m.opp.short} game ${m.gameNum}`); [...L.feed].reverse().forEach((e: any) => console.log(`  ${live.fmtClock(e.sec)} ${e.team} ${e.text}  {${(e.chips ?? []).join(' | ')}}`)); }
+      } else if (m.phase === 'INTERMISSION') live.proceedToNextGameAuto(); else live.finishMatchSeries();
+      continue;
+    }
+    const md = media.ensureMedia();
+    for (const h of [...md.headlines].reverse()) if (!newsSeen.has(h)) { newsSeen.add(h); note('news', h.textId, 12); if (!h.deckId) { broken++; problems.add('news without deck'); } if (process.env.DUMP) console.log(`NEWS d${h.day} [${h.outlet}] ${h.textId} | ${h.deckId}`); }
+    if (md.voices && md.voices !== voiceRef) { voiceRef = md.voices; for (const v of md.voices.items) { note('fans', v.text, 12); if (process.env.DUMP) console.log(`   FAN ${v.name}: ${v.text}`); } }
+    const p = md.press; if (p && !p.done) for (const q of [...p.questions]) media.answerPress(q.id, q.answers[(guard + seed) % q.answers.length].id);
+    const um = cal.getUserMatchOnDay(STATE.calDay); if (um) season.advanceDay(false); else season.advanceDay(true);
+  }
+}
 const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
 console.log(`\n${lines.length} texts, ${PRESS_SITUATIONS.length} press situations, ${Object.keys(INBOX_TOPICS).length} letter topics. Lint problems: ${bad}`);
 console.log(`${seasons} seasons: ${questions} questions (${(questions / seasons).toFixed(1)}/season), letters ${(perSeasonMail / seasons).toFixed(1)}/season`);
 console.log(`same question within a season ${pct(repeatSeason, questions)}, within 8 conferences ${pct(repeatNear, questions)}; same letter within 12 letters ${pct(letterRepeatNear, letters)}; broken slots ${broken}`);
 for (const [k, v] of Object.entries(stat)) console.log(`${k}: ${v.n} shown, repeated soon ${pct(v.rep, v.n)}`);
+console.log(`live: ${games} games, ${(feedLines / games).toFixed(1)} lines/game, same line twice in one game ${pct(sameGame, feedLines)}`);
 console.log('situations:', Object.entries(sitCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / seasons).toFixed(1)}`).join(', '));
 const never = PRESS_SITUATIONS.filter((s: any) => !sitCount[s.id]).map((s: any) => s.id);
 console.log('never seen (live-only, knockout or rare):', never.join(', ') || '-');
 if (process.env.SHOW) [...problems].slice(0, 25).forEach((x) => console.log('  !', x));
-const ok = bad === 0 && broken === 0 && repeatNear / questions < 0.02 && letterRepeatNear / letters < 0.02 && Object.values(stat).every((v) => v.rep / v.n < 0.05) && !process.exitCode;
+const ok = bad === 0 && broken === 0 && repeatNear / questions < 0.02 && letterRepeatNear / letters < 0.02 && Object.values(stat).every((v) => v.rep / v.n < 0.05) && sameGame / feedLines < 0.01 && !process.exitCode;
 console.log(ok ? '\nPASS' : '\nFAIL');
 if (!ok) process.exit(1);

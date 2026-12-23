@@ -272,6 +272,13 @@ export interface MediaHeadline {
   textEn: string;
   tone: 'good' | 'bad' | 'info';
   aboutUser: boolean;
+  /** One sentence under the title, and who published it. Indonesian only. */
+  deckId?: string;
+  outlet?: string;
+}
+export interface FanVoice {
+  name: string;
+  text: string;
 }
 export interface MediaState {
   /** 0–100 */
@@ -283,6 +290,11 @@ export interface MediaState {
   mindGames: { oppId: string; success: boolean } | null;
   /** Keys of one-off stories already told (dedupe). */
   told?: string[];
+  /** What supporters say about the latest result or the coach's words. Indonesian only. */
+  voices?: { about: string; day: number; season: number; items: FanVoice[] };
+  /** League leader and the user's rank at the previous round, to notice changes. */
+  leaderId?: string;
+  userRank?: number;
 }
 
 /** Post-match analysis (engine/matchAnalysis.ts) */
@@ -1217,6 +1229,8 @@ export interface LiveFeedEvent {
   team: 'U' | 'O' | 'N';
   text: string;
   big: boolean;
+  /** Numbers that belong to the sentence: kills, turrets, base. */
+  chips?: string[];
 }
 
 export interface LiveMarker {

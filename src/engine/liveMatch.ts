@@ -27,6 +27,7 @@ import {
 } from '../data/heroes';
 import { ROLES } from '../data/rosters';
 import type { TalkMood } from '../data/text/talks';
+import { killDetails, say, snapshotKills } from './commentary';
 import { prepareTalkLines, privateReaction, talkReaction } from './teamTalk';
 import { INDIV_TALKS, INTER_TALKS, optLabel, PRE_TALKS, SHOUTS } from '../data/tactics';
 import {
@@ -226,19 +227,9 @@ export function callTacticalTimeout(): void {
     stopLiveTimer();
     m.live.shoutCd = Math.max(0, m.live.shoutCd - 60);
     m.live.momentum = clamp(m.live.momentum + 2.0, -10, 10);
-    m.live.pauseNotice = L(
-      '⏱️ TACTICAL TIMEOUT DIPANGGIL! (+6 Morale, +2.2 Fokus Taktik, Cooldown Shout -60s). Atur ulang strategi lalu klik Lanjut!',
-      '⏱️ TACTICAL TIMEOUT CALLED! (+6 Morale, +2.2 Tactical Focus, Shout CD -60s). Adjust tactics then Resume!'
-    );
+    m.live.pauseNotice = L('Waktu dihentikan. Ubah rencana bila perlu, lalu lanjutkan.', 'Timeout called. Adjust the plan if needed, then resume.');
     m.live.triggers.push(L('Tactical Timeout (+2.2 Fokus)', 'Tactical Timeout (+2.2 Focus)'));
-    liveLog(
-      'U',
-      L(
-        `⏱️ COACH MEMANGGIL TACTICAL TIMEOUT! Pemain berkumpul mereset tempo & strategi (+2.2 Tactical Focus)!`,
-        `⏱️ COACH CALLS TACTICAL TIMEOUT! Squad regroups to reset tempo & tactics (+2.2 Tactical Focus)!`
-      ),
-      true
-    );
+    say('U', 'timeout', `⏱️ COACH CALLS TACTICAL TIMEOUT! Squad regroups to reset tempo & tactics (+2.2 Tactical Focus)!`, true, { chips: ['Morale +6', 'Stamina +4', 'Momentum +'] });
   }
   requestRender();
 }
@@ -601,17 +592,7 @@ export function beginLiveGame(): void {
     activeShout: null,
     pauseNotice: null,
     markers: [],
-    feed: [
-      {
-        sec: 0,
-        team: 'N',
-        big: true,
-        text: L(
-          `🎬 GAME ${m.gameNum} DIMULAI! Map: ${mapMechanic.icon} ${mapMechanic.nameId} | ${draftSummary} | Early: ${optLabel('early', STATE.plan.early)}`,
-          `🎬 GAME ${m.gameNum} LIVE! Map: ${mapMechanic.icon} ${mapMechanic.nameEn} | ${draftSummary} | Early: ${optLabel('early', STATE.plan.early)}`
-        )
-      }
-    ],
+    feed: [],
     pStats,
     oppPStats,
     perfU,
@@ -651,6 +632,11 @@ export function beginLiveGame(): void {
     done: false,
     winner: null
   };
+  const power = calcUserTeamStats().total;
+  say('N', 'start', `GAME ${m.gameNum} LIVE! Map: ${mapMechanic.nameEn}`, true, {
+    facts: { underdog: power < m.opp.power - 1.5, favorite: power > m.opp.power + 2 },
+    chips: [`Game ${m.gameNum}`, mapMechanic.nameId, stripIcon(optLabel('early', STATE.plan.early))]
+  });
   requestRender();
   startLiveTimer();
 }
@@ -683,11 +669,11 @@ export function fmtClock(sec: number): string {
   return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
 }
 
-function liveLog(team: 'U' | 'O' | 'N', text: string, big = false): void {
-  const live = STATE.match?.live;
-  if (!live) return;
-  live.feed.unshift({ sec: live.sec, team, text, big });
-  if (live.feed.length > 75) live.feed.pop();
+const LORD_NAMES: Record<1 | 2 | 3, string> = { 1: 'Lord', 2: 'Enhanced Lord', 3: 'Evolved Lord' };
+
+/** Option labels start with an icon that has no place in a sentence or chip. */
+function stripIcon(label: string): string {
+  return label.replace(/^[^\p{L}\p{N}]+/u, '');
 }
 
 export function liveChangeStance(st: TacticalStyle): void {
@@ -700,7 +686,7 @@ export function liveChangeStance(st: TacticalStyle): void {
     }
   }
   if (STATE.match && STATE.match.phase === 'LIVE') {
-    liveLog('N', L(`Coach ubah Tactical Stance -> ${t('styles')[st].name}!`, `Coach switched Tactical Stance -> ${t('styles')[st].name}!`), true);
+    say('N', 'stance', `Coach switched Tactical Stance -> ${t('styles')[st].name}!`, true, { chips: [t('styles')[st].name] });
   }
   requestRender();
 }
@@ -709,7 +695,7 @@ export function liveChangeFocus(role: Role): void {
   if (STATE.focusRole === role) return;
   STATE.focusRole = role;
   if (STATE.match && STATE.match.phase === 'LIVE') {
-    liveLog('N', L(`🎯 Coach arahkan rotasi & fokus ke lane: ${role}!`, `🎯 Coach redirected rotation focus to ${role} lane!`), false);
+    say('N', 'focus', `🎯 Coach redirected rotation focus to ${role} lane!`, false);
   }
   requestRender();
 }
@@ -718,7 +704,7 @@ export function liveChangePlan(cat: PlanCategory, val: string): void {
   if (STATE.plan[cat] === val) return;
   STATE.plan[cat] = val;
   if (STATE.match && STATE.match.phase === 'LIVE') {
-    liveLog('N', L(`🗺️ Instruksi Real-Time [${cat.toUpperCase()}]: ${optLabel(cat, val)}`, `🗺️ Real-Time Call [${cat.toUpperCase()}]: ${optLabel(cat, val)}`), true);
+    say('N', 'plan', `🗺️ Real-Time Call [${cat.toUpperCase()}]: ${optLabel(cat, val)}`, true, { chips: [stripIcon(optLabel(cat, val))] });
   }
   requestRender();
 }
@@ -734,13 +720,13 @@ export function triggerShout(shoutId: string): void {
   live.shoutCd = 150;
   const goldDiff = live.goldU - live.goldO;
   let effective = true;
-  let reactionNote = '';
+  let lineKey = `shout.${sh.id}`;
   if (sh.eff.leadOnly && goldDiff < -1200) {
     effective = false;
-    reactionNote = L(' (Pemain bingung — kita sedang tertinggal!)', ' (Players look confused — we are behind!)');
+    lineKey = 'shout.bad_lead';
   } else if (sh.eff.behindOnly && goldDiff > 1800) {
     effective = false;
-    reactionNote = L(' (Pemain merasa tak perlu — kita sudah unggul jauh!)', ' (Players look annoyed — we already lead big!)');
+    lineKey = 'shout.bad_behind';
   }
   if (effective) {
     live.activeShout = { id: sh.id, name: L(sh.idName, sh.enName), icon: sh.icon, untilSec: live.sec + sh.dur, eff: sh.eff };
@@ -758,7 +744,7 @@ export function triggerShout(shoutId: string): void {
   } else {
     live.momentum = clamp(live.momentum - 0.8, -10, 10);
   }
-  liveLog(effective ? 'U' : 'N', `📢 ${sh.icon} "${L(sh.idName, sh.enName)}"${reactionNote}`, true);
+  say(effective ? 'U' : 'N', lineKey, `Coach: "${sh.enName}"${effective ? '' : ' (no effect, wrong moment)'}`, true, { chips: [sh.idName, !effective && 'Tidak berpengaruh'] });
   requestRender();
 }
 
@@ -961,7 +947,7 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
       if (live.turretsU < 9) live.turretsU++;
       live.markers.push({ sec: live.sec, icon: '🐢', team: 'O' });
       live.lastFlash = { x: 0.34, y: 0.36, color: '#fbbf24', label: '🐢 TRADE', sec: live.sec };
-      liveLog('N', L(`🔄 Cross-Map Trade! ${m.opp.short} ambil Turtle, tapi ${m.uTeam.short} hancurkan Turret & panen +1.25k Gold aman!`, `🔄 Cross-Map Trade! ${m.opp.short} takes Turtle, while ${m.uTeam.short} takes a Turret & +1.25k Gold safely!`), true);
+      say('N', 'turtle_trade', `🔄 Cross-Map Trade! ${m.opp.short} takes Turtle, while ${m.uTeam.short} takes a Turret & +1.25k Gold safely!`, true, { chips: [`Turret ${live.turretsU}/9`] });
       live.pitState = null;
       return;
     }
@@ -975,14 +961,14 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
         live.pStats[1].rating = +clamp(live.pStats[1].rating + 0.7, 4.5, 10).toFixed(1);
         live.markers.push({ sec: live.sec, icon: '🐢', team: 'U' });
         live.lastFlash = { x: 0.34, y: 0.36, color: '#00e5ff', label: '🐢 STEAL!', sec: live.sec };
-        liveLog('U', L(`🎯 RETRIBUTION STEAL! ${live.pStats[1].name} mencuri Turtle tepat di depan ${m.opp.short}!`, `🎯 RETRIBUTION STEAL! ${live.pStats[1].name} snatches Turtle right from ${m.opp.short}!`), true);
+        say('U', 'turtle_steal', `🎯 RETRIBUTION STEAL! ${live.pStats[1].name} snatches Turtle right from ${m.opp.short}!`, true);
       } else {
         live.turtlesO++;
         live.goldO += 1150 + healTurtleGold;
         if (rng() < 0.35) creditLiveKills(live, 'O', 1, 'JGL');
         live.markers.push({ sec: live.sec, icon: '🐢', team: 'O' });
         live.lastFlash = { x: 0.34, y: 0.36, color: '#f43f5e', label: '🐢 OPP', sec: live.sec };
-        liveLog('O', L(`🐢 Upaya steal gagal, ${m.opp.short} mengamankan Turtle (kerugian minim).`, `🐢 Steal missed, ${m.opp.short} secures Turtle with minimal losses.`), false);
+        say('O', 'turtle_steal_fail', `🐢 Steal missed, ${m.opp.short} secures Turtle with minimal losses.`, false);
       }
       live.pitState = null;
       return;
@@ -990,7 +976,7 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
     if (call === 'DANCE' && pit.status === 'ACTIVE') {
       pit.status = 'DANCE1';
       live.lastFlash = { x: 0.34, y: 0.36, color: '#fbbf24', label: '💃 DANCE', sec: live.sec };
-      liveLog('N', L(`💃 TURTLE DANCE! ${live.pStats[4].name} & ${live.pStats[0].name} zoning semak sungai, memancing ${m.opp.short} masuk jebakan...`, `💃 TURTLE DANCE! ${live.pStats[4].name} & ${live.pStats[0].name} zone river bushes, baiting ${m.opp.short} into a trap...`), true);
+      say('N', 'turtle_dance', `💃 TURTLE DANCE! ${live.pStats[4].name} & ${live.pStats[0].name} zone river bushes, baiting ${m.opp.short} into a trap...`, true);
       return;
     }
     const danceBonus = call === 'DANCE' ? 1.4 + (objFam - 50) * 0.06 + roamMidDiff + (m.enemyPlan.turtle === 'CONTEST' ? 1.6 : 0) : 0;
@@ -1001,7 +987,6 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
     const turtleThief = rollObjectiveSteal(m, uTakesTurtle ? 'O' : 'U', rng);
     if (turtleThief) {
       uTakesTurtle = !uTakesTurtle;
-      liveLog(uTakesTurtle ? 'U' : 'O', L(`🎯 RETRIBUTION STEAL! ${turtleThief} mencuri Turtle di detik terakhir!`, `🎯 RETRIBUTION STEAL! ${turtleThief} snatches the Turtle at the last second!`), true);
     }
     if (uTakesTurtle) {
       live.turtlesU++;
@@ -1014,12 +999,12 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
       live.momentum = clamp(live.momentum + (call === 'DANCE' ? 2.6 : 1.9) + healTurtleMom, -10, 10);
       live.markers.push({ sec: live.sec, icon: '🐢', team: 'U' });
       live.lastFlash = { x: 0.34, y: 0.36, color: '#00e5ff', label: '🐢 TURTLE!', sec: live.sec };
-      liveLog(
+      say(
         'U',
-        call === 'DANCE'
-          ? L(`💃 TURTLE DANCE SEMPURNA! Lawan terjebak bait (${kU}-${kO} kill) & ${m.uTeam.short} amankan Turtle bersih!`, `💃 PERFECT TURTLE DANCE! Enemy baited (${kU}-${kO} kills) & ${m.uTeam.short} secures Turtle cleanly!`)
-          : L(`🐢 ${m.uTeam.short} menangkan kontes Turtle (${kU}-${kO} kill)!`, `🐢 ${m.uTeam.short} wins the Turtle contest (${kU}-${kO} kills)!`),
-        true
+        turtleThief ? 'turtle_thief_U' : 'turtle_win',
+        turtleThief ? `RETRIBUTION STEAL! ${turtleThief} snatches the Turtle at the last second!` : `${m.uTeam.short} wins the Turtle contest (${kU}-${kO} kills)!`,
+        true,
+        { facts: { dance: call === 'DANCE', sweepTurtle: live.turtlesU >= 2 && live.turtlesO === 0 }, slots: { pencuri: turtleThief ?? '' }, chips: [`Kill ${kU}-${kO}`, `Turtle ${live.turtlesU}-${live.turtlesO}`] }
       );
     } else {
       live.turtlesO++;
@@ -1032,7 +1017,13 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
       live.momentum = clamp(live.momentum - 2.0 - healTurtleMom, -10, 10);
       live.markers.push({ sec: live.sec, icon: '🐢', team: 'O' });
       live.lastFlash = { x: 0.34, y: 0.36, color: '#f43f5e', label: '🐢 OPP', sec: live.sec };
-      liveLog('O', L(`🐢 ${m.opp.short} kuasai pit Turtle (${kO}-${kU} untuk lawan)!`, `🐢 ${m.opp.short} wins the Turtle pit (${kO}-${kU})!`), true);
+      say(
+        'O',
+        turtleThief ? 'turtle_thief_O' : 'turtle_loss',
+        turtleThief ? `RETRIBUTION STEAL! ${turtleThief} snatches the Turtle at the last second!` : `${m.opp.short} wins the Turtle pit (${kO}-${kU})!`,
+        true,
+        { facts: { dance: call === 'DANCE', sweptTurtle: live.turtlesO >= 2 && live.turtlesU === 0 }, slots: { pencuri: turtleThief ?? '' }, chips: [`Kill ${kU}-${kO}`, `Turtle ${live.turtlesU}-${live.turtlesO}`] }
+      );
     }
     live.pitState = null;
     return;
@@ -1041,21 +1032,21 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
   // LORD & LORD DANCE SYSTEM
   const call = STATE.plan.lord;
   const tier: 1 | 2 | 3 = pit.lordTier || 1;
-  const tierName = tier === 3 ? 'Evolved Lord' : tier === 2 ? 'Enhanced Lord' : 'Lord';
+  const tierName = LORD_NAMES[tier];
 
   if (call === 'DANCE' && pit.status === 'ACTIVE') {
     pit.status = 'DANCE1';
-    liveLog('N', L(`🐉 LORD DANCE FASE 1: ${m.uTeam.short} pancing HP ${tierName} ke 55%, ${live.pStats[4].name} & ${live.pStats[0].name} kunci vision semak!`, `🐉 LORD DANCE PHASE 1: ${m.uTeam.short} pulls ${tierName} to 55% HP while ${live.pStats[4].name} & ${live.pStats[0].name} lock river vision!`), true);
+    say('N', 'lord_dance1', `🐉 LORD DANCE PHASE 1: ${m.uTeam.short} pulls ${tierName} to 55% HP while ${live.pStats[4].name} & ${live.pStats[0].name} lock river vision!`, true, { slots: { lord: tierName } });
     return;
   }
   if (call === 'DANCE' && pit.status === 'DANCE1') {
     pit.status = 'DANCE2';
-    liveLog('N', L(`🐉 LORD DANCE FASE 2: ${m.opp.short} mendekat — tarik RESET Lord & pasang jebakan ambush di bush sungai!`, `🐉 LORD DANCE PHASE 2: ${m.opp.short} approaches — RESET Lord HP & spring the river bush trap!`), true);
+    say('N', 'lord_dance2', `🐉 LORD DANCE PHASE 2: ${m.opp.short} approaches — RESET Lord HP & spring the river bush trap!`, true, { slots: { lord: tierName } });
     return;
   }
   if (call === 'SPLIT' && pit.status === 'ACTIVE') {
     pit.status = 'DANCE2';
-    liveLog('N', L(`🌊 WAVE SETUP: ${live.pStats[0].name} dorong sidelane dalam — memaksa ${m.opp.short} terpecah sebelum eksekusi ${tierName}!`, `🌊 WAVE SETUP: ${live.pStats[0].name} shoves sidelanes deep — forcing ${m.opp.short} to split before ${tierName}!`), true);
+    say('N', 'lord_split', `🌊 WAVE SETUP: ${live.pStats[0].name} shoves sidelanes deep — forcing ${m.opp.short} to split before ${tierName}!`, true, { slots: { lord: tierName } });
     return;
   }
 
@@ -1068,14 +1059,14 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
       live.pStats[1].rating = +clamp(live.pStats[1].rating + 1.0, 4.5, 10).toFixed(1);
       live.lordMarch = { team: 'U', ticksLeft: 2, tier };
       live.markers.push({ sec: live.sec, icon: '🐉', team: 'U' });
-      liveLog('U', L(`🔥 MIRACLE RETRIBUTION STEAL! ${live.pStats[1].name} MENCURI ${tierName.toUpperCase()}! Stadion bergemuruh!`, `🔥 MIRACLE RETRIBUTION STEAL! ${live.pStats[1].name} STEALS ${tierName.toUpperCase()}! The arena erupts!`), true);
+      say('U', 'lord_steal', `🔥 MIRACLE RETRIBUTION STEAL! ${live.pStats[1].name} STEALS ${tierName.toUpperCase()}! The arena erupts!`, true, { slots: { lord: tierName } });
     } else {
       live.lordsO++;
       live.goldO += 1400;
       if (rng() < 0.45) creditLiveKills(live, 'O', 1, 'JGL');
       live.lordMarch = { team: 'O', ticksLeft: 2, tier };
       live.markers.push({ sec: live.sec, icon: '🐉', team: 'O' });
-      liveLog('O', L(`🛡️ ${m.opp.short} amankan ${tierName}, namun 4 pemain ${m.uTeam.short} selamat untuk High Ground Defense!`, `🛡️ ${m.opp.short} secures ${tierName}, but 4 players of ${m.uTeam.short} survive for High Ground Defense!`), true);
+      say('O', 'lord_steal_fail', `🛡️ ${m.opp.short} secures ${tierName}, but 4 players of ${m.uTeam.short} survive for High Ground Defense!`, true, { slots: { lord: tierName } });
     }
     live.nextLordSec = live.sec + 240;
     live.pitState = null;
@@ -1099,7 +1090,6 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
   const lordThief = rollObjectiveSteal(m, uTakesLord ? 'O' : 'U', rng);
   if (lordThief) {
     uTakesLord = !uTakesLord;
-    liveLog(uTakesLord ? 'U' : 'O', L(`🎯 RETRIBUTION STEAL! ${lordThief} mencuri Lord!`, `🎯 RETRIBUTION STEAL! ${lordThief} steals the Lord!`), true);
   }
   if (uTakesLord) {
     live.lordsU++;
@@ -1114,12 +1104,12 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
     live.markers.push({ sec: live.sec, icon: '🐉', team: 'U' });
     live.lastFlash = { x: 0.66, y: 0.64, color: '#00e5ff', label: '🐉 LORD!', sec: live.sec };
     const isWipe = kU >= 4;
-    liveLog(
+    say(
       'U',
-      call === 'DANCE'
-        ? L(`🐉 LORD DANCE MASTERCLASS! ${isWipe ? 'WIPEOUT ' : ''}${kU}-${kO} di semak sungai & ${tierName} jatuh ke tangan ${m.uTeam.short}!`, `🐉 LORD DANCE MASTERCLASS! ${isWipe ? 'WIPEOUT ' : ''}${kU}-${kO} ambush & ${m.uTeam.short} claims ${tierName}!`)
-        : L(`🐉 ${m.uTeam.short} amankan ${tierName} (${kU}-${kO} teamfight)! Bersiap siege base lawan!`, `🐉 ${m.uTeam.short} secures ${tierName} (${kU}-${kO} fight)! Preparing base siege!`),
-      true
+      lordThief ? 'lord_thief_U' : 'lord_win',
+      lordThief ? `RETRIBUTION STEAL! ${lordThief} steals the Lord!` : `${m.uTeam.short} secures ${tierName} (${kU}-${kO} fight)! Preparing base siege!`,
+      true,
+      { facts: { dance: call === 'DANCE', wipe: isWipe }, slots: { lord: tierName, pencuri: lordThief ?? '' }, chips: [`Kill ${kU}-${kO}`, `Lord ${live.lordsU}-${live.lordsO}`] }
     );
   } else {
     live.lordsO++;
@@ -1133,7 +1123,13 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
     live.lordMarch = { team: 'O', ticksLeft: 2, tier };
     live.markers.push({ sec: live.sec, icon: '🐉', team: 'O' });
     live.lastFlash = { x: 0.66, y: 0.64, color: '#f43f5e', label: '🐉 OPP LORD', sec: live.sec };
-    liveLog('O', L(`🐉 Bahaya! ${m.opp.short} menangkan pit ${tierName} (${kO}-${kU}) dan bersiap push!`, `🐉 Danger! ${m.opp.short} wins ${tierName} (${kO}-${kU}) and marches forward!`), true);
+    say(
+      'O',
+      lordThief ? 'lord_thief_O' : 'lord_loss',
+      lordThief ? `RETRIBUTION STEAL! ${lordThief} steals the Lord!` : `Danger! ${m.opp.short} wins ${tierName} (${kO}-${kU}) and marches forward!`,
+      true,
+      { facts: { dance: call === 'DANCE' }, slots: { lord: tierName, pencuri: lordThief ?? '' }, chips: [`Kill ${kU}-${kO}`, `Lord ${live.lordsU}-${live.lordsO}`] }
+    );
   }
   live.nextLordSec = live.sec + 240;
   live.pitState = null;
@@ -1169,10 +1165,10 @@ export function tickLiveGame(): void {
     const tt = turtleTimes[live.nextTurtleIdx];
     if (live.sec === tt - 30 && !live.pitState) {
       live.pitState = { type: 'TURTLE', status: 'UPCOMING', spawnSec: tt };
-      liveLog('N', L(`⏳ Turtle #${live.nextTurtleIdx + 1} muncul 30 detik lagi! Panggilan aktif: ${optLabel('turtle', STATE.plan.turtle)}`, `⏳ Turtle #${live.nextTurtleIdx + 1} spawns in 30s! Active call: ${optLabel('turtle', STATE.plan.turtle)}`), true);
+      say('N', 'turtle_soon', `⏳ Turtle #${live.nextTurtleIdx + 1} spawns in 30s! Active call: ${optLabel('turtle', STATE.plan.turtle)}`, true, { chips: [stripIcon(optLabel('turtle', STATE.plan.turtle))] });
       if (STATE.autoPause && !STATE.livePaused) {
         STATE.livePaused = true;
-        live.pauseNotice = L(`🐢 Turtle #${live.nextTurtleIdx + 1} segera spawn! Atur strategi Turtle Dance / Contest / Trade lalu klik Lanjut.`, `🐢 Turtle #${live.nextTurtleIdx + 1} spawning soon! Set Turtle Dance / Contest / Trade call then Resume.`);
+        live.pauseNotice = L('Turtle hampir muncul. Periksa rencananya, lalu lanjutkan.', 'Turtle is about to spawn. Check the call, then resume.');
         stopLiveTimer();
       }
     } else if (live.sec >= tt && live.pitState && live.pitState.type === 'TURTLE' && live.pitState.status === 'UPCOMING') {
@@ -1185,10 +1181,10 @@ export function tickLiveGame(): void {
   if (live.sec === live.nextLordSec - 30 && !live.pitState) {
     const lordTier: 1 | 2 | 3 = live.nextLordSec >= 1080 ? 3 : live.nextLordSec >= 720 ? 2 : 1;
     live.pitState = { type: 'LORD', status: 'UPCOMING', spawnSec: live.nextLordSec, lordTier };
-    liveLog('N', L(`⏳ ${lordTier === 3 ? 'Evolved ' : lordTier === 2 ? 'Enhanced ' : ''}Lord spawn 30 detik lagi! Skema aktif: ${optLabel('lord', STATE.plan.lord)}`, `⏳ ${lordTier === 3 ? 'Evolved ' : lordTier === 2 ? 'Enhanced ' : ''}Lord spawns in 30s! Active call: ${optLabel('lord', STATE.plan.lord)}`), true);
+    say('N', 'lord_soon', `⏳ ${lordTier === 3 ? 'Evolved ' : lordTier === 2 ? 'Enhanced ' : ''}Lord spawns in 30s! Active call: ${optLabel('lord', STATE.plan.lord)}`, true, { chips: [stripIcon(optLabel('lord', STATE.plan.lord))] });
     if (STATE.autoPause && !STATE.livePaused) {
       STATE.livePaused = true;
-      live.pauseNotice = L(`🐉 Lord segera muncul! Atur panggilan Lord Dance / Burst / Split / Steal secara real-time lalu klik Lanjut.`, `🐉 Lord spawning soon! Adjust Lord Dance / Burst / Split / Steal live then Resume.`);
+      live.pauseNotice = L('Lord hampir muncul. Periksa rencananya, lalu lanjutkan.', 'Lord is about to spawn. Check the call, then resume.');
       stopLiveTimer();
     }
   } else if (live.sec >= live.nextLordSec && live.pitState && live.pitState.type === 'LORD' && live.pitState.status === 'UPCOMING') {
@@ -1197,13 +1193,13 @@ export function tickLiveGame(): void {
 
   // Phase transition alerts (Early 0-6m -> Mid 6-12m -> Late 12m+)
   if (live.sec === 360) {
-    liveLog('N', L(`MEMASUKI MID GAME (06:00) — Snowball & Turret Control | Rencana: ${optLabel('mid', STATE.plan.mid)}`, `ENTERING MID GAME (06:00) — Snowball & Turret Control | Plan: ${optLabel('mid', STATE.plan.mid)}`), true);
+    say('N', 'phase_mid', `ENTERING MID GAME (06:00) — Snowball & Turret Control | Plan: ${optLabel('mid', STATE.plan.mid)}`, true, { chips: [stripIcon(optLabel('mid', STATE.plan.mid))] });
   }
   if (live.sec === 720) {
-    liveLog('N', L(`MEMASUKI LATE GAME (12:00) — Evolved Lord & Full-Build War | Rencana: ${optLabel('late', STATE.plan.late)}`, `ENTERING LATE GAME (12:00) — Evolved Lord & Full-Build Fights | Plan: ${optLabel('late', STATE.plan.late)}`), true);
+    say('N', 'phase_late', `ENTERING LATE GAME (12:00) — Evolved Lord & Full-Build Fights | Plan: ${optLabel('late', STATE.plan.late)}`, true, { chips: [stripIcon(optLabel('late', STATE.plan.late))] });
     if (STATE.autoPause && !STATE.livePaused && !live.pitState) {
       STATE.livePaused = true;
-      live.pauseNotice = L(`Memasuki Late Game (12:00)! Cek kembali rencana Late Game & Lord Dance sebelum push penentuan.`, `Entering Late Game (12:00)! Review your Late Game & Lord Dance plan before the decisive push.`);
+      live.pauseNotice = L('Memasuki fase akhir. Periksa rencananya sebelum melanjutkan.', 'Entering the late game. Check the plan before resuming.');
       stopLiveTimer();
     }
   }
@@ -1213,14 +1209,7 @@ export function tickLiveGame(): void {
     const fl = live.flow[phase];
     if (Math.abs(fl) >= LIVE_CAL.flowSd * 1.3) {
       const side = fl > 0 ? m.uTeam.short : m.opp.short;
-      liveLog(
-        fl > 0 ? 'U' : 'O',
-        L(
-          `📈 Tempo ${phase === 'early' ? 'early' : phase === 'mid' ? 'mid' : 'late'} game berpihak ke ${side}: komunikasi & eksekusi mereka sedang klik!`,
-          `📈 The ${phase} game tempo swings toward ${side}: their comms & execution are clicking!`
-        ),
-        true
-      );
+      say(fl > 0 ? 'U' : 'O', fl > 0 ? 'flow_U' : 'flow_O', `📈 The ${phase} game tempo swings toward ${side}: their comms & execution are clicking!`, true);
     }
   }
 
@@ -1246,13 +1235,10 @@ export function tickLiveGame(): void {
         live.baseHpO = clamp(live.baseHpO - baseDmg, 0, 100);
       }
       live.lastFlash = { x: 0.86, y: 0.14, color: '#00e5ff', label: '🏰 SIEGE', sec: live.sec };
-      liveLog(
-        'U',
-        baseDmg > 0
-          ? L(`🏰 Lord merangsek masuk Base ${m.opp.short}! (+${tGain} Turret, Base HP lawan → ${live.baseHpO}%)`, `🏰 Lord crashes into ${m.opp.short}'s Base! (+${tGain} Turret, Enemy Base HP → ${live.baseHpO}%)`)
-          : L(`🏰 Lord mendorong lane & menghancurkan ${tGain} Turret ${m.opp.short}!`, `🏰 Lord pushes lane & destroys ${tGain} ${m.opp.short} Turret(s)!`),
-        true
-      );
+      say('U', baseDmg > 0 ? 'march_U_base' : 'march_U', baseDmg > 0 ? `Lord crashes into ${m.opp.short}'s Base! (+${tGain} Turret, Enemy Base HP → ${live.baseHpO}%)` : `Lord pushes lane & destroys ${tGain} ${m.opp.short} Turret(s)!`, true, {
+        slots: { lord: LORD_NAMES[lm.tier] },
+        chips: [`Turret ${live.turretsU}/9`, baseDmg > 0 && `Base ${m.opp.short} ${live.baseHpO}%`]
+      });
     } else {
       const userHgMult = info.uWave >= 3.8 ? 0.82 : info.uWave < 2.6 ? 1.22 : 1.0;
       const hgDef = (STATE.plan.late === 'HIGHGROUND' ? 0.62 : 1.0) * (live.mapMechanic?.id === 'FLYING_CLOUD' ? 0.85 : 1.0) * userHgMult;
@@ -1266,13 +1252,11 @@ export function tickLiveGame(): void {
         live.baseHpU = clamp(live.baseHpU - baseDmg, 0, 100);
       }
       live.lastFlash = { x: 0.14, y: 0.86, color: '#f43f5e', label: '🚨 BASE', sec: live.sec };
-      liveLog(
-        'O',
-        baseDmg > 0
-          ? L(`🚨 Lord lawan menggempur Base kita! (${STATE.plan.late === 'HIGHGROUND' ? 'High Ground Defense redam damage! ' : ''}Base HP → ${live.baseHpU}%)`, `🚨 Enemy Lord sieges our Base! (${STATE.plan.late === 'HIGHGROUND' ? 'High Ground Defense mitigates damage! ' : ''}Base HP → ${live.baseHpU}%)`)
-          : L(`🚨 Lord lawan meruntuhkan ${tGain} Turret kita!`, `🚨 Enemy Lord takes ${tGain} of our Turret(s)!`),
-        true
-      );
+      say('O', baseDmg > 0 ? 'march_O_base' : 'march_O', baseDmg > 0 ? `Enemy Lord sieges our Base! (Base HP → ${live.baseHpU}%)` : `Enemy Lord takes ${tGain} of our Turret(s)!`, true, {
+        facts: { highground: STATE.plan.late === 'HIGHGROUND' },
+        slots: { lord: LORD_NAMES[lm.tier] },
+        chips: [`Turret ${m.opp.short} ${live.turretsO}/9`, baseDmg > 0 && `Base ${m.uTeam.short} ${live.baseHpU}%`]
+      });
     }
     if (lm.ticksLeft <= 0) live.lordMarch = null;
   }
@@ -1287,7 +1271,13 @@ export function tickLiveGame(): void {
       if (moment) {
         const sideWon = (moment.side === 'U') === uWins;
         applyMomentToStats(m, moment, sideWon);
-        liveLog(moment.side, momentText(m, moment, sideWon), Math.abs(moment.shift) >= 7);
+        const actor = (moment.side === 'U' ? live.pStats : live.oppPStats)[moment.idx];
+        const hero = actor?.heroName && actor.heroName !== '-' ? actor.heroName : '';
+        const outplay = moment.kind === 'OUTPLAY';
+        say(moment.side, outplay ? (sideWon ? 'outplay_won' : 'outplay_lost') : sideWon ? 'misplay_covered' : 'misplay_lost', momentText(m, moment, sideWon), Math.abs(moment.shift) >= 7, {
+          facts: { withHero: Boolean(hero) },
+          slots: { siapa: actor?.name ?? '', heroSiapa: hero, timnya: moment.side === 'U' ? m.uTeam.short : m.opp.short, seberang: moment.side === 'U' ? m.opp.short : m.uTeam.short }
+        });
         live.momentsNet = +((live.momentsNet ?? 0) + moment.shift).toFixed(2);
       }
       const lateScale = live.sec >= 1080 ? 1.45 : 1.0;
@@ -1295,12 +1285,15 @@ export function tickLiveGame(): void {
       if (uWins) {
         const k = phase === 'early' ? 1 : phase === 'mid' ? 1 + (rng() < 0.35 ? 1 : 0) : 1 + Math.floor(rng() * 3);
         const kBack = rng() < 0.30 ? 1 : 0;
+        const before = snapshotKills(live);
         creditLiveKills(live, 'U', Math.min(5, k), STATE.focusRole);
+        const detail = killDetails(live, before, 'U');
         creditLiveKills(live, 'O', kBack, 'ROAM');
         live.goldU += k * 300 + fightBounty(live.goldU, live.goldO) + (STATE.plan.early === 'PLATES' && phase === 'early' ? 350 : 0);
         live.momentum = clamp(live.momentum + 1.0, -10, 10);
 
-        let extraTxt = '';
+        let turretFell = false;
+        let baseHit = false;
         const maxEarlyTurrets = live.sec < 480 ? 5 : 9;
         const pushBonusU = (info.uPush - 3.0) * 0.08;
         const pushChance = clamp((phase === 'early' && STATE.plan.early === 'PLATES' ? 0.44 : phase === 'early' ? 0.25 : phase === 'mid' ? 0.45 : 0.62) + pushBonusU, 0.14, 0.85);
@@ -1308,7 +1301,7 @@ export function tickLiveGame(): void {
           live.turretsU++;
           live.goldU += 440 + (live.sec < 480 && live.mapMechanic?.id === 'GOLDEN_TURRET' ? 250 : 0);
           live.markers.push({ sec: live.sec, icon: '🏰', team: 'U' });
-          extraTxt = L(` + Hancurkan Turret (${live.turretsU}/9)!`, ` + Turret down (${live.turretsU}/9)!`);
+          turretFell = true;
         }
         const fPos = LANE_BASE_POS_U[STATE.focusRole];
         live.lastFlash = {
@@ -1323,35 +1316,27 @@ export function tickLiveGame(): void {
           const enemyWaveMult = info.oWave >= 3.8 ? 0.84 : info.oWave < 2.6 ? 1.2 : 1.0;
           const dmg = Math.round((16 + k * 7 + (live.turretsU >= 9 ? 18 : 0) + (earlyCloseU ? 14 : 0)) * lateScale * enemyWaveMult);
           live.baseHpO = clamp(live.baseHpO - dmg, 0, 100);
-          extraTxt += L(` Base ${m.opp.short} tersisa ${live.baseHpO}%!`, ` ${m.opp.short} Base down to ${live.baseHpO}%!`);
+          baseHit = true;
         }
         if (k >= 4) live.markers.push({ sec: live.sec, icon: '💀', team: 'U' });
 
-        const focusP = live.pStats[ROLES.indexOf(STATE.focusRole)] || live.pStats[3];
-        const flavors =
-          phase === 'early'
-            ? [
-                L(`⚔️ Gank rapi ke ${STATE.focusRole}! ${focusP.name} cetak kill (${k}-${kBack})`, `⚔️ Clean gank on ${STATE.focusRole}! ${focusP.name} scores (${k}-${kBack})`),
-                L(`🗡️ Skirmish early dimenangkan ${m.uTeam.short} (${k}-${kBack})`, `🗡️ Early skirmish won by ${m.uTeam.short} (${k}-${kBack})`)
-              ]
-            : phase === 'mid'
-              ? [
-                  L(`🌿 Eksekusi ${optLabel('mid', STATE.plan.mid)} membuahkan ${k}-${kBack} kill!`, `🌿 ${optLabel('mid', STATE.plan.mid)} nets ${k}-${kBack} kills!`),
-                  L(`🔥 Rotasi cepat ${live.pStats[2].name} & ${live.pStats[4].name} bikin lawan tumbang (${k}-${kBack})`, `🔥 Fast rotate from ${live.pStats[2].name} & ${live.pStats[4].name} catches them (${k}-${kBack})`)
-                ]
-              : [
-                  L(`💥 WAR LATE GAME! ${m.uTeam.short} unggul telak ${k}-${kBack} lewat ${optLabel('late', STATE.plan.late)}!`, `💥 LATE TEAMFIGHT! ${m.uTeam.short} wins ${k}-${kBack} via ${optLabel('late', STATE.plan.late)}!`)
-                ];
-        liveLog('U', flavors[Math.floor(rng() * flavors.length)] + extraTxt, k >= 3 || live.baseHpO < 50);
+        say('U', `kill.U.${phase}`, `${m.uTeam.short} wins the ${phase}-game fight (${k}-${kBack})${turretFell ? ', turret down' : ''}${baseHit ? `, ${m.opp.short} Base ${live.baseHpO}%` : ''}`, k >= 3 || live.baseHpO < 50, {
+          facts: { ...detail.facts, wipe: k >= 4, turret: turretFell, base: baseHit },
+          slots: detail.slots,
+          chips: [`Kill ${k}-${kBack}`, turretFell && `Turret ${live.turretsU}/9`, baseHit && `Base ${m.opp.short} ${live.baseHpO}%`]
+        });
       } else {
         const k = phase === 'early' ? 1 : phase === 'mid' ? 1 + (rng() < 0.35 ? 1 : 0) : 1 + Math.floor(rng() * 3);
         const kBack = rng() < 0.30 ? 1 : 0;
+        const before = snapshotKills(live);
         creditLiveKills(live, 'O', Math.min(5, k), 'GOLD');
+        const detail = killDetails(live, before, 'O');
         creditLiveKills(live, 'U', kBack, STATE.focusRole);
         live.goldO += k * 300 + fightBounty(live.goldO, live.goldU);
         live.momentum = clamp(live.momentum - 1.0, -10, 10);
 
-        let extraTxt = '';
+        let turretFell = false;
+        let baseHit = false;
         const maxEarlyTurrets = live.sec < 480 ? 5 : 9;
         const pushBonusO = (info.oPush - 3.0) * 0.08;
         const oppPushChance = clamp((phase === 'early' ? 0.25 : phase === 'mid' ? 0.45 : 0.62) + pushBonusO, 0.14, 0.85);
@@ -1359,7 +1344,7 @@ export function tickLiveGame(): void {
           live.turretsO++;
           live.goldO += 420 + (live.sec < 480 && live.mapMechanic?.id === 'GOLDEN_TURRET' ? 250 : 0);
           live.markers.push({ sec: live.sec, icon: '🏰', team: 'O' });
-          extraTxt = L(` — Turret kita runtuh (${live.turretsO}/9)`, ` — Our Turret falls (${live.turretsO}/9)`);
+          turretFell = true;
         }
         const ePos = LANE_BASE_POS_O[m.enemyPlan.focusRole];
         live.lastFlash = {
@@ -1375,10 +1360,14 @@ export function tickLiveGame(): void {
           const hgDef = (STATE.plan.late === 'HIGHGROUND' ? 0.65 : 1.0) * userWaveMult;
           const dmg = Math.round((16 + k * 7 + (live.turretsO >= 9 ? 18 : 0) + (earlyCloseO ? 14 : 0)) * lateScale * hgDef);
           live.baseHpU = clamp(live.baseHpU - dmg, 0, 100);
-          extraTxt += L(` Base kita tersisa ${live.baseHpU}%!`, ` Our Base down to ${live.baseHpU}%!`);
+          baseHit = true;
         }
         if (k >= 4) live.markers.push({ sec: live.sec, icon: '💀', team: 'O' });
-        liveLog('O', L(`⚠️ ${m.opp.short} menangkan bentrokan ${phase} game (${k}-${kBack})`, `⚠️ ${m.opp.short} wins ${phase}-game clash (${k}-${kBack})`) + extraTxt, k >= 3 || live.baseHpU < 50);
+        say('O', `kill.O.${phase}`, `${m.opp.short} wins the ${phase}-game fight (${k}-${kBack})${turretFell ? ', our turret falls' : ''}${baseHit ? `, our Base ${live.baseHpU}%` : ''}`, k >= 3 || live.baseHpU < 50, {
+          facts: { ...detail.facts, wipe: k >= 4, turret: turretFell, base: baseHit },
+          slots: detail.slots,
+          chips: [`Kill ${kBack}-${k}`, turretFell && `Turret ${m.opp.short} ${live.turretsO}/9`, baseHit && `Base ${m.uTeam.short} ${live.baseHpU}%`]
+        });
       }
     }
   }
@@ -1424,17 +1413,30 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
   live.done = true;
   live.winner = winnerSide;
   const userWon = winnerSide === 'U';
+  // The closing line talks about what was at stake before this game was decided
+  const need = m.winsNeeded - 1;
+  const seriesBefore = {
+    decider: m.winsNeeded > 1 && m.uScore === need && m.oScore === need,
+    matchpoint: m.uScore === need && m.oScore < need,
+    matchpointAgainst: m.oScore === need && m.uScore < need
+  };
   if (userWon) m.uScore++;
   else m.oScore++;
 
   const mins = Math.max(9, Math.round(live.sec / 60));
-  liveLog(
-    winnerSide,
-    userWon
-      ? L(`🏆 VICTORY! Base ${m.opp.short} hancur di menit ${fmtClock(live.sec)}!`, `🏆 VICTORY! ${m.opp.short}'s Base falls at ${fmtClock(live.sec)}!`)
-      : L(`💔 DEFEAT! Base kita hancur di menit ${fmtClock(live.sec)}.`, `💔 DEFEAT! Our Base falls at ${fmtClock(live.sec)}.`),
-    true
-  );
+  const swings = live.goldHistory.map((p) => p.diff);
+  say(winnerSide, userWon ? 'victory' : 'defeat', userWon ? `VICTORY! ${m.opp.short}'s Base falls at ${fmtClock(live.sec)}!` : `DEFEAT! Our Base falls at ${fmtClock(live.sec)}.`, true, {
+    facts: {
+      ...seriesBefore,
+      wasBehind: Math.min(...swings) <= -4000,
+      wasAhead: Math.max(...swings) >= 4000,
+      baseHurtU: live.baseHpU < 45,
+      baseHurtO: live.baseHpO < 45,
+      quickGame: live.sec <= 720,
+      longGame: live.sec >= 1140
+    },
+    chips: [`Menit ${fmtClock(live.sec)}`, `Seri ${m.uScore}-${m.oScore}`]
+  });
 
   let mvp = `${m.opp.short} Star`;
   const bestOpp = [...(live.oppPStats || [])].sort((a, b) => b.rating - a.rating)[0];
@@ -1453,7 +1455,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tips.push({
       cls: 'bad',
       txt: L(
-        `🎯 Carry lawan (${bestOpp?.name ?? m.opp.short}) mendominasi dengan ${enemyMvpHero}! Pertimbangkan Target-Ban ${enemyMvpHero} di fase draft game berikutnya.`,
+        `${bestOpp?.name ?? m.opp.short} terlalu bebas dengan ${enemyMvpHero}. Pertimbangkan ban untuk ${enemyMvpHero} di draft berikutnya.`,
         `🎯 Enemy carry (${bestOpp?.name ?? m.opp.short}) dominated on ${enemyMvpHero}! Consider Target-Banning ${enemyMvpHero} in the next draft.`
       )
     });
@@ -1462,34 +1464,34 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tips.push({
       cls: 'bad',
       txt: L(
-        `📋 Kita kalah draft (${live.draftAdvantage.toFixed(1)} edge) — fokus amankan Signature Hero & Counter-Pick di game berikutnya!`,
+        `Draft kita kalah sejak awal (${live.draftAdvantage.toFixed(1)}). Amankan hero andalan pemain lebih dulu, baru mencari counter.`,
         `📋 Outdrafted (${live.draftAdvantage.toFixed(1)} edge) — prioritize Signature Heroes & Counter-Picks in the next game!`
       )
     });
   }
   if (live.turtlesO > live.turtlesU) {
-    tips.push({ cls: 'bad', txt: L(`🐢 Kalah kontrol Turtle (${live.turtlesU}-${live.turtlesO}) — coba ganti ke Turtle Dance atau Cross-Map Trade.`, `🐢 Lost Turtle control (${live.turtlesU}-${live.turtlesO}) — try Turtle Dance or Cross-Map Trade.`) });
+    tips.push({ cls: 'bad', txt: L(`Turtle lebih banyak jatuh ke lawan (${live.turtlesU}-${live.turtlesO}). Coba pancing mereka dengan Turtle Dance, atau tukar dengan turret.`, `🐢 Lost Turtle control (${live.turtlesU}-${live.turtlesO}) — try Turtle Dance or Cross-Map Trade.`) });
   }
   if (live.lordsO > live.lordsU) {
-    tips.push({ cls: 'bad', txt: L(`🐉 Kalah kontes Lord (${live.lordsU}-${live.lordsO}) — pertimbangkan Lord Dance atau Wave Setup + latihan Objective.`, `🐉 Lost Lord control (${live.lordsU}-${live.lordsO}) — consider Lord Dance or 3-Lane Wave Setup.`) });
+    tips.push({ cls: 'bad', txt: L(`Lord lebih sering menjadi milik lawan (${live.lordsU}-${live.lordsO}). Rapikan wave lebih dulu, dan jadwalkan latihan Turtle dan Lord.`, `🐉 Lost Lord control (${live.lordsU}-${live.lordsO}) — consider Lord Dance or 3-Lane Wave Setup.`) });
   }
   if (live.goldAt5 !== null && live.goldAt5 < -1100) {
-    tips.push({ cls: 'bad', txt: L(`⏱️ Tertinggal ${Math.abs(live.goldAt5)} gold di menit 5 — ubah Early Gameplan (misal Safe Freeze atau Gank).`, `⏱️ Fell ${Math.abs(live.goldAt5)} gold behind at 5m — adjust Early Gameplan (e.g. Safe Freeze or Gank).`) });
+    tips.push({ cls: 'bad', txt: L(`Fase awal berjalan buruk, tertinggal ${Math.abs(live.goldAt5)} gold. Coba rencana awal yang lebih aman.`, `⏱️ Fell ${Math.abs(live.goldAt5)} gold behind at 5m — adjust Early Gameplan (e.g. Safe Freeze or Gank).`) });
   }
   const worstP = [...live.pStats].sort((a, b) => a.rating - b.rating)[0];
   const sub = STATE.roster[5];
   if (worstP && worstP.rating < 6.4 && sub) {
-    tips.push({ cls: 'bad', txt: L(`🔄 ${worstP.name} (${worstP.role}) kesulitan di game ini (Rating ${worstP.rating}) — pertimbangkan tukar dengan Cadangan (${sub.baseName}) atau beri Individual Talk!`, `🔄 ${worstP.name} (${worstP.role}) struggled (Rating ${worstP.rating}) — consider subbing in ${sub.baseName} or giving an Individual Talk!`) });
+    tips.push({ cls: 'bad', txt: L(`${worstP.name} kesulitan di game ini (rating ${worstP.rating}). Ajak dia bicara, atau beri kesempatan kepada ${sub.baseName}.`, `🔄 ${worstP.name} (${worstP.role}) struggled (Rating ${worstP.rating}) — consider subbing in ${sub.baseName} or giving an Individual Talk!`) });
   }
   if (userWon && live.lordsU >= 1) {
-    tips.push({ cls: 'good', txt: L(`✅ Eksekusi Lord (${optLabel('lord', STATE.plan.lord)}) berjalan efektif! Waspadai adaptasi lawan di game berikutnya.`, `✅ Lord setup (${optLabel('lord', STATE.plan.lord)}) worked great! Watch out for enemy adaptation next game.`) });
+    tips.push({ cls: 'good', txt: L(`Rencana Lord kita berhasil. Lawan sudah melihatnya, jadi bersiaplah kalau mereka datang dengan jawaban.`, `✅ Lord setup (${optLabel('lord', STATE.plan.lord)}) worked great! Watch out for enemy adaptation next game.`) });
   }
   if (!tips.length) {
     tips.push({
       cls: userWon ? 'good' : 'bad',
       txt: userWon
-        ? L('✅ Permainan tim sangat solid! Jaga stamina & jangan lengah.', '✅ Very solid team execution! Watch stamina & stay sharp.')
-        : L('📋 Pertandingan ketat — adaptasi Tactical Stance & Fokus Lane bisa membalikkan keadaan.', '📋 Close battle — adapting Stance & Focus Lane can flip the series.')
+        ? L('Tidak ada yang perlu diubah banyak. Jaga stamina, lalu lanjutkan.', '✅ Very solid team execution! Watch stamina & stay sharp.')
+        : L('Jaraknya tidak jauh. Coba gaya bermain atau lane fokus yang berbeda.', '📋 Close battle — adapting Stance & Focus Lane can flip the series.')
     });
   }
 
@@ -1630,7 +1632,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tips,
     pStats: live.pStats,
     oppPStats: live.oppPStats,
-    mapMechanic: live.mapMechanic ? `${live.mapMechanic.icon} ${L(live.mapMechanic.nameId, live.mapMechanic.nameEn)}` : undefined,
+    mapMechanic: live.mapMechanic ? L(live.mapMechanic.nameId, live.mapMechanic.nameEn) : undefined,
     draftAdvantage: live.draftAdvantage,
     userHeroes: live.pStats.map((p) => p.heroName || '-'),
     oppHeroes: (live.oppPStats || []).map((p) => p.heroName || '-'),

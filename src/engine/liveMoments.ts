@@ -1,5 +1,4 @@
 import type { ActiveMatchState, LivePlayerStat, PerfSlot } from '../types';
-import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 
 /**
@@ -64,6 +63,7 @@ export function rollFightMoment(m: ActiveMatchState, rng: () => number): FightMo
   return { shift: +(sign * MOMENT_CAL.momentShift * scale).toFixed(2), side, kind, idx };
 }
 
+/** English line for a personal moment; the Indonesian one comes from commentary.ts. */
 export function momentText(m: ActiveMatchState, mo: FightMoment, fightWonBySide: boolean): string {
   const live = m.live!;
   const ps: LivePlayerStat | undefined = (mo.side === 'U' ? live.pStats : live.oppPStats)[mo.idx];
@@ -71,12 +71,12 @@ export function momentText(m: ActiveMatchState, mo: FightMoment, fightWonBySide:
   const team = mo.side === 'U' ? m.uTeam.short : m.opp.short;
   if (mo.kind === 'OUTPLAY') {
     return fightWonBySide
-      ? L(`🎯 OUTPLAY! ${who} membalik war untuk ${team}!`, `🎯 OUTPLAY! ${who} turns the fight for ${team}!`)
-      : L(`🎯 ${who} mencoba outplay, tapi ${team} tetap kalah jumlah.`, `🎯 ${who} goes for the outplay, but ${team} are outnumbered.`);
+      ? `OUTPLAY! ${who} turns the fight for ${team}!`
+      : `${who} goes for the outplay, but ${team} are outnumbered.`;
   }
   return fightWonBySide
-    ? L(`⚠️ ${who} sempat salah posisi, untung ${team} masih bisa menutupinya.`, `⚠️ ${who} was caught out of position, but ${team} covered for it.`)
-    : L(`⚠️ MISPLAY! ${who} salah posisi dan tertangkap, ${team} kehilangan war.`, `⚠️ MISPLAY! ${who} gets caught out of position and ${team} lose the fight.`);
+    ? `${who} was caught out of position, but ${team} covered for it.`
+    : `MISPLAY! ${who} gets caught out of position and ${team} lose the fight.`;
 }
 
 /** Apply rating/KDA consequences of a moment to the player involved. */
