@@ -6,6 +6,7 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
 import { pushInboxMessage } from './lockerRoom';
+import { futureLevel, onRenewed } from './playerFuture';
 import { addMorale } from './team';
 import { seasonStaffAndFacilityCostJt } from './staff';
 
@@ -305,7 +306,7 @@ export function renewPlayerContract(
   const roleOk = squadRole === 'STARTER' || p.rating < 82 || (p.ambition ?? 6) <= 7;
   const loyaltyBoost = ((p.loyalty ?? 6) - 5) * 0.03;
   const prestigeBoost = (fin.prestige - 75) * 0.005;
-  const score = wageRatio + loyaltyBoost + prestigeBoost + (roleOk ? 0.08 : -0.18) - (p.unhappy ? 0.12 : 0);
+  const score = wageRatio + loyaltyBoost + prestigeBoost + (roleOk ? 0.08 : -0.18) - (p.unhappy ? 0.12 : p.unrest && futureLevel(p) === 'UPSET' ? 0.06 : 0);
 
   if (score < 0.94) {
     const msg = L(
@@ -332,6 +333,7 @@ export function renewPlayerContract(
   p.unhappy = false;
   p.unhappyReason = undefined;
   p.transferListed = false;
+  onRenewed(p, Math.round(wageJt));
 
   recordFinanceEntry(
     'EXPENSE',

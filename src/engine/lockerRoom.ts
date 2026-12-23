@@ -9,6 +9,7 @@ import { getLang, L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getEffectiveMetaTier, getHeroByName, HEROES } from '../data/heroes';
+import { wantsOut } from './playerFuture';
 import { formatDate } from './seasonCalendar';
 import { applyAttrGrowth } from './ovr';
 import { addMorale } from './team';
@@ -165,7 +166,7 @@ export function evaluatePlayingTimePromises(): void {
     if (!p) return;
     if (idx < 5) {
       p.benchedStreak = 0;
-      if (p.unhappy) {
+      if (p.unhappy && !wantsOut(p)) {
         p.unhappy = false;
         p.unhappyReason = undefined;
         p.morale = addMorale(p.morale ?? 74, 6);
@@ -209,7 +210,7 @@ export function evaluatePlayingTimePromises(): void {
 
 export function resolvePlayerComplaint(rosterIdx: number): void {
   const p = STATE.roster[rosterIdx];
-  if (!p || !p.unhappy) return;
+  if (!p || !p.unhappy || wantsOut(p)) return;
   p.unhappy = false;
   p.unhappyReason = undefined;
   p.benchedStreak = 0;

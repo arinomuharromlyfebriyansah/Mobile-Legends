@@ -18,9 +18,11 @@ import type {
 import { knockoutOn, nextKnockoutDay } from '../engine/knockout';
 import { getInternationalEventInfo } from '../engine/mdlLeague';
 import { payments } from '../engine/payments';
-import { dateParts, formatDate, fromAbsDay, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
+import { absDay, dateParts, formatDate, fromAbsDay, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
 import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, betweenSeasons, todayUserMatch } from '../engine/seasonFlow';
 import { renderKnockoutTab, skipButton } from './knockoutView';
+import { futureTag, promisesOn } from './futureView';
+import { futureLevel, levelLabel, talkBlocked, wantsOut } from '../engine/playerFuture';
 import { dealButton, renderLetterActions, renderScoutingTalks, renderWindowTile } from './transferView';
 import { renderCoachesTab } from './coachCarouselView';
 import { renderChatTab } from './playerChatView';
@@ -616,6 +618,8 @@ function dayEvent(d: number): string {
   if (d === (os ? STATE.calDay - os.day + os.maxDays : cal.rosterLock)) return L('Bursa ditutup', 'Window closes');
   const due = STATE.finances ? payments().filter((x) => fromAbsDay(STATE.seasonNum || 18, x.date) === d) : [];
   if (due.length && !getRoundForDay(d)) return due[0].dir === 'PAY' ? L(`Bayar cicilan ${due[0].playerName}`, `Pay for ${due[0].playerName}`) : L(`Terima cicilan ${due[0].playerName}`, `Paid for ${due[0].playerName}`);
+  const promise = promisesOn(absDay(STATE.seasonNum || 18, d));
+  if (promise) return promise;
   const r = getRoundForDay(d);
   return r ? L(`${r.matches.length} laga MPL ID`, `${r.matches.length} MPL ID series`) : '';
 }
@@ -921,7 +925,9 @@ function buildFirstTeamColumns(subsCount: number, isCareer: boolean, isSubsTable
         const statusFlag =
           (p.burnoutDays ?? 0) > 0
             ? `<span class="tag red">Burnout ${p.burnoutDays}d</span>`
-            : p.unhappy
+            : futureTag(p)
+              ? futureTag(p)
+              : p.unhappy
               ? `<span class="tag red">${L('Resah', 'Unhappy')}</span>`
               : isSec
                 ? '<span class="tag gold">2nd</span>'
@@ -1051,13 +1057,17 @@ function buildFirstTeamColumns(subsCount: number, isCareer: boolean, isSubsTable
             ? `<button type="button" class="btn-sm dt-act-btn" data-action="squad-demote" data-slot="${r.slotIdx}" title="${L('Turunkan ke Akademi MDL', 'Send to MDL Academy')}">${icon('arrowDown', 11)} MDL</button>`
             : '';
 
-        const talkBtn = p.unhappy
+        // Restless players: the talk about their future takes the place of small talk
+        const persuade = futureLevel(p) !== 'CALM' && !talkBlocked(p);
+        const talkBtn = persuade
+          ? `<button type="button" class="btn-sm dt-act-btn dt-act-warn" data-action="future-open" data-player-id="${p.id}" title="${L('Bicarakan masa depan', 'Discuss his future')}" aria-label="${L('Bicarakan masa depan', 'Discuss the future of')} ${p.baseName}">${L('Bujuk', 'Persuade')}</button>`
+          : p.unhappy && !wantsOut(p)
           ? `<button type="button" class="btn-sm dt-act-btn dt-act-warn" data-action="squad-talk" data-slot="${r.slotIdx}" title="${L('Bicara 4 Mata', '1-on-1 Talk')}" aria-label="${L('Bicara 4 Mata', '1-on-1 Talk')}">${icon('message', 12)}</button>`
           : '';
 
         return `
           <div class="dt-actions">
-            <button type="button" class="btn-icon dt-icon-btn" data-action="chat-open-player" data-player-id="${p.id}" title="${L('Ajak Ngobrol', 'Chat')}" aria-label="${L('Ajak ngobrol', 'Chat with')} ${p.baseName}">${icon('message', 13)}</button>
+            ${persuade ? '' : `<button type="button" class="btn-icon dt-icon-btn" data-action="chat-open-player" data-player-id="${p.id}" title="${L('Ajak Ngobrol', 'Chat')}" aria-label="${L('Ajak ngobrol', 'Chat with')} ${p.baseName}">${icon('message', 13)}</button>`}
             <button type="button" class="btn-icon dt-icon-btn" data-action="dash-open-player" data-slot="${r.slotIdx}" title="${L('Inspeksi Pemain', 'Inspect Player')}" aria-label="${L('Inspeksi', 'Inspect')} ${p.baseName}">${icon('barChart', 13)}</button>
             ${talkBtn}
             ${swapBtns}
@@ -2650,7 +2660,7 @@ function renderOverviewDashboard(
       const stam = p.stamina ?? 92;
       const mb = moraleBadge(p.morale ?? 74);
       const isSub = i >= 5;
-      const flagTxt = (p.burnoutDays ?? 0) > 0 ? `Burnout ${p.burnoutDays}d` : p.unhappy ? L('Resah', 'Unhappy') : '';
+      const flagTxt = (p.burnoutDays ?? 0) > 0 ? `Burnout ${p.burnoutDays}d` : futureLevel(p) !== 'CALM' ? levelLabel(futureLevel(p)) : p.unhappy ? L('Resah', 'Unhappy') : '';
 
       return `
         <div class="squad-mini-row">

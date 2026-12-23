@@ -66,6 +66,8 @@ export const STATE: GameState = {
   matchLog: [],
   media: null,
   narrative: null,
+  promises: [],
+  managerTrust: null,
   inbox: [],
   inboxFilter: 'ALL',
   mdlLeague: null,

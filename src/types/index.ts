@@ -558,6 +558,43 @@ export interface TransferDeal {
   playerView?: string;
 }
 
+export type UnrestCause = 'BID_REJECTED' | 'BID_IGNORED' | 'LISTED' | 'BIGGER_CLUB' | 'PROMISE_BROKEN';
+
+/** Why and how strongly one of our players thinks about leaving. Dates are absolute days. */
+export interface PlayerUnrest {
+  score: number;
+  cause: UnrestCause;
+  clubName?: string;
+  /** How much stronger the club is that drew his attention. */
+  pull: number;
+  since: number;
+  /** Won over in a talk: bids bother him little until then. */
+  calmUntil?: number;
+  nextTalk?: number;
+  /** Failed talks in a row. */
+  fails: number;
+  /** Unrest, not the bench, set the general unhappy flag. */
+  flagged?: boolean;
+}
+
+export type PromiseKind = 'STRENGTHEN' | 'RESULT' | 'CONTRACT' | 'SELL_IF';
+export type ConvinceOption = PromiseKind | 'PROJECT' | 'LOYALTY' | 'FIRM';
+
+export interface PlayerPromise {
+  id: string;
+  kind: PromiseKind;
+  playerId: string;
+  playerName: string;
+  madeOn: number;
+  /** Absolute day, or null when the season or window decides. */
+  dueOn: number | null;
+  season: number;
+  /** Rating, rank, monthly wage or package value, depending on the kind. */
+  need: number;
+  tried: number;
+  grace: boolean;
+}
+
 /** Money owed between clubs, on an absolute date so that it survives the change of season. */
 export interface TransferPayment {
   id: string;
@@ -673,6 +710,8 @@ export interface InboxMessage {
   dealId?: string;
   /** Loaned player whose future is decided from the letter. */
   loanPlayerId?: string;
+  /** Player whose future can be discussed from the letter. */
+  futurePlayerId?: string;
 }
 
 export interface MdlTeamStanding {
@@ -838,6 +877,9 @@ export interface Player {
   signatureHeroes?: string[];
   statsS18?: PlayerSeasonStats;
   transferListed?: boolean;
+  unrest?: PlayerUnrest;
+  /** Sold against his will: he does not come back to that club before the season given. */
+  grudge?: { clubId: string; untilSeason: number };
   /** Share of the next sale's profit owed to a former club. */
   sellOn?: { clubId: string; clubName: string; pct: number; baseJt: number };
   isNewgen?: boolean;
@@ -1618,6 +1660,9 @@ export interface GameState {
   matchLog: MatchLogEntry[];
   media: MediaState | null;
   narrative: NarrativeState | null;
+  promises: PlayerPromise[];
+  /** Promises to players over the whole career: players talk. */
+  managerTrust: { kept: number; broken: number } | null;
   inbox: InboxMessage[];
   inboxFilter: InboxCategory;
   mdlLeague: MdlLeagueState | null;

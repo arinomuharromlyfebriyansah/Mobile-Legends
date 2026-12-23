@@ -164,6 +164,8 @@ function applyLoadedState(rec: SaveRecord): void {
   if (!Array.isArray(STATE.matchLog)) STATE.matchLog = [];
   if (s.media === undefined) STATE.media = null;
   if (s.narrative === undefined) STATE.narrative = null;
+  STATE.promises = s.promises ?? [];
+  STATE.managerTrust = s.managerTrust ?? null;
   if (!Array.isArray(STATE.inbox)) STATE.inbox = [];
   if (!STATE.inboxFilter) STATE.inboxFilter = 'ALL';
   if (!STATE.leagueSubTab) STATE.leagueSubTab = 'MPL';

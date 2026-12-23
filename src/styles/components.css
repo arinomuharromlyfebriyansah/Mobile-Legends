@@ -6204,3 +6204,102 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
     grid-row: 2;
   }
 }
+
+/* ===== A player's future: status, promises and the talk ===== */
+.future-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.future-status .kv-val {
+  overflow: visible;
+  white-space: normal;
+  text-align: right;
+}
+
+.talk-factors {
+  margin: 12px 0 0;
+  font-size: var(--fs-small);
+}
+
+.talk-factors summary {
+  padding: 6px 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.talk-options {
+  display: grid;
+  margin-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.talk-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 10px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.talk-option:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.talk-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.talk-option-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.talk-option .txt-sec {
+  font-size: var(--fs-small);
+}
+
+.talk-option-chance {
+  display: grid;
+  flex: none;
+  text-align: right;
+}
+
+.talk-option-chance .num {
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+.talk-outcome {
+  margin: 16px 0 8px;
+  font-weight: 700;
+}
+
+.promise-head {
+  margin: 16px 0 6px;
+}
+
+.promise-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.talk-effects {
+  margin: 0;
+  padding: 0;
+}

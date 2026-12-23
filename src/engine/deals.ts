@@ -23,9 +23,24 @@ import { sendLetter, type LetterInput } from './inboxVoice';
 import { adjustChemistry } from './lockerRoom';
 import { validateRosterAddImportQuota } from './ovr';
 import { bookTransfer, collectSellOn, owedJt, sellOnShareJt } from './payments';
-import { getRapport } from './playerChat';
+import { ensurePersonality, getRapport } from './playerChat';
+import {
+  bidMeetsPromise,
+  bidTurnedDown,
+  exitAsPromised,
+  forgetFuture,
+  futureLevel,
+  GRUDGE_SEASONS,
+  isCalmed,
+  listedForSale,
+  onOfferMade,
+  onSigned,
+  promiseOf,
+  sellPromiseBroken,
+  wantsOut
+} from './playerFuture';
 import { fmtDay } from './calendar';
-import { addMorale, initPlayerDyn } from './team';
+import { initPlayerDyn } from './team';
 import { addTransferNews, calcClubAskingPriceJt, clubMoves, getClubNameById, getPlayerReleaseClauseJt, movePlayerToAiClub, moveLimits, windowDaysLeft } from './transferEngine';
 
 /** The user's own transfer talks: signing players and answering bids. */
@@ -142,7 +157,10 @@ export function tickDeals(): void {
       if (d.dueDay <= STATE.calDay) resolve(d);
     } else if (d.dueDay < STATE.calDay) {
       const out = d.dir === 'OUT';
+      const seller = out ? STATE.roster.find((x) => x?.id === d.playerId) : null;
+      const promised = seller ? promisedExit(d, seller) : false;
       close(d, L('Tidak ada jawaban sampai batas waktunya.', 'No answer before the deadline.'));
+      if (seller) refused(d, seller, 'IGNORED', promised);
       letter(d, out ? 'bid_expired' : 'talks_lapsed', { titleEn: `Talks Lapsed: ${d.playerName}`, bodyEn: `Nobody answered in time, so the talks with ${d.clubName} about ${d.playerName} are over.` });
     }
   });
@@ -191,6 +209,7 @@ export function blockedReason(p: Player, mode: 'PERMANENT' | 'LOAN' = 'PERMANENT
   if (!os) return L('Bursa transfer sudah ditutup dan dibuka lagi setelah musim berakhir.', 'The transfer window is closed until the season is over.');
   if (ensureClubFinances().banSeason === os.toSeason) return L('Klub dilarang merekrut pemain pada bursa ini karena cicilan yang belum dibayar.', 'The club may not sign players in this window because of unpaid instalments.');
   if (STATE.roster.some((r) => r?.id === p.id)) return L('Pemain ini sudah ada di skuadmu.', 'He already plays for you.');
+  if (p.grudge?.clubId === userClub() && os.toSeason < p.grudge.untilSeason) return L(`${p.baseName} masih kecewa karena pernah dijual olehmu dan menolak bicara.`, `${p.baseName} has not forgiven being sold and refuses to talk.`);
   const until = os.cooldowns[p.id];
   if (until !== undefined && until > STATE.calDay) return L(`Pembicaraan terakhir gagal. Coba lagi mulai ${fmtDay(until)}.`, `The last talks broke down. Try again from ${fmtDay(until)}.`);
   if (mode === 'LOAN' && !canLoan(p)) return L(`${p.orgName} tidak mau meminjamkan ${p.baseName}.`, `${p.orgName} will not loan out ${p.baseName}.`);
@@ -276,6 +295,7 @@ export function sendOffer(playerId: string, raw: DealTerms): DealResult {
   if (!d) {
     d = openDeal(p, 'IN', 'PERMANENT', p.clubId || p.orgId, p.orgName, terms);
     d.limitJt = calcClubAskingPriceJt(p, userClub());
+    if (dealValueJt(terms, p, d.clubId, userClub()) >= d.limitJt * 0.55) onOfferMade(p);
   }
   d.terms = terms;
   d.counter = null;
@@ -530,6 +550,8 @@ function joinClub(p: Player): void {
   p.transferListed = false;
   p.unhappy = false;
   p.benchedStreak = 0;
+  p.grudge = undefined;
+  forgetFuture(p);
 }
 
 function completeSigning(d: TransferDeal, p: Player, c: DealContract): void {
@@ -575,6 +597,7 @@ function completeSigning(d: TransferDeal, p: Player, c: DealContract): void {
   initPlayerDyn(p);
   STATE.roster.push(p);
   adjustChemistry(-6);
+  onSigned(p);
   const fin = ensureClubFinances();
   if (p.rating >= 86) fin.fanbase = clamp(fin.fanbase + 2, 40, 100);
 
@@ -678,6 +701,7 @@ function resolveLoan(d: TransferDeal): void {
   initPlayerDyn(p);
   STATE.roster.push(p);
   adjustChemistry(-3);
+  onSigned(p);
   d.stage = 'DONE';
   note(d, 'Resmi dipinjam satu musim.', 'On loan for one season.');
   addTransferNews('LOAN', `${STATE.config.teamName} meminjam ${p.baseName} (${p.role}, OVR ${p.rating}) dari ${d.clubName} selama satu musim.`, `${STATE.config.teamName} loan ${p.baseName} (${p.role}, OVR ${p.rating}) from ${d.clubName} for one season.`);
@@ -714,7 +738,8 @@ export function playerMoveView(p: Player, buyerId: string): MoveView {
     ((p.loyalty ?? 6) - 6) * 1.4 -
     ((p.morale ?? 74) - 70) / 8 -
     (getRapport(p) - 50) / 12 +
-    (p.unhappy ? 8 : 0) +
+    (wantsOut(p) ? 12 : p.unhappy ? 8 : futureLevel(p) === 'UPSET' ? 5 : 0) -
+    (isCalmed(p) ? 6 : 0) +
     (p.transferListed ? 4 : 0) +
     (STATE.roster.findIndex((x) => x?.id === p.id) >= 5 ? 3 : 0);
   if (score >= 4) return 'WANTS';
@@ -734,7 +759,7 @@ export function toggleTransferList(playerId: string): void {
   const p = STATE.roster.find((x) => x?.id === playerId);
   if (!p || p.contract?.isLoan) return;
   p.transferListed = !p.transferListed;
-  if (p.transferListed && !p.unhappy) p.morale = addMorale(p.morale ?? 74, -8);
+  listedForSale(p, p.transferListed);
   requestRender();
 }
 
@@ -758,7 +783,7 @@ export function maybeReceiveBid(): void {
   const os = STATE.offSeason;
   if (!os || windowDaysLeft() < 1 || STATE.roster.length <= 5) return;
   const players = STATE.roster.filter((p): p is Player => Boolean(p && !p.contract?.isLoan && !dealFor(p.id)));
-  const forSale = players.filter((p) => p.transferListed || p.unhappy);
+  const forSale = players.filter((p) => p.transferListed || p.unhappy || futureLevel(p) === 'UPSET' || promiseOf(p.id)?.kind === 'SELL_IF');
   const cap = clamp(2 + Math.floor(os.maxDays / 35), 2, 4) + forSale.length * 2;
   if (os.bidsReceived >= cap) return;
   const chance = Math.min(0.5, (cap / os.maxDays) * 1.5) + (forSale.length ? 0.12 : 0);
@@ -857,8 +882,10 @@ function resolveBuyer(d: TransferDeal): void {
     return;
   }
   if (cost > d.limitJt * 1.35) {
+    const promised = promisedExit(d, p);
     close(d, L('Mereka mundur karena harganya terlalu tinggi.', 'They pulled out: the price was too high.'));
     letter(d, 'bid_withdrawn', { chips: [`Permintaan kita ${fmtJt(asked.feeJt)}`], titleEn: `${d.clubName} Pull Out of the Race for ${d.playerName}`, bodyEn: `Your price of ${fmtJt(asked.feeJt)} was more than they are willing to pay.` });
+    refused(d, p, 'PRICED_OUT', promised);
     return;
   }
   // They keep our structure and go as far as they can
@@ -875,21 +902,23 @@ function resolveBuyer(d: TransferDeal): void {
 
 const REJECTED_EN = 'You turned the bid down.';
 
+/** Is this the bid for which he was told he may leave? */
+export function promisedExit(d: TransferDeal, p: Player): boolean {
+  return bidMeetsPromise(p.id, dealValueJt(d.terms, p, userClub(), d.clubId), d.clubId);
+}
+
+/** A bid did not become a transfer: tell his feelings about it. */
+function refused(d: TransferDeal, p: Player, how: 'REJECTED' | 'IGNORED' | 'PRICED_OUT', promised: boolean): void {
+  if (promised) sellPromiseBroken(p.id);
+  else bidTurnedDown(p, d.clubId, d.clubName, how, playerMoveView(p, d.clubId) === 'WANTS');
+}
+
 function rejectBid(d: TransferDeal): void {
+  const p = STATE.roster.find((r) => r?.id === d.playerId);
+  const promised = p ? promisedExit(d, p) : false;
   close(d, '');
   note(d, 'Kamu menolak tawaran ini.', REJECTED_EN);
-  const p = STATE.roster.find((r) => r?.id === d.playerId);
-  if (p && clubAppeal(d.clubId) > clubAppeal(userClub()) + 4 && (p.ambition ?? 6) >= 7) {
-    p.morale = addMorale(p.morale ?? 74, -8);
-    sendLetter('bid_rejected', {
-      category: 'MORALE',
-      key: p.id,
-      slots: { pemain: p.baseName, klub: d.clubName },
-      chips: ['Morale −8'],
-      titleEn: `${p.baseName} Unhappy After the ${d.clubName} Bid Was Refused`,
-      bodyEn: `${p.baseName} saw ${d.clubName} as a step up. Morale −8.`
-    });
-  }
+  if (p) refused(d, p, 'REJECTED', promised);
   requestRender();
 }
 
@@ -900,7 +929,9 @@ export function acceptBid(dealId: string): DealResult {
   const p = idx >= 0 ? STATE.roster[idx] : null;
   if (!p) return fail('Pemain ini sudah tidak ada di skuadmu.', 'He is no longer in your squad.');
   if (STATE.roster.length <= 5) return fail('Tim harus punya lima pemain. Rekrut pengganti lebih dulu.', 'The team needs five players. Sign a replacement first.');
-  if (playerMoveView(p, d.clubId) === 'REFUSES') {
+  const view = playerMoveView(p, d.clubId);
+  const thanks = view === 'WANTS' || wantsOut(p) || promisedExit(d, p);
+  if (view === 'REFUSES' && !thanks) {
     close(d, L('Pemainnya menolak pindah.', 'The player refused to move.'));
     letter(d, 'player_refuses_move', { titleEn: `${p.baseName} Refuses to Join ${d.clubName}`, bodyEn: `${p.baseName} wants to stay, so the sale is off.` });
     requestRender();
@@ -909,6 +940,7 @@ export function acceptBid(dealId: string): DealResult {
 
   const fee = d.terms.feeJt;
   const owed = p.sellOn && p.sellOn.clubId !== userClub() ? { ...p.sellOn, amount: sellOnShareJt(p, fee) } : null;
+  if (promisedExit(d, p)) exitAsPromised(p.id);
   STATE.roster.splice(idx, 1);
   movePlayerToAiClub(p, d.clubId, calcExpectedWageJt(p), 'STARTER');
   clubMoves(d.clubId).in++;
@@ -927,6 +959,20 @@ export function acceptBid(dealId: string): DealResult {
     titleEn: `Sold: ${p.baseName} to ${d.clubName}`,
     bodyEn: `${p.baseName} leaves for ${fmtJt(fee)}${later.length ? `, paid in ${later.length + 1} parts` : ''}.`
   });
+  // Pushed out against his will: he will not forget it for a while
+  const hurt = !thanks && view === 'STAY';
+  if (hurt) p.grudge = { clubId: userClub(), untilSeason: STATE.offSeason!.toSeason + GRUDGE_SEASONS };
+  if (thanks || hurt) {
+    sendLetter(thanks ? 'sale_thanks' : 'sale_hurt', {
+      category: 'MORALE',
+      key: p.id,
+      facts: { trait: ensurePersonality(p), asked: Boolean(d.playerView) },
+      slots: { pemain: p.baseName, klub: d.clubName },
+      chips: hurt ? [`Menolak kembali sampai Season ${p.grudge!.untilSeason}`] : [],
+      titleEn: thanks ? `${p.baseName} Says Thank You` : `${p.baseName} Leaves Hurt`,
+      bodyEn: thanks ? `${p.baseName} is grateful that you let him go.` : `${p.baseName} wanted to stay. He will not talk to you before Season ${p.grudge!.untilSeason}.`
+    });
+  }
   requestRender();
   return done();
 }

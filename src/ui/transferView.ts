@@ -38,9 +38,11 @@ import {
 import { addOnChance, addOnLabel, AGENT_FEE_SHARE, cashTerms, cleanTerms, dealValueJt, INSTALMENT_DAYS, laterPayments, MAX_INSTALMENTS, swapCreditJt, upfrontJt } from '../engine/dealTerms';
 import { calcCurrentMonthlyWageBillJt, calcMarketValueJt, ensureClubFinances, fmtJt, getPlayerMonthlyWageJt } from '../engine/financeEngine';
 import { checkImportQuota } from '../engine/ovr';
+import { futureLevel } from '../engine/playerFuture';
 import { paymentDate, payments, pendingAddOns } from '../engine/payments';
 import { getPlayerReleaseClauseJt, returnLoanPlayer, triggerLoanBuyout } from '../engine/transferEngine';
 import { scoutOvrText } from './components/scoutDisplay';
+import { bidFeelings, renderFutureLetter, renderPromiseList } from './futureView';
 import { roleTag } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
@@ -184,6 +186,7 @@ export function renderDealCard(d: TransferDeal): string {
           : ''
       }
       ${moveViewLine(d)}
+      ${bidFeelings(d)}
       ${actions ? `<div class="nm-actions deal-actions">${actions}</div>` : ''}
     </section>`;
 }
@@ -203,6 +206,7 @@ function renderLoanCard(playerId: string): string {
 /** What belongs under a letter: a deal to answer or a loan to decide on. */
 export function renderLetterActions(m: InboxMessage): string {
   if (m.loanPlayerId) return renderLoanCard(m.loanPlayerId);
+  if (m.futurePlayerId) return renderFutureLetter(m.futurePlayerId);
   const d = getDeal(m.dealId);
   return d ? renderDealCard(d) : '';
 }
@@ -422,7 +426,7 @@ export function profileDealActions(p: Player, slot: number | null): string {
     if (p.contract?.isLoan || STATE.config.gameType !== 'CAREER_S18') return open;
     return `${open}
       <button type="button" class="btn-sm" data-action="fin-renew" data-slot="${slot}">${icon('edit', 13)} ${L('Perpanjang kontrak', 'Renew contract')}</button>
-      <button type="button" class="btn-sm" data-action="deal-list" data-player-id="${p.id}" aria-pressed="${Boolean(p.transferListed)}" title="${p.transferListed ? '' : L('Morale pemain turun 8', 'Costs him 8 morale')}">${p.transferListed ? L('Batal dijual', 'Take off the market') : L('Tawarkan ke klub lain', 'Put up for sale')}</button>`;
+      <button type="button" class="btn-sm" data-action="deal-list" data-player-id="${p.id}" aria-pressed="${Boolean(p.transferListed)}" title="${p.transferListed || futureLevel(p) !== 'CALM' ? '' : L('Dia tidak memintanya, jadi dia akan kecewa', 'He did not ask for this and will be upset')}">${p.transferListed ? L('Batal dijual', 'Take off the market') : L('Tawarkan ke klub lain', 'Put up for sale')}</button>`;
   }
   if (d) return open;
   const blocked = blockedReason(p);
@@ -488,6 +492,7 @@ export function renderWindowTile(size: 'l' | 'full'): string {
       </div>
       ${fin.banSeason === os.toSeason ? `<p class="deal-warn">${icon('alert', 13)} ${L('Klub dilarang merekrut pemain pada bursa ini.', 'The club may not sign players in this window.')}</p>` : ''}
       ${renderTalksList(5) || `<p class="txt-sec">${L('Belum ada pembicaraan yang berjalan.', 'No talks are running.')}</p>`}
+      ${renderPromiseList()}
       ${news.length ? `<h3 class="lbl-sm window-news-head">${L('Kabar terbaru', 'Latest news')}</h3>${newsList(news)}` : ''}
     `
   });

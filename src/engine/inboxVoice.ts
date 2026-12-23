@@ -44,6 +44,7 @@ export interface LetterInput {
   details?: string[];
   dealId?: string;
   loanPlayerId?: string;
+  futurePlayerId?: string;
   titleEn: string;
   bodyEn: string;
 }
@@ -67,6 +68,7 @@ export function sendLetter(topic: string, input: LetterInput): InboxMessage {
     urgent: input.urgent,
     dealId: input.dealId,
     loanPlayerId: input.loanPlayerId,
+    futurePlayerId: input.futurePlayerId,
     from: senderLabel(def.sender, slots),
     chips: chips.length ? chips : undefined,
     titleId: fillSlots(line?.item.title ?? input.titleEn, slots),

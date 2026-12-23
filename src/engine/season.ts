@@ -97,6 +97,7 @@ import {
   MORALE_WIN,
   simulateSeries
 } from './team';
+import { onSeasonEnd, resetFutures, tickFutures } from './playerFuture';
 import { settleAddOns, processPayments } from './payments';
 import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
 import { startSeasonStaff } from './staff';
@@ -147,6 +148,8 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   STATE.managerProfile = mgr;
   STATE.playerChats = {};
   STATE.inbox = [];
+  STATE.promises = [];
+  STATE.managerTrust = null;
   STATE.media = null;
   STATE.matchLog = [];
   resetNarrative();
@@ -200,6 +203,7 @@ export function acceptManagerJob(clubOrgId: string): void {
   STATE.roster = newRoster.map((p) => initPlayerDyn(p));
   STATE.jobMarket = null;
 
+  resetFutures();
   initClubFinances(club.orgId, STATE.seasonNum);
   initBoardForClub(club.orgId, false);
   initOffSeasonWindow(Math.max(18, STATE.seasonNum - 1), STATE.seasonNum);
@@ -605,6 +609,7 @@ export function openPreMatchForRegular(um: UserMatchInfo | null): void {
 function nextDay(): void {
   STATE.calDay++;
   processPayments();
+  tickFutures();
   const season = STATE.seasonNum || 18;
   const cal = getSeasonCalendar(season);
   if (STATE.calDay === 7 && STATE.preSeasonCup && STATE.preSeasonCup.status !== 'COMPLETED') simPreSeasonCup(true);
@@ -1017,6 +1022,7 @@ export function finalizeSeason(playedIntl: boolean): void {
   const standings = getSortedStandings();
   const userRank = standings.findIndex((x) => x.isUser) + 1;
   const userTeam = standings[userRank - 1];
+  if (STATE.config.gameType === 'CAREER_S18') onSeasonEnd(userRank);
   const isPerfect = userTeam.wins === 16 && userTeam.losses === 0;
   const isDomChamp = Boolean(STATE.playoffs?.champion?.isUser);
   const isWorldChamp = Boolean(playedIntl && STATE.intl?.champion?.isUser);

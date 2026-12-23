@@ -10,6 +10,7 @@ import { activeDeals, closeAllDeals, maybeReceiveBid, tickDeals } from './deals'
 import { calcExpectedWageJt, calcMarketValueJt, ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
 import { sendLetter } from './inboxVoice';
 import { collectSellOn, processPayments } from './payments';
+import { forgetFuture, onWindowClosed, tickFutures, windowAmbitions } from './playerFuture';
 import { scoutTick } from './scouting';
 import { formatDate, getSeasonCalendar } from './seasonCalendar';
 import { staffDailyTick } from './staff';
@@ -221,6 +222,8 @@ export function initOffSeasonWindow(fromSeason: number, toSeason: number): OffSe
     });
   });
 
+  windowAmbitions();
+
   const expiring = STATE.roster.filter((p): p is Player => Boolean(p && !p.contract?.isLoan && (p.contract?.seasonsLeft ?? 2) <= 1));
   if (expiring.length > 0) {
     const free = expiring.some((p) => (p.contract?.seasonsLeft ?? 1) === 0);
@@ -328,6 +331,7 @@ export function movePlayerToAiClub(p: Player, clubId: string, wageJt: number, ro
   p.orgColor = club.color;
   p.tier = 'MPL';
   p.transferListed = false;
+  forgetFuture(p);
   if (p.contract) {
     p.contract.wageMonthlyIDR = wageJt * 1_000_000;
     p.contract.seasonsLeft = 2;
@@ -422,6 +426,7 @@ export function advanceOffSeasonDay(silent = false): void {
   staffDailyTick(1);
   if (scoutDayAt(os, os.day) > scoutDayAt(os, os.day - 1)) scoutTick(7);
   processPayments();
+  tickFutures();
   tickDeals();
   if (!os.seasonReady) {
     runAiMarketDay(os);
@@ -453,5 +458,6 @@ export function closeWindow(): void {
   if (!os) return;
   os.loanReviews.filter((r) => !r.resolved).forEach((r) => returnLoanPlayer(r.playerId));
   closeAllDeals();
+  onWindowClosed(os.toSeason);
   STATE.offSeason = null;
 }

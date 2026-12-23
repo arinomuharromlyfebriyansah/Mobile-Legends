@@ -17,6 +17,8 @@ import { moraleBadge } from '../engine/team';
 import { roleTag, statBar } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
+import { futureLevel, hasFutureTopic, promiseOf, wantsOut } from '../engine/playerFuture';
+import { futureStatus, futureTag } from './futureView';
 import { icon } from './icons';
 
 const TOPICS: ChatTopic[] = ['PRAISE', 'CRIT_PERF', 'CRIT_ATTITUDE', 'TRAINING', 'MOTIVATE', 'REASSURE'];
@@ -96,7 +98,7 @@ function renderPlayerList(cur: Player | null): string {
                 <span class="chat-player-top">
                   ${roleTag(idx < 5 ? p.role : 'SUB', idx >= 5)}
                   ${playerPhoto(p.baseName)}<span class="txt-bold">${p.baseName}</span>
-                  ${p.unhappy ? `<span class="tag red">${L('Kecewa', 'Unhappy')}</span>` : ''}
+                  ${futureTag(p) || (p.unhappy ? `<span class="tag red">${L('Kecewa', 'Unhappy')}</span>` : '')}
                 </span>
                 <span class="chat-player-meta">
                   <span class="tag purple">${L(PERSONALITY_INFO[trait].id, PERSONALITY_INFO[trait].en)}</span>
@@ -206,7 +208,8 @@ export function renderChatTab(): string {
           <span class="kv-lbl">${L('Hubungan', 'Rapport')}</span>${statBar(rapport, 'info', L('Hubungan', 'Rapport'))}<span class="num">${Math.round(rapport)}</span>
           <span class="kv-lbl">${L('Ketajaman', 'Sharpness')}</span>${statBar(p.sharpness ?? 62, 'auto', 'Sharpness')}<span class="num">${Math.round(p.sharpness ?? 62)}</span>
         </div>
-        ${p.unhappy && p.unhappyReason ? `<div class="match-callout callout-loss">${esc(p.unhappyReason)}</div>` : ''}
+        ${futureLevel(p) !== 'CALM' || promiseOf(p.id) || hasFutureTopic(p) ? futureStatus(p) : ''}
+        ${p.unhappy && p.unhappyReason && !wantsOut(p) ? `<div class="match-callout callout-loss">${esc(p.unhappyReason)}</div>` : ''}
       </div>
       ${renderThread(p)}
       ${composer}

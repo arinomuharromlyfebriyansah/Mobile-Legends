@@ -79,7 +79,100 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
     sender: 'player',
     lines: [
       { title: 'Tentang tawaran {klub}', body: 'Aku mendengar tawaran {klub} ditolak. Kesempatan seperti itu tidak datang setiap tahun. Setidaknya aku berharap diajak bicara lebih dulu.' },
-      { title: 'Aku kecewa', body: '{klub} menginginkanku, dan aku mengetahuinya dari orang lain. Aku akan tetap bekerja, tetapi jangan minta aku berpura-pura senang.' }
+      { title: 'Aku kecewa', body: '{klub} menginginkanku, dan aku mengetahuinya dari orang lain. Aku akan tetap bekerja, tetapi jangan minta aku berpura-pura senang.' },
+      { when: 'trait=AMBITIOUS', title: 'Karierku, bukan hanya jadwal tim', body: 'Aku berlatih sejak kecil untuk bermain di klub seperti {klub}. Coach menutup pintunya tanpa bertanya apa yang kuinginkan. Aku butuh alasan yang lebih baik daripada diam.' },
+      { when: 'trait=PROFESSIONAL', title: 'Penolakan tawaran {klub}', body: 'Aku menghormati keputusan klub soal {klub}. Aku tetap ingin tahu apa rencana Coach untukku, karena saat ini aku tidak melihatnya.' },
+      { when: 'trait=LOYAL', title: 'Aku tidak menyangka akan menulis ini', body: 'Aku mencintai tim ini, Coach. Tetapi tawaran {klub} membuatku berpikir, dan aku tidak suka menyimpannya sendirian. Bisakah kita bicara?' },
+      { when: 'trait=TEMPERAMENTAL', title: 'Kenapa ditolak?', body: '{klub} datang dengan tawaran serius, dan jawabannya tidak begitu saja. Aku bukan barang yang disimpan di gudang.' }
+    ]
+  },
+  bid_ignored: {
+    sender: 'player',
+    lines: [
+      { title: 'Mereka menunggu jawaban kita', body: '{klub} menunggu berhari-hari dan tidak mendapat jawaban. Ditolak masih bisa kuterima. Didiamkan membuatku merasa tidak dianggap.' },
+      { title: 'Tawaran {klub} dibiarkan lewat', body: 'Aku menunggu kabar soal {klub} setiap malam. Ternyata tidak ada yang membalas mereka. Aku ingin mendengar penjelasannya langsung dari Coach.' }
+    ]
+  },
+  listed_reaction: {
+    sender: 'player',
+    lines: [
+      { title: 'Namaku ada di daftar jual', body: 'Aku melihat namaku ditawarkan ke klub lain. Tidak ada yang memberitahuku. Apa yang salah dengan permainanku?' },
+      { title: 'Aku membacanya dari orang lain', body: 'Seorang teman mengirim pesan, menanyakan apakah benar aku dijual. Aku tidak bisa menjawabnya, karena aku sendiri baru tahu.' },
+      { when: 'trait=LOYAL', title: 'Setelah semua yang kita lewati', body: 'Aku menolak bicara dengan klub lain demi tim ini. Sekarang tim ini yang menawarkanku. Aku tidak marah, Coach. Aku sedih.' },
+      { when: 'trait=PROFESSIONAL', title: 'Soal daftar jual', body: 'Bila klub ingin melepasku, aku berharap mendengarnya di ruang rapat, bukan dari kabar bursa. Aku akan tetap berlatih sampai hari terakhir.' },
+      { when: 'trait=ARROGANT', title: 'Kalian akan menyesal', body: 'Silakan tawarkan aku. Klub mana pun yang membelinya akan tahu siapa yang rugi.' }
+    ]
+  },
+  wants_bigger: {
+    sender: 'player',
+    lines: [
+      { title: 'Aku ingin membicarakan masa depanku', body: 'Musim lalu berakhir terlalu cepat bagi kita. Aku melihat tim lain mengangkat piala dan bertanya kapan giliranku. Aku ingin tahu apakah jawabannya ada di sini.' },
+      { title: 'Aku tidak ingin mengulang musim lalu', body: 'Aku sudah memberikan semuanya musim lalu, dan hasilnya tetap jauh dari harapan. Yakinkan aku bahwa musim ini akan berbeda, Coach.' },
+      { when: 'trait=AMBITIOUS', title: 'Aku ingin bersaing untuk piala', body: 'Aku tidak mau dikenang sebagai pemain bagus di tim yang biasa saja. Bila tim ini tidak bergerak naik, aku harus mencari tempat yang mau.' },
+      { when: 'trait=LEADER', title: 'Bicara sebagai sesama pemimpin', body: 'Aku bisa menenangkan ruang ganti, tetapi aku tidak bisa membohongi diri sendiri. Skuad ini perlu berkembang, atau aku perlu pindah.' }
+    ]
+  },
+  promise_broken: {
+    sender: 'player',
+    lines: [
+      { title: 'Janji itu tidak ditepati', body: 'Coach memberiku janji, dan aku memegangnya. Sekarang waktunya sudah lewat. Aku tidak tahu lagi mana ucapan Coach yang bisa kupercaya.' },
+      { title: 'Aku menunggu, dan tidak ada hasilnya', body: 'Aku menolak mendengarkan klub lain karena janji Coach. Hari ini aku merasa bodoh karena mempercayainya.' },
+      { when: 'trait=TEMPERAMENTAL', title: 'Sudah kuduga', body: 'Janji itu manis waktu diucapkan. Jangan panggil aku untuk mendengar yang berikutnya.' },
+      { when: 'trait=PROFESSIONAL', title: 'Kesepakatan yang dilanggar', body: 'Aku memenuhi bagianku. Klub tidak memenuhi bagiannya. Aku mencatat itu, dan pemain lain juga.' }
+    ]
+  },
+  transfer_request: {
+    sender: 'player',
+    lines: [
+      { title: 'Aku ingin pindah', body: 'Aku sudah memikirkannya cukup lama, Coach. Aku meminta klub mendengarkan tawaran untukku. Aku tetap datang berlatih, tetapi hatiku sudah tidak di sini.' },
+      { when: 'bid', title: 'Biarkan aku pergi', body: 'Tawaran {klub} seharusnya menjadi awal pembicaraan, bukan akhirnya. Aku meminta secara resmi agar klub mengizinkanku pindah.' },
+      { when: 'broken', title: 'Kepercayaanku sudah habis', body: 'Setelah janji itu dilanggar, aku tidak melihat alasan untuk bertahan. Tolong carikan aku klub baru.' },
+      { when: 'listed', title: 'Kalau begitu, jual aku', body: 'Klub sudah menunjukkan bahwa aku tidak dibutuhkan. Baik. Sekarang aku juga ingin pergi, dan aku harap prosesnya cepat.' }
+    ]
+  },
+  promise_reminder: {
+    sender: 'assistant',
+    lines: [
+      { title: 'Janji kepada {pemain} hampir jatuh tempo', body: 'Tinggal sepekan lagi, Coach. {pemain} belum menanyakannya, tetapi dia menghitung harinya. Aku menyarankan ini diselesaikan lebih dulu.' },
+      { when: 'contract', title: '{pemain} menunggu kontraknya', body: 'Agen {pemain} menelepon dan bertanya dengan sopan soal kontrak baru. Kesopanan itu ada batas waktunya, dan batasnya pekan depan.' }
+    ]
+  },
+  promise_late: {
+    sender: 'player',
+    lines: [
+      { title: 'Aku masih menunggu', body: 'Tanggal yang Coach sebutkan sudah lewat. Aku memberi waktu dua pekan lagi, karena aku ingin percaya. Setelah itu aku tidak akan bertanya lagi.' },
+      { when: 'trait=TEMPERAMENTAL', title: 'Mana kontraknya?', body: 'Coach menyebut tanggal, dan tanggalnya sudah lewat. Dua pekan lagi. Bukan karena aku sabar, tetapi karena agenku yang memintanya.' }
+    ]
+  },
+  promise_kept: {
+    sender: 'player',
+    lines: [
+      { title: 'Terima kasih sudah menepatinya', body: 'Banyak orang memberi janji di dunia ini, dan sedikit yang mengingatnya. Coach mengingatnya. Aku tidak akan melupakan itu.' },
+      { when: 'contract', title: 'Kontraknya sudah kutanda tangani', body: 'Angkanya sesuai dengan yang Coach katakan. Sekarang giliranku membuktikan bahwa klub tidak salah.' },
+      { when: 'squad', title: 'Itu pemain yang kita butuhkan', body: 'Aku melihat latihan pertamanya, dan aku langsung mengerti. Coach serius soal tim ini, dan aku ikut.' }
+    ]
+  },
+  promise_excused: {
+    sender: 'player',
+    lines: [
+      { title: 'Bursa sudah ditutup', body: 'Yang kita bicarakan waktu itu tidak terjadi, dan aku tahu bukan karena Coach diam saja. Aku tetap di sini. Kita bisa membahasnya lagi nanti.' },
+      { when: 'squad', title: 'Setidaknya Coach sudah mencoba', body: 'Aku mendengar tentang semua tawaran yang ditolak klub lain. Pemain barunya tidak datang, tetapi usahanya terlihat. Itu cukup untukku.' }
+    ]
+  },
+  sale_thanks: {
+    sender: 'player',
+    lines: [
+      { title: 'Terima kasih, Coach', body: 'Coach bisa saja menahanku, tetapi memilih mendengarkan. Aku akan bermain sebaik mungkin di {klub}, kecuali saat bertemu tim ini. Saat itu aku akan sedikit gugup.' },
+      { title: 'Pamit', body: 'Aku sudah berpamitan kepada semua orang kecuali Coach, karena yang ini paling sulit. Terima kasih sudah mengizinkanku pergi ke {klub}.' },
+      { when: 'trait=PROFESSIONAL', title: 'Terima kasih atas prosesnya', body: 'Semua berjalan terbuka dan rapi. Aku berharap klub mendapat pengganti yang baik, dan pintuku untuk Coach selalu terbuka.' }
+    ]
+  },
+  sale_hurt: {
+    sender: 'player',
+    lines: [
+      { title: 'Aku tidak meminta ini', body: 'Aku ingin bertahan, dan Coach tahu itu. Aku akan pergi ke {klub} dan bekerja seperti biasa. Tetapi jangan hubungi aku untuk kembali dalam waktu dekat.' },
+      { when: 'asked', title: 'Coach bertanya, lalu tetap menjualku', body: 'Coach menanyakan pendapatku, dan aku menjawab ingin tinggal. Ternyata jawabanku tidak mengubah apa pun. Aku akan mengingatnya di {klub}.' },
+      { when: 'trait=LOYAL', title: 'Aku mengira ini rumah', body: 'Aku membayangkan pensiun dengan jersey ini. Sekarang aku mengemasi loker untuk pindah ke {klub}. Aku butuh waktu lama untuk memaafkan ini.' }
     ]
   },
   new_hero: {

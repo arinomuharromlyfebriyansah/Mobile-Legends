@@ -4,6 +4,7 @@ import { scoutRangeValue } from './components/scoutDisplay';
 import type { IndivFocusId, MatchModalResult, OffSeasonReport, Player } from '../types';
 import { PERSONALITY_INFO } from '../data/chatLines';
 import { ensurePersonality } from '../engine/playerChat';
+import { futureStatus } from './futureView';
 import { profileDealActions } from './transferView';
 import { registrationOpen } from '../engine/seasonFlow';
 import { L, t } from '../core/i18n';
@@ -579,6 +580,12 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
           }
         </div>
       </div>
+
+      ${
+        isOwned && STATE.config.gameType === 'CAREER_S18' && !contract?.isLoan
+          ? `<div class="drawer-section"><div class="lbl-sm">${L('Masa depan', 'His future')}</div>${futureStatus(p)}</div>`
+          : ''
+      }
 
       <div class="drawer-section">
         <div class="lbl-sm">${L('Kontrak & Valuasi', 'Contract & Valuation')}</div>

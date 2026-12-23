@@ -25,6 +25,7 @@ import { fillSlots, forget, lines, markSeen, missingSlots, peekText, pickText, r
 import { currentRuns } from './pressRoom';
 import { managerShortName } from './coachCarousel';
 import { adjustChemistry } from './lockerRoom';
+import { relax, wantsOut as wantsToLeave } from './playerFuture';
 import { addMorale, addSharpness } from './team';
 
 const TRAITS: PersonalityTrait[] = [
@@ -212,6 +213,12 @@ function pushChat(playerId: string, msg: Omit<ChatMessage, 'id' | 'dayLabel'>): 
   STATE.playerChats[playerId] = list.slice(-40);
 }
 
+/** Talks about a player's future appear in the same conversation. */
+export function logFutureTalk(playerId: string, coach: string, reply: string, ok: boolean, effectTxt: string): void {
+  pushChat(playerId, { from: 'MANAGER', text: coach });
+  pushChat(playerId, { from: 'PLAYER', text: reply, outcome: ok ? 'POSITIVE' : 'NEGATIVE', effectTxt });
+}
+
 export interface ChatResult {
   outcome: ChatOutcome;
   reply: string;
@@ -292,7 +299,7 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
     else if (outcome === 'NEUTRAL') { dMorale = 2; }
     else { dMorale = -3; dRapport = -2; }
   } else {
-    if (outcome === 'POSITIVE') { dMorale = 6; dRapport = 3; resolved = Boolean(p.unhappy); }
+    if (outcome === 'POSITIVE') { dMorale = 6; dRapport = 3; resolved = Boolean(p.unhappy) && !wantsToLeave(p); }
     else if (outcome === 'NEUTRAL') { dMorale = 1; }
     else { dMorale = -4; dRapport = -3; wantsOut = trait === 'AMBITIOUS' || trait === 'TEMPERAMENTAL' || trait === 'ARROGANT'; }
   }
@@ -302,6 +309,8 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
   p.sharpness = addSharpness(p.sharpness ?? 62, dSharp);
   p.rapport = clamp(getRapport(p) + dRapport, 0, 100);
   if (dChem) adjustChemistry(dChem);
+  // A good talk eases the wish to leave a little; settling it takes a talk about his future
+  if (group === 'REASSURE' && outcome === 'POSITIVE') relax(p, 6);
   if (resolved) {
     p.unhappy = false;
     p.unhappyReason = undefined;
