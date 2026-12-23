@@ -1,4 +1,6 @@
-import type { MatchPair, SeasonSummary } from '../types';
+import type { MatchPair, OffSeasonState, SeasonSummary } from '../types';
+import { restoreBid } from '../engine/deals';
+import { openFirstWindow, raiseClauses } from '../engine/transferEngine';
 import { convertDay, getSeasonCalendar } from '../engine/seasonCalendar';
 import { STATE } from './state';
 
@@ -43,7 +45,7 @@ export function migrateCalendar(): void {
     const closes = Math.min(-1, Math.max(cal.rosterLock, opened + 6));
     const maxDays = closes - opened + 1;
     const windowDay = (day: number): number => 1 + Math.ceil(((Math.min(6, day) - 1) * (maxDays - 1)) / 5);
-    os.newsFeed.forEach((n) => (n.day = windowDay(n.day)));
+    (os.newsFeed ?? []).forEach((n) => (n.day = windowDay(n.day)));
     os.day = windowDay(os.day);
     os.maxDays = maxDays;
     STATE.calDay = opened + os.day - 1;
@@ -65,6 +67,43 @@ export function migrateCalendar(): void {
     STATE.screen = 'SEASON';
     STATE.hubTab = 'KNOCKOUT';
   }
+}
+
+interface OldBid {
+  status: string;
+  buyerClubId: string;
+  playerId: string;
+  feeJt: number;
+}
+
+/** The transfer window used to be a screen of its own with simpler bids. */
+export function migrateWindow(): void {
+  if ((STATE.screen as string) === 'OFFSEASON') {
+    STATE.screen = 'SEASON';
+    STATE.hubTab = 'OVERVIEW';
+  }
+  const os = STATE.offSeason as (OffSeasonState & { incomingOffers?: OldBid[] }) | null;
+  if (os && !Array.isArray(os.deals)) {
+    raiseClauses();
+    STATE.calView = Math.floor(STATE.calDay / 7);
+    const bids = os.incomingOffers ?? [];
+    STATE.offSeason = {
+      fromSeason: os.fromSeason,
+      toSeason: os.toSeason,
+      day: os.day,
+      maxDays: os.maxDays,
+      seasonReady: false,
+      deals: [],
+      newsFeed: os.newsFeed ?? [],
+      loanReviews: os.loanReviews ?? [],
+      cooldowns: {},
+      clubMoves: {},
+      bidsReceived: bids.length
+    };
+    bids.filter((b) => b.status === 'PENDING').forEach((b) => restoreBid(b.playerId, b.buyerClubId, b.feeJt));
+  }
+  // Careers saved on the old deadline day
+  if (!os && STATE.screen === 'SEASON' && STATE.config.gameType === 'CAREER_S18' && !STATE.jobMarket && STATE.calDay === getSeasonCalendar(STATE.seasonNum || 18).rosterLock) openFirstWindow();
 }
 
 function isStale(s: SeasonSummary): boolean {

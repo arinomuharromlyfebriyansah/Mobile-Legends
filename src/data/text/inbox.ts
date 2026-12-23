@@ -351,9 +351,196 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
   bid_in: {
     sender: 'finance',
     lines: [
-      { title: '{klub} menginginkan {pemain}', body: 'Tawaran resmi untuk {pemain} masuk pagi ini. {klub} terdengar serius. Coach bisa menerima, menaikkan harga, atau menolaknya di menu bursa transfer.' },
-      { title: 'Tawaran untuk {pemain}', body: '{klub} menghubungi kami soal {pemain}. Angkanya layak dipertimbangkan, tetapi keputusannya tetap di tangan Coach.' },
-      { when: 'mainstay', title: '{klub} mengincar pemain kunci', body: '{klub} menawar {pemain}. Aku tahu jawabannya mungkin tidak. Tetap saja, tawaran sebesar ini harus Coach lihat sendiri.' }
+      { title: '{klub} menginginkan {pemain}', body: 'Tawaran resmi untuk {pemain} masuk pagi ini. {klub} terdengar serius. Rinciannya ada di bawah surat ini, dan Coach bisa langsung menjawabnya dari sini.' },
+      { title: 'Tawaran untuk {pemain}', body: '{klub} menghubungi kami soal {pemain}. Angkanya layak dipertimbangkan. Sebelum memutuskan, mungkin ada baiknya menanyakan pendapat pemainnya lebih dulu.' },
+      { when: 'mainstay', title: '{klub} mengincar pemain kunci', body: '{klub} menawar {pemain}. Aku tahu jawabannya mungkin tidak. Tetap saja, tawaran sebesar ini harus Coach lihat sendiri.' },
+      { when: 'listed', title: 'Ada peminat untuk {pemain}', body: '{pemain} sudah kita tawarkan, dan {klub} yang pertama kali menelepon dengan angka yang masuk akal. Mereka tahu kita ingin menjual, jadi jangan heran bila harganya agak ditekan.' },
+      { when: 'back', title: '{klub} kembali untuk {pemain}', body: '{klub} belum menyerah. Setelah ditolak, mereka kembali dengan tawaran yang lebih besar untuk {pemain}. Menurutku mereka tidak akan datang untuk ketiga kalinya.' }
+    ]
+  },
+  bid_agreed: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} setuju dengan permintaan kita', body: '{klub} menerima semua syarat untuk {pemain}. Tinggal persetujuan akhir dari Coach. Setelah itu tidak ada jalan mundur.' },
+      { title: 'Syarat untuk {pemain} diterima', body: 'Aku sempat mengira mereka akan menolak. Ternyata {klub} menyanggupi semuanya. Dokumen penjualan {pemain} sudah siap ditandatangani.' }
+    ]
+  },
+  bid_raised: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} menaikkan tawaran', body: '{klub} bergerak, tetapi belum sampai ke angka yang kita minta untuk {pemain}. Masih ada ruang untuk satu kali tawar lagi.' },
+      { when: 'last', title: 'Tawaran terakhir {klub}', body: 'Direktur {klub} terdengar lelah di telepon tadi. Ini batas mereka untuk {pemain}. Kita terima, atau pembicaraannya selesai.' }
+    ]
+  },
+  bid_withdrawn: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} mundur', body: 'Permintaan kita untuk {pemain} terlalu tinggi bagi {klub}. Mereka menutup pembicaraan dengan sopan dan mulai mencari pemain lain.' },
+      { title: 'Tidak ada kesepakatan soal {pemain}', body: '{klub} menghitung ulang dan memilih mundur. {pemain} tetap di sini, dan kursinya di ruang latihan tidak ke mana-mana.' }
+    ]
+  },
+  bid_expired: {
+    sender: 'finance',
+    lines: [
+      { title: 'Tawaran {klub} sudah lewat', body: '{klub} menunggu jawaban soal {pemain} sampai batas waktunya, lalu menarik tawaran itu. Mereka tidak marah, hanya kecewa tidak mendapat kabar.' }
+    ]
+  },
+  sale_done: {
+    sender: 'finance',
+    lines: [
+      { title: '{pemain} pindah ke {klub}', body: 'Semua dokumen {pemain} sudah dikirim ke {klub}. Dia mengosongkan lokernya sore ini dan berpamitan kepada staf satu per satu.' },
+      { title: 'Penjualan {pemain} selesai', body: '{klub} sudah mengirim pembayaran pertama untuk {pemain}. Jadwal sisanya, bila ada, bisa dilihat di menu Keuangan.' }
+    ]
+  },
+  player_refuses_move: {
+    sender: 'player',
+    lines: [
+      { title: 'Aku tidak ingin pindah', body: 'Coach, aku tahu klub sudah setuju dengan {klub}. Tetapi aku tidak mau pergi ke sana. Tempatku di sini, dan aku ingin membuktikannya.' },
+      { title: 'Soal {klub}', body: 'Aku sudah berbicara dengan keluargaku. Jawabannya tidak. Aku menghargai minat {klub}, tetapi aku belum selesai dengan tim ini.' }
+    ]
+  },
+  club_accept: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} menerima tawaran kita', body: 'Kesepakatan dengan {klub} sudah tercapai. Sekarang kita boleh berbicara langsung dengan {pemain} soal kontraknya.' },
+      { title: 'Lampu hijau untuk {pemain}', body: '{klub} setuju melepas {pemain}. Bagian yang sulit belum tentu selesai, karena dia juga harus mau datang.' },
+      { when: 'rival', title: '{klub} setuju, tetapi ada saingan', body: '{klub} menerima tawaran kita untuk {pemain}. Masalahnya, {saingan} juga sudah menghubungi agennya. Tawaran kontrak pertama kita sebaiknya langsung yang terbaik.' }
+    ]
+  },
+  club_counter: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} meminta lebih', body: '{klub} mau berbicara soal {pemain}, tetapi nilai paketnya belum cukup. Mereka mengirim syarat balasan yang bisa kita terima atau tawar lagi.' },
+      { when: 'upfront', title: '{klub} ingin uang di muka', body: 'Angkanya sebenarnya sudah dekat. Yang membuat {klub} ragu adalah cicilannya. Mereka ingin bagian yang lebih besar dibayar pada hari {pemain} pindah.' },
+      { when: 'addons', title: '{klub} tidak percaya pada janji', body: '{klub} menganggap terlalu banyak bagian tawaran kita yang bergantung pada bonus. Mereka lebih memilih uang yang pasti untuk {pemain}.' },
+      { when: 'low', title: '{klub} tersinggung', body: 'Aku mendapat telepon yang tidak menyenangkan. {klub} menganggap tawaran kita untuk {pemain} tidak serius, dan harganya justru naik.' },
+      { when: 'last', title: 'Jawaban terakhir {klub}', body: '{klub} mengirim syarat untuk {pemain} dan menegaskan ini yang terakhir. Bila kita menawar lagi di bawah angka itu, mereka akan menutup telepon.' }
+    ]
+  },
+  club_reject: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} menutup pembicaraan', body: 'Kita sudah mencoba beberapa kali, dan {klub} tidak mau melanjutkan soal {pemain}. Beri mereka waktu sebelum menelepon lagi.' },
+      { when: 'lowball', title: '{klub} menutup telepon', body: 'Tawaran kita untuk {pemain} terlalu jauh dari harga {klub}. Mereka berhenti menjawab. Lain kali kita perlu memulai dari angka yang lebih masuk akal.' }
+    ]
+  },
+  player_counter: {
+    sender: 'finance',
+    lines: [
+      { title: '{pemain} belum setuju', body: 'Agen {pemain} membaca tawaran kontrak kita dua kali, lalu menggeleng. Dia terbuka untuk bicara lagi bila gajinya lebih baik.' },
+      { when: 'role', title: '{pemain} ingin kepastian bermain', body: 'Bagi {pemain} ini bukan hanya soal uang. Dia ingin tahu apakah akan bermain sejak awal. Peran yang kita tawarkan terlalu kecil baginya.' },
+      { when: 'last', title: '{pemain} mulai kehilangan minat', body: 'Agen {pemain} memberi tanda bahwa kesabarannya hampir habis. Tawaran berikutnya harus benar, karena sepertinya tidak ada lagi setelah itu.' }
+    ]
+  },
+  player_no: {
+    sender: 'finance',
+    lines: [
+      { title: '{pemain} memilih tidak bergabung', body: '{pemain} berterima kasih atas minat kita dan mengakhiri pembicaraan. Syarat kontraknya tidak pernah sampai ke titik yang dia inginkan.' }
+    ]
+  },
+  rival_won: {
+    sender: 'finance',
+    lines: [
+      { title: '{pemain} memilih {saingan}', body: 'Kita kalah cepat dan kalah tawaran. {pemain} menandatangani kontrak dengan {saingan} pagi ini. Agennya menitip salam.' },
+      { title: 'Kita kehilangan {pemain}', body: '{pemain} membandingkan kedua kontrak semalaman dan memilih {saingan}. Uang yang kita siapkan masih utuh, jadi mari lihat nama berikutnya di daftar.' }
+    ]
+  },
+  signing_blocked: {
+    sender: 'finance',
+    lines: [
+      { title: '{pemain} belum bisa didaftarkan', body: 'Semua pihak sudah setuju soal {pemain}, tetapi pendaftarannya terhenti. Alasannya ada di bawah. Selesaikan itu lebih dulu, lalu ajukan lagi.' }
+    ]
+  },
+  talks_lapsed: {
+    sender: 'finance',
+    lines: [
+      { title: 'Pembicaraan soal {pemain} berakhir', body: 'Terlalu lama tidak ada kabar soal {pemain}, jadi pembicaraan dengan {klub} dianggap selesai. Kita bisa memulai lagi dari awal bila masih berminat.' }
+    ]
+  },
+  loan_done: {
+    sender: 'finance',
+    lines: [
+      { title: '{pemain} datang sebagai pinjaman', body: '{klub} setuju meminjamkan {pemain} selama semusim. Dia sudah meminta jadwal scrim pertamanya.' },
+      { when: 'option', title: '{pemain} dipinjam dengan opsi beli', body: '{pemain} datang dari {klub} untuk semusim. Bila cocok, kita boleh membelinya dengan harga yang sudah disepakati.' }
+    ]
+  },
+  loan_counter: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} menawar syarat pinjaman', body: '{klub} tidak keberatan meminjamkan {pemain}, tetapi syaratnya masih terlalu ringan bagi mereka. Biaya atau porsi gajinya perlu ditambah.' }
+    ]
+  },
+  loan_end: {
+    sender: 'finance',
+    lines: [
+      { title: 'Masa pinjaman {pemain} habis', body: '{pemain} seharusnya kembali ke {klub}. Tidak ada opsi beli di kontraknya, jadi kita hanya bisa mengucapkan terima kasih.' },
+      { when: 'option', title: 'Keputusan soal {pemain}', body: 'Masa pinjaman {pemain} dari {klub} sudah selesai. Kita masih punya hak untuk membelinya. Tanpa keputusan, dia pulang saat bursa ditutup.' }
+    ]
+  },
+  window_open: {
+    sender: 'finance',
+    lines: [
+      { title: 'Bursa transfer dibuka', body: 'Mulai hari ini pemain boleh berpindah klub. Calon pemain bisa dicari lewat menu Scouting, dan setiap tawaran yang masuk akan kukirim ke kotak masuk ini.' },
+      { when: 'first', title: 'Pekan terakhir bursa', body: 'Coach datang di ujung bursa transfer. Skuad sudah hampir lengkap, tetapi masih ada waktu untuk satu atau dua perubahan lewat menu Scouting.' },
+      { when: 'banned', title: 'Bursa dibuka tanpa kita', body: 'Bursa transfer dibuka, tetapi liga melarang kita mendaftarkan pemain baru karena tagihan yang belum lunas. Kita hanya boleh menjual atau memakai pemain akademi.' }
+    ]
+  },
+  window_last: {
+    sender: 'finance',
+    lines: [
+      { title: 'Hari terakhir bursa', body: 'Malam ini roster dikunci. Klub lain akan menjawab tawaran pada hari yang sama, jadi masih ada kesempatan bila Coach bergerak cepat.' },
+      { when: 'talks', title: 'Hari terakhir, masih ada yang menggantung', body: 'Malam ini roster dikunci dan masih ada pembicaraan yang belum selesai. Yang tidak ditandatangani hari ini harus menunggu bursa berikutnya.' }
+    ]
+  },
+  window_talks_lost: {
+    sender: 'finance',
+    lines: [
+      { title: 'Waktu habis untuk {pemain}', body: 'Bursa ditutup sebelum pembicaraan soal {pemain} selesai. Kita bisa mencobanya lagi pada bursa berikutnya.' },
+      { when: 'many', title: 'Beberapa pembicaraan tidak selesai', body: 'Bursa sudah ditutup dan tidak semua urusan kita rampung. Daftarnya ada di bawah.' }
+    ]
+  },
+  instalment_soon: {
+    sender: 'finance',
+    lines: [
+      { title: 'Kas tidak cukup untuk cicilan {pemain}', body: 'Pekan depan cicilan {pemain} untuk {klub} jatuh tempo, dan kas kita belum cukup. Menjual pemain adalah jalan tercepat bila Coach ingin menghindari denda.' }
+    ]
+  },
+  instalment_late: {
+    sender: 'finance',
+    lines: [
+      { title: 'Cicilan {pemain} tertunggak', body: 'Hari ini cicilan {pemain} jatuh tempo dan kita tidak bisa membayarnya. {klub} masih sabar, tetapi liga sudah mencatatnya.' }
+    ]
+  },
+  instalment_fine: {
+    sender: 'finance',
+    lines: [
+      { title: 'Denda karena cicilan {pemain}', body: '{klub} melapor ke liga soal cicilan {pemain}. Dendanya sudah ditambahkan ke tagihan kita. Bila ini berlanjut, kita bisa dilarang merekrut pemain.' }
+    ]
+  },
+  instalment_ban: {
+    sender: 'league',
+    lines: [
+      { title: 'Larangan merekrut pemain', body: 'Tagihan transfer {pemain} kepada {klub} belum juga dilunasi. Liga memutuskan klub tidak boleh mendaftarkan pemain baru pada bursa yang disebutkan di bawah.' }
+    ]
+  },
+  addon_out: {
+    sender: 'finance',
+    lines: [
+      { title: 'Bonus untuk {klub}', body: 'Syarat bonus dalam transfer {pemain} terpenuhi musim ini. Artinya dia memberi yang kita harapkan, dan sekarang {klub} menerima bagiannya.' },
+      { when: 'many', title: 'Beberapa bonus transfer jatuh tempo', body: 'Beberapa syarat bonus dari transfer lama terpenuhi musim ini. Pembayarannya sudah kujadwalkan, dan rinciannya ada di bawah.' }
+    ]
+  },
+  addon_in: {
+    sender: 'finance',
+    lines: [
+      { title: 'Bonus dari penjualan {pemain}', body: '{pemain} menjalani musim yang baik bersama {klub}, dan kita ikut merasakannya. Bonus dari penjualannya akan masuk dalam beberapa hari.' },
+      { when: 'many', title: 'Bonus dari penjualan lama', body: 'Beberapa pemain yang pernah kita jual memenuhi syarat bonusnya. Uangnya masuk dalam beberapa hari.' }
+    ]
+  },
+  sellon_in: {
+    sender: 'finance',
+    lines: [
+      { title: 'Bagian kita dari {pemain}', body: '{pemain} baru saja dijual lagi oleh klub barunya. Klausul yang kita minta dulu ternyata berguna, dan bagian kita sudah masuk ke kas.' }
     ]
   },
   season_accounts: {
@@ -370,4 +557,27 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { title: 'Kontrak baru untuk {pemain}', body: 'Pembicaraan dengan {pemain} berjalan lancar. Tanda tangannya sudah kering, dan rinciannya ada di bawah.' }
     ]
   }
+};
+
+/** What one of our players says when asked about a bid from another club. */
+export const MOVE_VIEWS: Record<'WANTS' | 'OPEN' | 'STAY' | 'REFUSES', string[]> = {
+  WANTS: [
+    'Jujur saja, aku ingin pergi ke {klub}. Kesempatan seperti ini belum tentu datang dua kali.',
+    'Aku sudah memikirkannya sejak semalam. Bila Coach mengizinkan, aku ingin mencoba bersama {klub}.',
+    'Aku menghormati tim ini, tetapi aku merasa sudah waktunya. {klub} adalah langkah yang aku tunggu.'
+  ],
+  OPEN: [
+    'Aku tidak mencari jalan keluar, tetapi aku juga tidak menutup pintu untuk {klub}. Aku ikut keputusan Coach.',
+    'Aku nyaman di sini. Bila klub merasa penjualan ini baik untuk semua, aku bisa menerimanya.',
+    'Aku belum punya jawaban pasti soal {klub}. Yang penting bagiku adalah tetap bermain.'
+  ],
+  STAY: [
+    'Aku lebih suka bertahan. Bila klub tetap menjualku ke {klub}, aku akan pergi, tetapi dengan berat hati.',
+    'Coach, aku baru merasa menjadi bagian dari tim ini. Tolong jangan terima tawaran {klub} kecuali memang terpaksa.',
+    'Rekan satu timku ada di sini. Aku harap Coach menolaknya.'
+  ],
+  REFUSES: [
+    'Aku tidak akan pindah ke {klub}. Bila tawarannya diterima, jawabanku tetap tidak.',
+    'Tim ini rumahku. Coach boleh menyetujui harganya, tetapi aku tidak akan menandatangani apa pun.'
+  ]
 };

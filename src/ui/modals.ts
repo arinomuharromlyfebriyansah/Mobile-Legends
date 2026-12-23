@@ -4,6 +4,7 @@ import { scoutRangeValue } from './components/scoutDisplay';
 import type { IndivFocusId, MatchModalResult, OffSeasonReport, Player } from '../types';
 import { PERSONALITY_INFO } from '../data/chatLines';
 import { ensurePersonality } from '../engine/playerChat';
+import { profileDealActions } from './transferView';
 import { registrationOpen } from '../engine/seasonFlow';
 import { L, t } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
@@ -457,17 +458,7 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
   const slotLbl = rosterSlotIdx !== null ? (rosterSlotIdx < 5 ? ROLES[rosterSlotIdx] : `SUB ${rosterSlotIdx - 4}`) : p.tier || 'PLAYER';
   const contract = p.contract;
   const isOwned = rosterSlotIdx !== null;
-  const canSignNow = !isOwned && (p.tier === 'LFT' || p.transferListed);
-  const windowLocked =
-    STATE.screen === 'SEASON' &&
-    !registrationOpen() &&
-    !(STATE.roster.length < 5 && p.tier === 'LFT');
-  const rosterFull = STATE.roster.length >= 8;
-  const signBlockedReason = windowLocked
-    ? L('Bursa transfer sudah ditutup dan dibuka lagi setelah musim berakhir', 'The transfer window is closed until the season is over')
-    : rosterFull
-      ? L('Skuad penuh (8/8). Turunkan satu cadangan ke akademi lebih dulu', 'First team full (8/8) — demote a sub to Academy first')
-      : '';
+  const emergency = !isOwned && !registrationOpen() && STATE.roster.length < 5 && p.tier === 'LFT';
   const secRoleTxt = p.secondaryRoles && p.secondaryRoles.length ? `${p.role} / ${p.secondaryRoles.join(', ')}` : p.role;
   // Fog of war: other clubs' players are seen through our scouts' estimates
   const own = isOwned || isOwnPlayer(p);
@@ -639,23 +630,13 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
 
       <div class="drawer-actions">
         ${
-          canSignNow
-            ? `<button
-                type="button"
-                class="btn-primary drawer-action-grow"
-                data-action="drawer-sign-player"
-                data-player-id="${p.id}"
-                ${signBlockedReason ? `disabled title="${signBlockedReason}"` : ''}
-              >${signBlockedReason ? icon('lock', 14) : icon('check', 14)} ${
-                windowLocked
-                  ? L('Bursa Ditutup', 'Window Closed')
-                  : rosterFull
-                    ? L('Skuad Penuh (8/8)', 'Squad Full (8/8)')
-                    : L('Rekrut ke Skuad', 'Sign to Squad')
-              }</button>`
-            : ''
+          emergency
+            ? `<button type="button" class="btn-primary drawer-action-grow" data-action="drawer-sign-player" data-player-id="${p.id}">${icon('check', 14)} ${L('Rekrut ke Skuad', 'Sign to Squad')}</button>`
+            : STATE.config.gameType === 'CAREER_S18' && STATE.screen !== 'SETUP'
+              ? profileDealActions(p, rosterSlotIdx)
+              : ''
         }
-        <button type="button" class="btn-sm ${canSignNow ? '' : 'drawer-action-full'}" data-action="drawer-close">${t('close')}</button>
+        <button type="button" class="btn-sm" data-action="drawer-close">${t('close')}</button>
       </div>
     </div>
   `;

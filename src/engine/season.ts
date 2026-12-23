@@ -97,7 +97,8 @@ import {
   MORALE_WIN,
   simulateSeries
 } from './team';
-import { initOffSeasonWindow, returnLoanPlayer } from './transferEngine';
+import { settleAddOns, processPayments } from './payments';
+import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
 import { startSeasonStaff } from './staff';
 import { sendLetter } from './inboxVoice';
 import { nerfedSignature } from './pressRoom';
@@ -118,6 +119,8 @@ export function createDefaultManagerProfile(): ManagerProfile {
     createdSeason: 18
   };
 }
+
+const FIRST_WINDOW_DAYS = 5;
 
 export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   const chosenOrg = orgId || STATE.config.franchiseId || 'EVOS';
@@ -143,6 +146,7 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   STATE.managerCareer.reputation = BACKGROUND_INFO[mgr.background].rep;
   STATE.managerProfile = mgr;
   STATE.playerChats = {};
+  STATE.inbox = [];
   STATE.media = null;
   STATE.matchLog = [];
   resetNarrative();
@@ -156,7 +160,11 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   STATE.focusRole = 'GOLD';
   STATE.board = null;
   initClubFinances(club.orgId, 18);
-  launchSeason();
+  // The career starts in the last days of the transfer window
+  launchSeason(getSeasonCalendar(18).rosterLock - (FIRST_WINDOW_DAYS - 1));
+  openFirstWindow();
+  void autoSaveCareer();
+  requestRender();
 }
 
 export function openManagerJobMarket(reason: 'SACKED' | 'RESIGNED' = 'SACKED'): void {
@@ -175,6 +183,8 @@ export function openManagerJobMarket(reason: 'SACKED' | 'RESIGNED' = 'SACKED'): 
 
 export function acceptManagerJob(clubOrgId: string): void {
   const club = getS18ClubProfile(clubOrgId);
+  // Retirements may have left the new club short: it fills its gaps before the manager arrives
+  ensureAiSquads(club.orgId);
   const newRoster = getClubRosterFromWorld(STATE.worldPlayers, club.orgId);
   const formerOrgId = STATE.config.franchiseId;
 
@@ -201,7 +211,8 @@ slots: { tim: club.name, target: club.expectationId.charAt(0).toLowerCase() + cl
  bodyEn: `Welcome to ${club.name}! The Board handed you full Transfer Budget control until the window closes. Target: ${club.expectationEn}.`
 });
 
-  STATE.screen = 'OFFSEASON';
+  STATE.screen = 'SEASON';
+  STATE.hubTab = 'OVERVIEW';
   void autoSaveCareer();
   requestRender();
 }
@@ -220,21 +231,15 @@ export function enterOffSeasonWindow(): void {
     if (wp) addKnowledge(wp.id, 25);
   });
   initOffSeasonWindow(report.fromSeason, report.toSeason);
-  STATE.screen = 'OFFSEASON';
+  STATE.screen = 'SEASON';
+  STATE.hubTab = 'OVERVIEW';
   void autoSaveCareer();
   requestRender();
   showOffSeasonReportModal(report);
 }
 
 export function finishOffSeasonAndStartSeason(): void {
-  const os = STATE.offSeason;
-  if (os) {
-    // Auto-return any unresolved loan players at window close
-    os.loanReviews
-      .filter((r) => !r.resolved)
-      .forEach((r) => returnLoanPlayer(r.playerId));
-  }
-  STATE.offSeason = null;
+  closeWindow();
   if (STATE.config.gameType === 'CAREER_S18') {
     startNewSeasonFinances(STATE.seasonNum || 19);
   }
@@ -311,7 +316,8 @@ export function launchSeason(startDay = STATE.config.gameType === 'CAREER_S18' ?
   const patch = generateSeasonalPatch(STATE.seasonNum || 18, STATE.seed || `S${STATE.seasonNum || 18}`);
   STATE.currentPatch = patch;
   STATE.teamChemistry = calcInitialChemistry(STATE.roster);
-  STATE.inbox = [];
+  // Letters from the window that just closed still matter
+  STATE.inbox = (STATE.inbox || []).filter((m) => m.day < 0 && m.id.startsWith(`MSG_${STATE.seasonNum}_`));
   STATE.inboxFilter = 'ALL';
   STATE.leagueSubTab = 'MPL';
   if (STATE.config.gameType === 'CAREER_S18') {
@@ -598,6 +604,7 @@ export function openPreMatchForRegular(um: UserMatchInfo | null): void {
 /** Move to the next date and start whatever it brings. */
 function nextDay(): void {
   STATE.calDay++;
+  processPayments();
   const season = STATE.seasonNum || 18;
   const cal = getSeasonCalendar(season);
   if (STATE.calDay === 7 && STATE.preSeasonCup && STATE.preSeasonCup.status !== 'COMPLETED') simPreSeasonCup(true);
@@ -610,12 +617,42 @@ function nextDay(): void {
   if (po && po.round >= 6 && !STATE.intl && (po.champion?.isUser || po.runnerUp?.isUser)) initInternational();
 }
 
+/** One day of the transfer window. The day after its last one starts the season. */
+function advanceWindow(silent: boolean): boolean {
+  const os = STATE.offSeason!;
+  if (os.day < os.maxDays) advanceOffSeasonDay(true);
+  else if (os.seasonReady) {
+    closeWindow();
+    refreshRivals();
+    nextDay();
+  } else {
+    finishOffSeasonAndStartSeason();
+    processPayments();
+    return true;
+  }
+  STATE.calView = getWeekOfDay(STATE.calDay);
+  if (!silent) {
+    void autoSaveCareer();
+    requestRender();
+  }
+  return true;
+}
+
+/** Players changed clubs after the league was set up: give every rival its current squad. */
+function refreshRivals(): void {
+  ensureAiSquads();
+  const fresh = new Map(buildCareerRivalsFromWorld(STATE.worldPlayers, STATE.config.franchiseId, STATE.seasonNum || 18).map((x) => [x.id, x]));
+  STATE.teams.forEach((x) => Object.assign(x, fresh.get(x.id)));
+  initAiClubsForSeason(STATE.teams);
+}
+
 /**
  * One day on the calendar. Stops (returns false) when the date needs the manager: his own match,
  * or a season that is over.
  */
 export function advanceDay(silent = false): boolean {
   if (STATE.screen !== 'SEASON' || pendingScreen() || seasonOver()) return false;
+  if (STATE.offSeason) return advanceWindow(silent);
   const um = getUserMatchOnDay(STATE.calDay);
   const ko = knockoutOn(STATE.calDay);
   if (um || ko?.user) {
@@ -976,6 +1013,7 @@ export function concludeSeason(): void {
 
 export function finalizeSeason(playedIntl: boolean): void {
   settleMediaSeason();
+  settleAddOns();
   const standings = getSortedStandings();
   const userRank = standings.findIndex((x) => x.isUser) + 1;
   const userTeam = standings[userRank - 1];

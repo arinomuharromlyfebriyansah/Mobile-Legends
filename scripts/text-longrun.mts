@@ -44,7 +44,6 @@ for (let c = 0; c < CAREERS; c++) {
       else if (m.phase === 'INTERMISSION') { collect(); const cat = m.uScore > m.oScore ? 'LEADING' : m.uScore < m.oScore ? 'TRAILING' : 'TIED'; LM.deliverInterTalk(tac.INTER_TALKS[cat][n++ % 3].id); collect(); LM.proceedToNextGameAuto(); }
       else LM.finishMatchSeries();
     } else if (STATE.screen === 'SUMMARY') S.enterOffSeasonWindow();
-    else if (STATE.screen === 'OFFSEASON') { if (STATE.offSeason.day < STATE.offSeason.maxDays) T.advanceOffSeasonDay(); else S.finishOffSeasonAndStartSeason(); }
     else { console.log('stopped on screen', STATE.screen); break; }
     collect();
   }

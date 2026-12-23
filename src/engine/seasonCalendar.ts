@@ -106,6 +106,15 @@ export function convertDay(fromSeason: number, day: number, toSeason: number): n
   return day + diff(getSeasonCalendar(fromSeason).start, getSeasonCalendar(toSeason).start);
 }
 
+/** Days since 1970: a date that means the same in every season. */
+export function absDay(season: number, day: number): number {
+  return Math.round(getSeasonCalendar(season).start / DAY) + day;
+}
+
+export function fromAbsDay(season: number, date: number): number {
+  return date - Math.round(getSeasonCalendar(season).start / DAY);
+}
+
 const MON_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];

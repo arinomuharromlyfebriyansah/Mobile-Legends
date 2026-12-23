@@ -3,7 +3,7 @@ import type { GameState, SaveSlotMeta } from '../types';
 import { L } from './i18n';
 import { hashSeed } from './rng';
 import { requestRender, setSaveSlotsCache, STATE, stopLiveTimer } from './state';
-import { migrateCalendar } from './saveMigration';
+import { migrateCalendar, migrateWindow } from './saveMigration';
 import { fmtDay } from '../engine/calendar';
 import { ensureBoardState, ensureManagerCareer } from '../engine/boardEngine';
 import { ensureClubFinances } from '../engine/financeEngine';
@@ -140,6 +140,12 @@ function buildSaveRecord(slotId: string, label: string): SaveRecord {
   };
 }
 
+/** In the save the squad is stored twice; from here on both lists must hold the same objects again. */
+function relinkRoster(): void {
+  const mine = new Map(STATE.roster.filter(Boolean).map((p) => [p!.id, p!]));
+  STATE.worldPlayers = (STATE.worldPlayers || []).map((p) => mine.get(p.id) ?? p);
+}
+
 function applyLoadedState(rec: SaveRecord): void {
   stopLiveTimer();
   const s = rec.state;
@@ -168,7 +174,9 @@ function applyLoadedState(rec: SaveRecord): void {
   if (STATE.config.gameType === 'CAREER_S18') ensureCoachCarousel();
   // Avoid landing mid-live-tick if someone exported during match
   if (STATE.screen === 'MATCH' && !STATE.match) STATE.screen = 'SEASON';
+  relinkRoster();
   migrateCalendar();
+  migrateWindow();
   ensureManagerCareer();
   ensureSeasonalPatch();
   STATE.livePaused = true;

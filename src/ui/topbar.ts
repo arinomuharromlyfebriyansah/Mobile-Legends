@@ -59,7 +59,6 @@ function escapeHtml(str: string): string {
 
 /** Label of the full screen the career is waiting on, for the button that leads back to it. */
 function pendingLabel(screen: Screen): string {
-  if (screen === 'OFFSEASON') return L('Bursa transfer', 'Transfer window');
   if (screen === 'JOB_MARKET') return L('Lowongan pelatih', 'Job market');
   return L('Laporan musim', 'Season report');
 }
@@ -70,8 +69,6 @@ function getScreenContextLabel(): string {
       return L('Setup Karier Baru', 'New Career Setup');
     case 'MATCH':
       return STATE.match?.label || 'Matchday';
-    case 'OFFSEASON':
-      return `S${STATE.seasonNum} · ${L('Bursa transfer', 'Transfer window')}`;
     case 'JOB_MARKET':
       return L('Bursa Lowongan Pelatih', 'Manager Job Market');
     case 'SUMMARY':
@@ -505,16 +502,8 @@ export function renderTopBar(): string {
       <span class="topbar-sep"></span>
       <div class="topbar-date-phase">
         <span class="topbar-phase">${getScreenContextLabel()}</span>
-        ${STATE.screen === 'OFFSEASON' ? dateHtml() : ''}
       </div>
     `;
-
-    if (STATE.screen === 'OFFSEASON' && STATE.offSeason) {
-      rightCta = `<button type="button" class="topbar-cta" data-action="topbar-continue">
-           <span>${L('Lanjut', 'Continue')}</span>
-           ${icon('chevronRight', 15)}
-         </button>`;
-    }
   }
 
   return `

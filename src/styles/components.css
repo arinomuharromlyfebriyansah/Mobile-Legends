@@ -4453,110 +4453,24 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
   color: var(--text-primary);
 }
 
-.off-hero-sub {
-  margin-bottom: 12px;
-}
 
-.off-kpi-row {
-  margin-top: 10px;
-  margin-bottom: 0;
-}
 
-.off-search-input {
-  width: 200px;
-  max-width: 100%;
-}
 
-.off-market-scroll {
-  max-height: 540px;
-  overflow-y: auto;
-  overflow-x: auto;
-  margin: 0 -14px -12px;
-}
 
-.off-player-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-}
 
-.off-club-cell {
-  font-size: var(--fs-small);
-  white-space: nowrap;
-}
 
-.off-club-link {
-  font-size: var(--fs-small);
-}
 
-.off-row-actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  white-space: nowrap;
-}
 
-.off-act-btn {
-  padding: 3px 8px;
-  font-size: var(--fs-micro);
-}
 
-.off-incoming-list {
-  display: flex;
-  flex-direction: column;
-}
 
-.off-offer-row {
-  padding: 9px 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
 
-.off-offer-row:first-child {
-  padding-top: 2px;
-}
 
-.off-offer-row:last-child {
-  border-bottom: none;
-  padding-bottom: 2px;
-}
 
-.off-offer-row.offer-resolved {
-  opacity: 0.6;
-}
 
-.off-offer-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: var(--fs-data);
-}
 
-.off-offer-desc {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  flex-wrap: wrap;
-}
 
-.off-offer-actions {
-  margin-top: 7px;
-}
 
-.off-squad-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-small);
-  white-space: nowrap;
-}
 
-.off-news-log {
-  max-height: 260px;
-}
 
 /* Setup / New Career */
 .setup-save-head {
@@ -4844,7 +4758,6 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 }
 
 @media (max-width: 899px) {
-  .off-search-input,
   .club-jump-select {
     width: 100%;
     max-width: 100%;
@@ -6074,4 +5987,220 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 
 .fan-voices p {
   line-height: 1.5;
+}
+
+.off-kpi-row {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+.off-player-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+/* ===== Transfer talks on the club pages ===== */
+.deal-card {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  max-width: 640px;
+}
+
+.inbox-detail-pane .deal-card,
+.inbox-detail-pane > .deal-actions,
+.inbox-detail-pane > .deal-status {
+  margin: 0 20px 18px;
+}
+
+#modalContent .deal-card {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.deal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.deal-status {
+  margin: 8px 0 0;
+  color: var(--text-primary);
+}
+
+.deal-note,
+.deal-hint {
+  margin: 6px 0 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.deal-card .lbl-sm {
+  margin: 16px 0 8px;
+}
+
+.deal-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: var(--fs-small);
+  color: var(--status-warn);
+}
+
+.deal-sums {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.deal-actions {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.deal-quote {
+  margin: 14px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent-club);
+  color: var(--text-primary);
+}
+
+.deal-quote cite {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.deal-addons {
+  border: 0;
+  margin: 14px 0;
+  padding: 0;
+}
+
+.deal-addons .lbl-sm {
+  margin-bottom: 8px;
+}
+
+.deal-due {
+  border-color: var(--status-warn);
+  color: var(--status-warn);
+}
+
+.deal-blocked {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+/* Payment bar: solid = paid on the day, lighter = instalments, faint = only if a bonus is met */
+.pay-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-bottom: 8px;
+}
+
+.pay-now {
+  fill: var(--accent-club);
+}
+
+.pay-later {
+  fill: var(--accent-club);
+  opacity: 0.5;
+}
+
+.pay-maybe {
+  fill: var(--border-strong);
+}
+
+.pay-schedule,
+.talks-list,
+.window-news {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pay-schedule li {
+  display: grid;
+  grid-template-columns: 190px 1fr auto;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pay-schedule li:first-child,
+.talks-list li:first-child {
+  border-top: 0;
+}
+
+.pay-schedule li.late .pay-when {
+  color: var(--status-loss);
+}
+
+.talks-list li {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.4fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.talks-status {
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.scout-talks {
+  margin-bottom: 14px;
+}
+
+.window-line {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+}
+
+.window-news-head {
+  margin: 16px 0 6px;
+}
+
+.window-news li {
+  padding: 4px 0;
+  font-size: var(--fs-small);
+}
+
+/* Transfer buttons stay in reach while the profile scrolls */
+.drawer-actions {
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: -28px;
+  margin: 14px -20px -28px;
+  padding: 12px 20px 16px;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 768px) {
+  .pay-schedule li,
+  .talks-list li {
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+  }
+
+  .pay-schedule .pay-when,
+  .talks-list .talks-status {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }

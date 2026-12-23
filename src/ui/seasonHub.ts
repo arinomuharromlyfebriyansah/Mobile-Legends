@@ -17,9 +17,11 @@ import type {
 } from '../types';
 import { knockoutOn, nextKnockoutDay } from '../engine/knockout';
 import { getInternationalEventInfo } from '../engine/mdlLeague';
-import { dateParts, formatDate, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
-import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, todayUserMatch } from '../engine/seasonFlow';
+import { payments } from '../engine/payments';
+import { dateParts, formatDate, fromAbsDay, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
+import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, betweenSeasons, todayUserMatch } from '../engine/seasonFlow';
 import { renderKnockoutTab, skipButton } from './knockoutView';
+import { dealButton, renderLetterActions, renderScoutingTalks, renderWindowTile } from './transferView';
 import { renderCoachesTab } from './coachCarouselView';
 import { renderChatTab } from './playerChatView';
 import { getLang, L, t } from '../core/i18n';
@@ -120,7 +122,6 @@ import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
 import { handleFinanceTableSort, openRenewContractModal, renderFinancesTab } from './financesView';
 import { icon, stripEmoji } from './icons';
 import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal } from './modals';
-import { handleOffSeasonTableSort } from './offSeasonView';
 import { renderFMShell } from './sidebar';
 
 type SquadSubTabId = 'STARTERS' | 'SUBS' | 'ACADEMY' | 'CONTRACTS';
@@ -244,10 +245,6 @@ export function initOverviewBindings(): void {
       }
       if (tableId === 'board_history') {
         handleBoardHistorySort(col, defDir);
-        return;
-      }
-      if (tableId === 'offseason_market') {
-        handleOffSeasonTableSort(col, defDir);
         return;
       }
       tableSorts[tableId] = nextSortState(tableSorts[tableId], col, defDir);
@@ -537,6 +534,8 @@ export function renderGameplanEditor(compact = false, activePhase: GamePhase | n
 
 /** Latest training notes, newest first. They exist in Indonesian only. */
 function trainingDiary(max: number): { day: number; note: string; sess: TrainSessionId[] }[] {
+  // The notes of the finished season carry its day numbers, not the new one's
+  if (betweenSeasons()) return [];
   if (getLang() !== 'id') return [];
   return Object.entries(STATE.dayLog)
     .map(([d, log]) => ({ day: Number(d), note: log.note ?? '', sess: log.sess ?? [] }))
@@ -613,7 +612,10 @@ function dayEvent(d: number): string {
   const intl = cal.intlDays.indexOf(d);
   if (po >= 0) return `Playoff: ${PLAYOFF_ROUND_NAMES[po + 1]}`;
   if (intl >= 0) return `${getInternationalEventInfo(STATE.seasonNum || 18).eventShort}: ${INTL_ROUND_NAMES()[intl + 1]}`;
-  if (d === cal.rosterLock) return L('Bursa ditutup', 'Window closes');
+  const os = STATE.offSeason;
+  if (d === (os ? STATE.calDay - os.day + os.maxDays : cal.rosterLock)) return L('Bursa ditutup', 'Window closes');
+  const due = STATE.finances ? payments().filter((x) => fromAbsDay(STATE.seasonNum || 18, x.date) === d) : [];
+  if (due.length && !getRoundForDay(d)) return due[0].dir === 'PAY' ? L(`Bayar cicilan ${due[0].playerName}`, `Pay for ${due[0].playerName}`) : L(`Terima cicilan ${due[0].playerName}`, `Paid for ${due[0].playerName}`);
   const r = getRoundForDay(d);
   return r ? L(`${r.matches.length} laga MPL ID`, `${r.matches.length} MPL ID series`) : '';
 }
@@ -685,7 +687,7 @@ export function renderCalendarTab(): string {
           const koOpp = ko?.user ? (ko.user.a.isUser ? ko.user.b : ko.user.a) : null;
           const um = league ? { opp: league.opp } : koOpp ? { opp: koOpp } : null;
           const event = dayEvent(d);
-          const off = d < 0 || seasonOver() || Boolean(STATE.offSeason || STATE.jobMarket);
+          const off = d < 0 || seasonOver() || betweenSeasons();
           const [am, pm] = getDayPlan(d);
           const log = STATE.dayLog[d];
           const dName = getLang() === 'id' ? DAY_SHORT_ID[dow] : DAY_SHORT_EN[dow];
@@ -1567,17 +1569,7 @@ export function renderScoutingTab(): string {
       align: 'right',
       render: (p) => {
         const owned = STATE.roster.some((r) => r && r.id === p.id);
-        const canSign = !owned && (p.tier === 'LFT' || p.transferListed);
-        const windowLocked =
-          STATE.screen === 'SEASON' &&
-          !registrationOpen() &&
-          !(STATE.roster.length < 5 && p.tier === 'LFT');
-        const rosterFull = STATE.roster.length >= 8;
-        const lockReason = windowLocked
-          ? L('Bursa transfer sudah ditutup dan dibuka lagi setelah musim berakhir', 'The transfer window is closed until the season is over')
-          : rosterFull
-            ? L('Skuad penuh (8/8). Turunkan satu cadangan ke akademi lebih dulu', 'First team full (8/8) — demote a sub to Academy first')
-            : '';
+        const emergency = !registrationOpen() && STATE.roster.length < 5 && p.tier === 'LFT';
         return `
           <div class="dt-actions">
             <button type="button" class="btn-icon dt-icon-btn" data-action="scout-open-player" data-player-id="${p.id}" title="${L('Inspeksi Pemain', 'Inspect Player')}" aria-label="${L('Inspeksi', 'Inspect')} ${p.baseName}">${icon('barChart', 13)}</button>
@@ -1585,15 +1577,9 @@ export function renderScoutingTab(): string {
             ${
               owned
                 ? `<span class="dt-owned-lbl">${L('Milikmu', 'Owned')}</span>`
-                : canSign
-                  ? `<button
-                      type="button"
-                      class="btn-sm dt-act-btn"
-                      data-action="scout-sign"
-                      data-player-id="${p.id}"
-                      ${lockReason ? `disabled title="${lockReason}"` : ''}
-                    >${lockReason ? `${icon('lock', 11)} ${L('Terkunci', 'Locked')}` : L('Rekrut', 'Sign')}</button>`
-                  : ''
+                : emergency
+                  ? `<button type="button" class="btn-sm dt-act-btn" data-action="scout-sign" data-player-id="${p.id}">${L('Rekrut', 'Sign')}</button>`
+                  : dealButton(p)
             }
           </div>
         `;
@@ -1668,6 +1654,8 @@ export function renderScoutingTab(): string {
             : ''
         }
       </div>
+
+      ${renderScoutingTalks()}
 
       ${renderScoutAssignmentBar()}
 
@@ -1892,8 +1880,9 @@ export function renderInboxTab(): string {
               </header>
               <div class="inbox-detail-body">${stripEmoji(L(activeMsg.bodyId, activeMsg.bodyEn))}</div>
               ${activeMsg.chips?.length && getLang() === 'id' ? `<ul class="inbox-chips" aria-label="Data terkait">${activeMsg.chips.map((c) => `<li class="num">${c}</li>`).join('')}</ul>` : ''}
+              ${renderLetterActions(activeMsg)}
               ${
-                ctxLink
+                ctxLink && !activeMsg.dealId && !activeMsg.loanPlayerId
                   ? `
                 <footer class="inbox-detail-footer">
                   <button type="button" class="btn-sm" data-action="nav-tab" data-tab="${ctxLink.tab}">
@@ -2332,7 +2321,7 @@ function renderOverviewDashboard(
 ): string {
   const isCareer = STATE.config.gameType === 'CAREER_S18';
   const todayMatch = todayUserMatch();
-  const nextMatch = STATE.offSeason || STATE.jobMarket || STATE.summary ? null : nextUserFixture();
+  const nextMatch = betweenSeasons() || STATE.summary ? null : nextUserFixture();
   const uTeam = STATE.teams.find((x) => x.isUser);
   const starters = STATE.roster.slice(0, 5).filter((p): p is Player => p !== null);
   const avgStam = Math.round(starters.reduce((a, p) => a + (p.stamina ?? 90), 0) / Math.max(1, starters.length));
@@ -2797,7 +2786,7 @@ function renderOverviewDashboard(
   return `
     <div class="tile-grid">
       ${renderPreSeasonCupTile()}
-      ${nextMatchTile}
+      ${betweenSeasons() && STATE.offSeason ? renderWindowTile('l') : `${renderWindowTile('full')}${nextMatchTile}`}
       ${standingsTile}
       ${formTile}
       ${inboxTile}

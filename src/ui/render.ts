@@ -6,7 +6,6 @@ import { renderJobMarketScreen } from './boardView';
 import { drawLandOfDawnMinimap } from './components/minimap2d';
 import { renderMatch, revealPausePrompt } from './matchView';
 import { closeDrawer } from './modals';
-import { renderOffSeasonScreen } from './offSeasonView';
 import { renderSummary } from './postseason';
 import { renderSeason } from './seasonHub';
 import { renderDraft, renderSetup } from './setupDraft';
@@ -109,6 +108,5 @@ function renderScreen(): void {
       revealPausePrompt();
     }
   } else if (STATE.screen === 'SUMMARY') app.innerHTML = renderSummary();
-  else if (STATE.screen === 'OFFSEASON') app.innerHTML = renderOffSeasonScreen();
   else if (STATE.screen === 'JOB_MARKET') app.innerHTML = renderJobMarketScreen();
 }

@@ -78,7 +78,6 @@ import {
   continueToNextSeason,
   demoteToAcademy,
   enterOffSeasonWindow,
-  finishOffSeasonAndStartSeason,
   launchSeason,
   openManagerJobMarket,
   openPreMatchForRegular,
@@ -90,21 +89,6 @@ import {
   startCareerS18,
   swapStarterWithSub
 } from './engine/season';
-import {
-  acceptIncomingOffer,
-  advanceOffSeasonDay,
-  cancelTransferNegotiation,
-  counterIncomingOffer,
-  rejectIncomingOffer,
-  returnLoanPlayer,
-  setOffSeasonFilter,
-  startTransferNegotiation,
-  submitClubOffer,
-  submitContractOffer,
-  submitLoanOffer,
-  triggerLoanBuyout,
-  triggerReleaseClause
-} from './engine/transferEngine';
 import { initBoardBindings } from './ui/boardView';
 import { initStaffBindings } from './ui/staffView';
 import { initInstructionBindings } from './ui/instructionsView';
@@ -126,12 +110,7 @@ import {
   openWorldPlayerModal,
   resetCareerData
 } from './ui/modals';
-import {
-  initOffSeasonBindings,
-  submitClubOfferFromForm,
-  submitContractOfferFromForm,
-  submitLoanOfferFromForm
-} from './ui/offSeasonView';
+import { initTransferBindings } from './ui/transferView';
 import { initKnockoutBindings } from './ui/knockoutView';
 import { initPostseasonBindings } from './ui/postseason';
 import { confirmReset, render, toggleLang } from './ui/render';
@@ -164,7 +143,6 @@ const globalBindings = {
   copyShareCard,
   startCareerS18,
   enterOffSeasonWindow,
-  finishOffSeasonAndStartSeason,
   openManagerJobMarket,
   acceptManagerJob,
   continueToNextSeason,
@@ -173,22 +151,6 @@ const globalBindings = {
   signWorldPlayer,
   openRenewContractModal,
   confirmRenewContractForm,
-  startTransferNegotiation,
-  cancelTransferNegotiation,
-  submitClubOffer,
-  submitClubOfferFromForm,
-  triggerReleaseClause,
-  submitContractOffer,
-  submitContractOfferFromForm,
-  submitLoanOffer,
-  submitLoanOfferFromForm,
-  triggerLoanBuyout,
-  returnLoanPlayer,
-  advanceOffSeasonDay,
-  acceptIncomingOffer,
-  counterIncomingOffer,
-  rejectIncomingOffer,
-  setOffSeasonFilter,
   startDraft,
   saveToSlot,
   loadFromSlot,
@@ -279,7 +241,7 @@ initPostseasonBindings();
 initKnockoutBindings();
 initDraftBindings();
 initMatchBindings();
-initOffSeasonBindings();
+initTransferBindings();
 initSetupBindings();
 initClubInfoBindings();
 initCoachCarouselBindings();

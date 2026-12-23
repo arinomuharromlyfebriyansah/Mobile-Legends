@@ -1,4 +1,5 @@
 import { getLang, L } from '../core/i18n';
+import { renderWindowNews } from './transferView';
 import { requestRender, STATE } from '../core/state';
 import { fmtDay } from '../engine/calendar';
 import { answerPress, ensureMedia, fanMoodLabel, mediaRelLabel, skipPressConference } from '../engine/media';
@@ -133,6 +134,7 @@ export function renderMediaTab(): string {
         ${moodTile}
         ${pressTile}
         ${voicesTile}
+        ${renderWindowNews()}
         ${newsTile}
       </div>
     </section>

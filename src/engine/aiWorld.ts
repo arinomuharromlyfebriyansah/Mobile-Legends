@@ -10,7 +10,9 @@ import { coachRep, getClubHeadCoach } from './coachCarousel';
 import { calcExpectedWageJt, calcMarketValueJt, fmtJt } from './financeEngine';
 import { applyChemDelta } from './lockerRoom';
 import { styleBonusFor } from './team';
-import { addTransferNews } from './transferEngine';
+import { activeDeals } from './deals';
+import { collectSellOn } from './payments';
+import { addTransferNews, clubMoves, moveLimits } from './transferEngine';
 
 /**
  * Living AI world (in addition to aiClubs.ts dynamics):
@@ -21,7 +23,7 @@ import { addTransferNews } from './transferEngine';
  */
 
 const MIN_SQUAD = 6;
-const MAX_SQUAD = 9;
+export const MAX_SQUAD = 9;
 const SLUMP_FORM = 6.4;
 const MAX_CALLUPS = 2;
 const COUNTER: Record<TacticalStyle, TacticalStyle | null> = {
@@ -107,11 +109,11 @@ function newsLine(idTxt: string, enTxt: string): void {
  * Make sure every AI club can field a natural player in every role and has a bench.
  * Run when a new season is launched (after the off-season market and retirements).
  */
-export function ensureAiSquads(): number {
+export function ensureAiSquads(only?: string): number {
   if (!isCareer()) return 0;
   let moves = 0;
   const minSquad = (STATE.seasonNum || 18) > 18 ? MIN_SQUAD : 5; // keep the real S18 rosters untouched
-  aiOrgIds().forEach((orgId) => {
+  (only ? [only] : aiOrgIds()).forEach((orgId) => {
     const club = getS18ClubProfile(orgId);
     const sign = (role: Role, why: string): boolean => {
       const squad = mplOf(orgId);
@@ -320,6 +322,10 @@ export function recordAiPlayerGame(p: Player | null | undefined, rating: number 
 
 /** Last league position of a club (from the standings still held during the off-season). */
 export function clubLastRank(orgId: string): number {
+  // Before the first match only reputation says who is strong
+  if (!(STATE.teams || []).some((x) => x.wins + x.losses > 0)) {
+    return [...S18_CLUBS].sort((a, b) => b.prestige - a.prestige).findIndex((c) => c.orgId === orgId) + 1 || 5;
+  }
   const sorted = [...(STATE.teams || [])].sort((a, b) => b.wins - a.wins || b.gameW - b.gameL - (a.gameW - a.gameL));
   const idx = sorted.findIndex((t) => (t.isUser ? STATE.config.franchiseId : t.id) === orgId);
   return idx >= 0 ? idx + 1 : 5;
@@ -330,61 +336,53 @@ export function clubAppeal(orgId: string): number {
   return getS18ClubProfile(orgId).prestige + (5 - clubLastRank(orgId)) * 1.5;
 }
 
-const windowMoves = new Map<string, { bought: Set<string>; sold: Set<string> }>();
-
 /**
- * One off-season day of AI clubs buying established players from other AI clubs.
- * A buyer targets a clear upgrade (+3 OVR) in a role; the seller lets him go more easily
- * when it has cover, and the player only moves to a club he finds at least as appealing
- * (ambitious players chase recent success). Squads are topped up at season launch.
+ * One AI club buying an established player from another AI club. The buyer targets a clear upgrade
+ * (+3 OVR) in a role; the seller lets him go more easily when it has cover, and the player only
+ * moves to a club he finds at least as appealing (ambitious players chase recent success).
+ * Squads are topped up at season launch.
  */
-export function runAiInterClubMoves(dayNum: number): void {
-  if (!isCareer() || !STATE.offSeason) return;
-  const key = String(STATE.offSeason.toSeason);
-  if (!windowMoves.has(key)) windowMoves.set(key, { bought: new Set(), sold: new Set() });
-  const w = windowMoves.get(key)!;
+export function tryInterClubMove(buyerId: string): boolean {
+  if (!isCareer() || !STATE.offSeason || mplOf(buyerId).length >= MAX_SQUAD) return false;
   const rng = STATE.rng;
-  const owned = userOwnedIds();
-  const clubs = aiOrgIds().sort(() => rng() - 0.5);
-  clubs.forEach((buyerId) => {
-    if (w.bought.has(buyerId) || rng() > 0.3) return;
-    const buyerAppeal = clubAppeal(buyerId);
-    const starters = getClubRosterFromWorld(STATE.worldPlayers, buyerId).slice(0, 5);
-    const foreignOk = mplOf(buyerId).filter(isForeign).length < 3;
-    let best: { p: Player; gain: number; sellerId: string } | null = null;
-    starters.forEach((s) => {
-      STATE.worldPlayers.forEach((p) => {
-        if (p.tier !== 'MPL' || p.role !== s.role || owned.has(p.id)) return;
-        const sellerId = p.clubId ?? '';
-        if (sellerId === buyerId || sellerId === STATE.config.franchiseId || w.sold.has(sellerId)) return;
-        if (!foreignOk && isForeign(p)) return;
-        if ((p.age ?? 22) > 28) return;
-        const gain = p.rating - s.rating;
-        if (gain < 3) return;
-        if (!best || gain > best.gain) best = { p, gain, sellerId };
-      });
+  const taken = new Set([...userOwnedIds(), ...activeDeals().map((d) => d.playerId)]);
+  const buyerAppeal = clubAppeal(buyerId);
+  const starters = getClubRosterFromWorld(STATE.worldPlayers, buyerId).slice(0, 5);
+  const foreignOk = mplOf(buyerId).filter(isForeign).length < 3;
+  let best: { p: Player; gain: number; sellerId: string } | null = null;
+  starters.forEach((s) => {
+    STATE.worldPlayers.forEach((p) => {
+      if (p.tier !== 'MPL' || p.role !== s.role || taken.has(p.id)) return;
+      const sellerId = p.clubId ?? '';
+      if (sellerId === buyerId || sellerId === STATE.config.franchiseId || clubMoves(sellerId).out >= moveLimits(sellerId).out) return;
+      if (!foreignOk && isForeign(p)) return;
+      if ((p.age ?? 22) > 28) return;
+      const gain = p.rating - s.rating;
+      if (gain < 3) return;
+      if (!best || gain > best.gain) best = { p, gain, sellerId };
     });
-    if (!best) return;
-    const { p, sellerId } = best as { p: Player; gain: number; sellerId: string };
-    // Player willingness: only to an equally/more appealing club; ambition amplifies the pull of success
-    const appealGap = buyerAppeal - clubAppeal(sellerId);
-    const willing = appealGap >= -2 + ((p.ambition ?? 5) >= 8 ? -2 : 0) || (p.contract?.seasonsLeft ?? 2) <= 1;
-    if (!willing) return;
-    // Seller: easier with cover in that role, or when the player is about to expire
-    const cover = mplOf(sellerId).some((x) => x.id !== p.id && x.role === p.role && x.rating >= p.rating - 6);
-    const sellProb = (cover ? 0.55 : 0.2) + ((p.contract?.seasonsLeft ?? 2) <= 1 ? 0.25 : 0) + clamp(appealGap * 0.02, -0.1, 0.15);
-    if (rng() > sellProb) return;
-    const fromName = getS18ClubProfile(sellerId).name;
-    const buyer = getS18ClubProfile(buyerId);
-    const fee = calcMarketValueJt(p);
-    assignToAiClub(p, buyerId, 'STARTER');
-    w.bought.add(buyerId);
-    w.sold.add(sellerId);
-    addTransferNews(
-      'OFFICIAL',
-      `💸 TRANSFER ANTAR-KLUB: ${buyer.name} merekrut ${p.baseName} (${p.role}, OVR ${p.rating}) dari ${fromName} (${fmtJt(fee)}).`,
-      `💸 INTER-CLUB TRANSFER: ${buyer.name} sign ${p.baseName} (${p.role}, OVR ${p.rating}) from ${fromName} (${fmtJt(fee)}).`
-    );
-    void dayNum;
   });
+  if (!best) return false;
+  const { p, sellerId } = best as { p: Player; gain: number; sellerId: string };
+  // Player willingness: only to an equally/more appealing club; ambition amplifies the pull of success
+  const appealGap = buyerAppeal - clubAppeal(sellerId);
+  const willing = appealGap >= -2 + ((p.ambition ?? 5) >= 8 ? -2 : 0) || (p.contract?.seasonsLeft ?? 2) <= 1;
+  if (!willing) return false;
+  // Seller: easier with cover in that role, or when the player is about to expire
+  const cover = mplOf(sellerId).some((x) => x.id !== p.id && x.role === p.role && x.rating >= p.rating - 6);
+  const sellProb = (cover ? 0.55 : 0.2) + ((p.contract?.seasonsLeft ?? 2) <= 1 ? 0.25 : 0) + clamp(appealGap * 0.02, -0.1, 0.15);
+  if (rng() > sellProb) return false;
+  const fromName = getS18ClubProfile(sellerId).name;
+  const buyer = getS18ClubProfile(buyerId);
+  const fee = calcMarketValueJt(p);
+  collectSellOn(p, fee);
+  assignToAiClub(p, buyerId, 'STARTER');
+  clubMoves(buyerId).in++;
+  clubMoves(sellerId).out++;
+  addTransferNews(
+    'OFFICIAL',
+    `${buyer.name} merekrut ${p.baseName} (${p.role}, OVR ${p.rating}) dari ${fromName}, ${fmtJt(fee)}.`,
+    `${buyer.name} sign ${p.baseName} (${p.role}, OVR ${p.rating}) from ${fromName}, ${fmtJt(fee)}.`
+  );
+  return true;
 }

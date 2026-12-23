@@ -1,38 +1,25 @@
-import type {
-  IncomingTransferOffer,
-  OffSeasonState,
-  Player,
-  RivalBidOffer,
-  Role,
-  SquadRoleType,
-  TransferNegotiationState,
-  TransferNewsItem
-} from '../types';
-import { formatDate, getSeasonCalendar } from './seasonCalendar';
-import { sendLetter } from './inboxVoice';
+import type { OffSeasonState, Player, Role, SquadRoleType, TransferNewsItem } from '../types';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
-import { getClubRosterFromWorld } from '../data/activeDatabase';
-import { clubLastRank, runAiInterClubMoves } from './aiWorld';
-import { scoutTick } from './scouting';
+import { getClubRosterFromWorld, MDL_CLUBS } from '../data/activeDatabase';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
 import { ROLES } from '../data/rosters';
-import {
-  calcExpectedWageJt,
-  calcMarketValueJt,
-  ensureClubFinances,
-  fmtJt,
-  recordFinanceEntry
-} from './financeEngine';
-import { recordTransferFeeInCareer } from './boardEngine';
-import { adjustChemistry, pushInboxMessage } from './lockerRoom';
-import { validateRosterAddImportQuota } from './ovr';
-import { addMorale, initPlayerDyn } from './team';
+import { clubLastRank, MAX_SQUAD, tryInterClubMove } from './aiWorld';
+import { activeDeals, closeAllDeals, maybeReceiveBid, tickDeals } from './deals';
+import { calcExpectedWageJt, calcMarketValueJt, ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
+import { sendLetter } from './inboxVoice';
+import { collectSellOn, processPayments } from './payments';
+import { scoutTick } from './scouting';
+import { formatDate, getSeasonCalendar } from './seasonCalendar';
 import { staffDailyTick } from './staff';
 
+/**
+ * The transfer window: when it opens and closes, what the AI clubs do in it, and its news.
+ * The user's own talks live in deals.ts, prices in dealTerms.ts, later payments in payments.ts.
+ */
+
 let newsSeq = 1;
-let offerSeq = 1;
 
 export function addTransferNews(
   kind: TransferNewsItem['kind'],
@@ -73,10 +60,22 @@ export function getPlayerReleaseClauseJt(p: Player): number {
   return Math.round(calcMarketValueJt(p) * 1.85);
 }
 
-function getClubNameById(clubId: string | undefined, fallback = 'Club'): string {
+export function getClubNameById(clubId: string | undefined, fallback = 'Club'): string {
   if (!clubId || clubId === 'LFT') return 'Free Agent (LFT)';
   const c = S18_CLUBS.find((x) => x.orgId === clubId);
   return c ? c.name : fallback;
+}
+
+/** How many players an AI club may sign and lose in one window. Winning teams hold on to their squad. */
+export function moveLimits(orgId: string): { in: number; out: number } {
+  const rank = clubLastRank(orgId);
+  if (rank <= 2) return { in: 1, out: 1 };
+  return rank >= 7 ? { in: 3, out: 3 } : { in: 2, out: 2 };
+}
+
+export function clubMoves(orgId: string): { in: number; out: number } {
+  const os = STATE.offSeason;
+  return os ? (os.clubMoves[orgId] ??= { in: 0, out: 0 }) : { in: 0, out: 0 };
 }
 
 export function processWorldContractExpiries(): number {
@@ -100,13 +99,15 @@ export function processWorldContractExpiries(): number {
       // Ambitious starters at clubs that finished in the bottom half often test the market
       const ambitiousExit = (p.ambition ?? 5) >= 8 && clubLastRank(p.clubId) >= 6;
       const keepProb = isStarter
-        ? ambitiousExit ? 0.45 : age <= 26 ? 0.85 : 0.6
-        : p.rating >= 83 && age <= 24 ? 0.78 : 0.4;
-      if (STATE.rng() < keepProb) {
+        ? ambitiousExit ? 0.6 : age <= 26 ? 0.9 : 0.7
+        : p.rating >= 83 && age <= 24 ? 0.85 : 0.6;
+      const moves = clubMoves(p.clubId);
+      if (moves.out >= moveLimits(p.clubId).out || STATE.rng() < keepProb) {
         p.contract.seasonsLeft = 2;
         p.contractEnd = (STATE.seasonNum || 19) + 2;
       } else {
         const oldClub = p.orgName;
+        moves.out++;
         p.clubId = 'LFT';
         p.orgId = 'LFT';
         p.orgName = 'Free Agent (LFT)';
@@ -117,8 +118,8 @@ export function processWorldContractExpiries(): number {
         bosmanCount++;
         addTransferNews(
           'BOSMAN',
-          `🆓 Bosman Free Agent: ${p.baseName} (${p.role}, OVR ${p.rating}) habis kontrak dari ${oldClub} — tersedia GRATIS!`,
-          `🆓 Bosman Free Agent: ${p.baseName} (${p.role}, OVR ${p.rating}) expired from ${oldClub} — available FREE!`
+          `${p.baseName} (${p.role}, OVR ${p.rating}) habis kontrak di ${oldClub} dan bebas direkrut.`,
+          `${p.baseName} (${p.role}, OVR ${p.rating}) is out of contract at ${oldClub} and free to sign.`
         );
       }
     }
@@ -128,536 +129,111 @@ export function processWorldContractExpiries(): number {
 
 /** Shortest window: a finalist's season can end after the usual closing date. */
 const MIN_WINDOW_DAYS = 7;
-/** Days on which clubs do business, spread evenly over the window. */
-const MARKET_DAYS = 6;
+/** Scouts keep the workload of six weeks however long the window is. */
+const SCOUT_DAYS = 6;
 
-/** Which market day (1-6) the window has reached. */
-function marketDayAt(os: OffSeasonState, day: number): number {
-  return 1 + Math.floor(((day - 1) * (MARKET_DAYS - 1)) / Math.max(1, os.maxDays - 1));
+function scoutDayAt(os: OffSeasonState, day: number): number {
+  return Math.floor(((day - 1) * (SCOUT_DAYS - 1)) / Math.max(1, os.maxDays - 1));
 }
 
-/** The next window day with transfer business, or null after the last one. */
-export function nextMarketDay(): number | null {
+export function windowDaysLeft(): number {
   const os = STATE.offSeason;
-  if (!os) return null;
-  for (let d = os.day + 1; d <= os.maxDays; d++) if (marketDayAt(os, d) > marketDayAt(os, d - 1)) return d;
-  return null;
+  return os ? os.maxDays - os.day : 0;
+}
+
+/** A release clause protects the club: never cheaper than a normal deal. */
+const CLAUSE_FLOOR = 1.7;
+
+export function raiseClauses(): void {
+  STATE.worldPlayers.forEach((p) => {
+    if (!p.contract || p.contract.isLoan || p.tier === 'LFT') return;
+    p.contract.releaseClauseIDR = Math.max(p.contract.releaseClauseIDR || 0, Math.round((calcMarketValueJt(p) * CLAUSE_FLOOR) / 10) * 10_000_000);
+  });
+}
+
+function newWindow(fromSeason: number, toSeason: number, closes: number, seasonReady: boolean): OffSeasonState {
+  raiseClauses();
+  STATE.calView = Math.floor(STATE.calDay / 7);
+  return {
+    fromSeason,
+    toSeason,
+    day: 1,
+    maxDays: Math.max(1, closes - STATE.calDay + 1),
+    seasonReady,
+    deals: [],
+    newsFeed: [],
+    loanReviews: [],
+    cooldowns: {},
+    clubMoves: {},
+    bidsReceived: 0
+  };
+}
+
+/** The last days of the window a new career starts in. Other clubs already have their squads. */
+export function openFirstWindow(): void {
+  const season = STATE.seasonNum || 18;
+  const closes = getSeasonCalendar(season).rosterLock;
+  if (STATE.config.gameType !== 'CAREER_S18' || STATE.calDay > closes) return;
+  STATE.offSeason = newWindow(season - 1, season, closes, true);
+  announceWindow(closes, 0);
+}
+
+function announceWindow(closes: number, bosmans: number): void {
+  const season = STATE.seasonNum || 18;
+  const fin = ensureClubFinances();
+  const banned = fin.banSeason === season;
+  sendLetter('window_open', {
+    category: 'TRANSFER',
+    facts: { banned, first: Boolean(STATE.offSeason?.seasonReady) },
+    chips: [`Ditutup ${formatDate(season, closes, true)}`, `Anggaran transfer ${fmtJt(fin.transferBudgetJt)}`, bosmans > 0 && `${bosmans} pemain habis kontrak`, banned && 'Dilarang merekrut'],
+    titleEn: `The Season ${season} Transfer Window Is Open`,
+    bodyEn: `It closes on ${formatDate(season, closes, true)}. Find players in Scouting; bids for your own players arrive in this inbox.${banned ? ' The club is banned from signing players.' : ''}`
+  });
 }
 
 /** Opens on the current date (STATE.calDay) and closes at the roster lock of the new season. */
 export function initOffSeasonWindow(fromSeason: number, toSeason: number): OffSeasonState {
   ensureClubFinances();
-
-  // Gather active loan players for Option-to-Buy review
-  const loanReviews: OffSeasonState['loanReviews'] = [];
-  STATE.roster.forEach((p) => {
-    if (p && p.contract?.isLoan) {
-      loanReviews.push({
-        playerId: p.id,
-        playerName: p.baseName,
-        role: p.role,
-        ovr: p.rating,
-        parentClubName: p.contract.parentClubName || getClubNameById(p.contract.parentClubId || undefined, 'Parent Club'),
-        optionToBuyJt: p.contract.optionToBuyIDR ? Math.round(p.contract.optionToBuyIDR / 1_000_000) : 0,
-        resolved: false
-      });
-    }
-  });
-
   const closes = Math.min(-1, Math.max(getSeasonCalendar(toSeason).rosterLock, STATE.calDay + MIN_WINDOW_DAYS - 1));
-  const os: OffSeasonState = {
-    fromSeason,
-    toSeason,
-    day: 1,
-    maxDays: Math.max(1, closes - STATE.calDay + 1),
-    activeNegotiation: null,
-    incomingOffers: [],
-    newsFeed: [],
-    loanReviews,
-    marketFilter: {
-      tier: 'ALL',
-      role: 'ALL',
-      nat: 'ALL',
-      maxAge: 32,
-      query: ''
-    },
-    collapsedPlayerIds: []
-  };
+  const os = newWindow(fromSeason, toSeason, closes, false);
   STATE.offSeason = os;
 
+  STATE.roster.forEach((p) => {
+    if (!p?.contract?.isLoan) return;
+    const optionToBuyJt = p.contract.optionToBuyIDR ? Math.round(p.contract.optionToBuyIDR / 1_000_000) : 0;
+    const parentClubName = p.contract.parentClubName || getClubNameById(p.contract.parentClubId || undefined, 'Parent Club');
+    os.loanReviews.push({ playerId: p.id, playerName: p.baseName, role: p.role, ovr: p.rating, parentClubName, optionToBuyJt, resolved: false });
+  });
+
   const bosmans = processWorldContractExpiries();
-  addTransferNews(
-    'RUMOR',
-    `Bursa transfer Season ${toSeason} dibuka sampai ${formatDate(toSeason, closes, true)}. ${bosmans > 0 ? `${bosmans} pemain habis kontrak dan bebas direkrut.` : 'Semua klub MPL ID mulai mencari pemain.'}`,
-    `The Season ${toSeason} transfer window is open until ${formatDate(toSeason, closes, true)}. ${bosmans > 0 ? `${bosmans} players are out of contract and free to sign.` : 'All MPL ID clubs are looking for players.'}`
-  );
+  announceWindow(closes, bosmans);
+  os.loanReviews.forEach((r) => {
+    sendLetter('loan_end', {
+      category: 'TRANSFER',
+      urgent: true,
+      key: r.playerId,
+      loanPlayerId: r.playerId,
+      facts: { option: r.optionToBuyJt > 0 },
+      slots: { pemain: r.playerName, klub: r.parentClubName },
+      chips: [`${r.role}, OVR ${r.ovr}`, r.optionToBuyJt > 0 && `Opsi beli ${fmtJt(r.optionToBuyJt)}`],
+      titleEn: `Loan Over: ${r.playerName}`,
+      bodyEn: `${r.playerName} is due back at ${r.parentClubName}.${r.optionToBuyJt > 0 ? ` You can buy him for ${fmtJt(r.optionToBuyJt)}.` : ''} Without a decision he returns when the window closes.`
+    });
+  });
 
-  // Check expiring user players
-  const expiringUser = STATE.roster.filter((p): p is Player => Boolean(p && !p.contract?.isLoan && (p.contract?.seasonsLeft ?? 2) <= 1));
-  if (expiringUser.length > 0) {
+  const expiring = STATE.roster.filter((p): p is Player => Boolean(p && !p.contract?.isLoan && (p.contract?.seasonsLeft ?? 2) <= 1));
+  if (expiring.length > 0) {
+    const free = expiring.some((p) => (p.contract?.seasonsLeft ?? 1) === 0);
     sendLetter('contracts_expiring', {
-category: 'TRANSFER', urgent: expiringUser.some((p) => (p.contract?.seasonsLeft ?? 1) === 0),
-facts: { free: expiringUser.some((p) => (p.contract?.seasonsLeft ?? 1) === 0) }, details: expiringUser.map((p) => `${p.baseName}: sisa ${p.contract?.seasonsLeft ?? 0} musim`),
- titleEn: `Squad Contracts Expiring Soon (${expiringUser.length} Players)`,
- bodyEn: `Players with ≤ 1 season remaining: ${expiringUser.map((p) => `${p.baseName} (${p.contract?.seasonsLeft ?? 0} yr)`).join(', ')}. Renew in Finances before they leave on a free Bosman!`
-});
+      category: 'TRANSFER',
+      urgent: free,
+      facts: { free },
+      details: expiring.map((p) => `${p.baseName}: sisa ${p.contract?.seasonsLeft ?? 0} musim`),
+      titleEn: `Contracts Running Out (${expiring.length} Players)`,
+      bodyEn: `One season or less left: ${expiring.map((p) => `${p.baseName} (${p.contract?.seasonsLeft ?? 0})`).join(', ')}. Renew them in Finances.`
+    });
   }
-
-  // Run Day 1 AI market moves & rumors
-  runAutonomousAiMarketDay(1);
   return os;
-}
-
-function rollRivalBiddingWar(p: Player): RivalBidOffer | null {
-  const highDemand = p.rating >= 85 ? 0.55 : p.rating >= 80 || p.isWonderkid ? 0.35 : 0.12;
-  if (STATE.rng() > highDemand) return null;
-  const rivals = S18_CLUBS.filter(
-    (c) => c.orgId !== STATE.config.franchiseId && c.orgId !== p.clubId && c.tier <= 2
-  );
-  if (!rivals.length) return null;
-  const rival = rivals[Math.floor(STATE.rng() * rivals.length)];
-  const expWage = calcExpectedWageJt(p);
-  const rivalWage = Math.round(expWage * (0.98 + STATE.rng() * 0.22));
-  const rolePromise: SquadRoleType = p.rating >= 81 ? 'STARTER' : 'ROTATION';
-
-  addTransferNews(
-    'BIDDING_WAR',
-    `🔥 BIDDING WAR! ${rival.name} ikut menawar ${p.baseName} (gaji ~${fmtJt(rivalWage)}/bln) bersaing dengan ${STATE.config.teamName}!`,
-    `🔥 BIDDING WAR! ${rival.name} enters the race for ${p.baseName} (~${fmtJt(rivalWage)}/mo) against ${STATE.config.teamName}!`
-  );
-  return {
-    clubId: rival.orgId,
-    clubName: rival.name,
-    prestige: rival.prestige,
-    wageJt: rivalWage,
-    rolePromise
-  };
-}
-
-export function startTransferNegotiation(playerId: string, mode: 'PERMANENT' | 'LOAN' = 'PERMANENT'): void {
-  const os = STATE.offSeason;
-  if (!os) return;
-  const p = STATE.worldPlayers.find((x) => x.id === playerId);
-  if (!p) return;
-  if (STATE.roster.some((r) => r && r.id === p.id)) return;
-  if (os.collapsedPlayerIds.includes(playerId)) {
-    if (typeof alert !== 'undefined') {
-      alert(L('Negosiasi dengan klub ini gagal hari ini. Coba lagi pada hari transfer berikutnya.', 'Talks with this club collapsed today. Try again on the next transfer day!'));
-    }
-    return;
-  }
-
-  const isFreeAgent = p.tier === 'LFT';
-  if (mode === 'LOAN' && isFreeAgent) {
-    mode = 'PERMANENT';
-  }
-  if (mode === 'LOAN') {
-    const loanable = p.tier === 'MDL' || p.transferListed || p.contract?.squadRole !== 'STARTER' || p.rating <= 83;
-    if (!loanable) {
-      if (typeof alert !== 'undefined') {
-        alert(L(`${p.orgName} tidak mau meminjamkan ${p.baseName}. Ajukan pembelian permanen.`, `${p.orgName} refuses to loan out their key starter (${p.baseName}). Make a permanent bid!`));
-      }
-      return;
-    }
-  }
-
-  const mv = calcMarketValueJt(p);
-  const ask = isFreeAgent ? 0 : calcClubAskingPriceJt(p, STATE.config.franchiseId);
-  const clause = isFreeAgent ? 0 : getPlayerReleaseClauseJt(p);
-  const expWage = calcExpectedWageJt(p);
-
-  const neg: TransferNegotiationState = {
-    playerId: p.id,
-    playerName: p.baseName,
-    mode,
-    stage: mode === 'LOAN' ? 'LOAN_TERMS' : isFreeAgent ? 'CONTRACT' : 'CLUB',
-    sellingClubId: p.clubId || 'LFT',
-    sellingClubName: p.orgName,
-    isFreeAgent,
-    marketValueJt: mv,
-    askingPriceJt: ask,
-    releaseClauseJt: clause,
-    expectedWageJt: expWage,
-    round: 1,
-    cashOfferJt: isFreeAgent ? 0 : Math.round(ask * 0.9),
-    swapPlayerId: null,
-    wageOfferJt: Math.round(expWage * 1.05),
-    seasonsOffer: 2,
-    signingBonusJt: Math.round(expWage * 1.0),
-    rolePromise: p.rating >= 82 ? 'STARTER' : 'ROTATION',
-    loanFeeJt: Math.max(50, Math.round(mv * 0.16)),
-    wageSplitPct: 75,
-    optionToBuyJt: Math.round(mv * 1.1),
-    rivalBid: isFreeAgent ? rollRivalBiddingWar(p) : null,
-    statusMsgId:
-      mode === 'LOAN'
-        ? `Ajukan syarat peminjaman 1 musim untuk ${p.baseName} ke ${p.orgName}.`
-        : isFreeAgent
-          ? `${p.baseName} adalah Free Agent (Rp 0 biaya transfer). Langsung negosiasi kontrak personal!`
-          : `Tahap 1: Negosiasi biaya transfer dengan ${p.orgName} (Estimasi pasar: ${fmtJt(mv)}).`,
-    statusMsgEn:
-      mode === 'LOAN'
-        ? `Propose 1-season loan terms for ${p.baseName} to ${p.orgName}.`
-        : isFreeAgent
-          ? `${p.baseName} is a Free Agent (Rp 0 fee). Proceed directly to contract talks!`
-          : `Stage 1: Negotiate club fee with ${p.orgName} (Est. market value: ${fmtJt(mv)}).`
-  };
-
-  os.activeNegotiation = neg;
-  requestRender();
-}
-
-export function cancelTransferNegotiation(): void {
-  if (STATE.offSeason) STATE.offSeason.activeNegotiation = null;
-  requestRender();
-}
-
-export function submitClubOffer(cashJt: number, swapPlayerId: string | null): void {
-  const os = STATE.offSeason;
-  const neg = os?.activeNegotiation;
-  if (!os || !neg || neg.stage !== 'CLUB') return;
-  const fin = ensureClubFinances();
-  const cash = Math.max(0, Math.round(cashJt));
-
-  if (cash > fin.transferBudgetJt) {
-    neg.statusMsgId = `❌ Tawaran tunai (${fmtJt(cash)}) melebihi sisa Transfer Budget (${fmtJt(fin.transferBudgetJt)})!`;
-    neg.statusMsgEn = `❌ Cash offer (${fmtJt(cash)}) exceeds remaining Transfer Budget (${fmtJt(fin.transferBudgetJt)})!`;
-    requestRender();
-    return;
-  }
-
-  let swapVal = 0;
-  let swapName = '';
-  if (swapPlayerId) {
-    const sp = STATE.roster.find((r) => r && r.id === swapPlayerId);
-    if (sp) {
-      swapVal = Math.round(calcMarketValueJt(sp) * 0.85);
-      swapName = sp.baseName;
-    }
-  }
-
-  neg.cashOfferJt = cash;
-  neg.swapPlayerId = swapPlayerId || null;
-  const effectiveOffer = cash + swapVal;
-  const ratio = effectiveOffer / Math.max(1, neg.askingPriceJt);
-
-  if (ratio >= 0.97) {
-    const targetP = STATE.worldPlayers.find((x) => x.id === neg.playerId);
-    neg.stage = 'CONTRACT';
-    neg.rivalBid = targetP ? rollRivalBiddingWar(targetP) : null;
-    neg.statusMsgId = `✅ ${neg.sellingClubName} MENERIMA tawaran (${fmtJt(cash)}${swapName ? ` + ${swapName}` : ''})! Lanjut ke Tahap 2: Kontrak Pemain.`;
-    neg.statusMsgEn = `✅ ${neg.sellingClubName} ACCEPTED the offer (${fmtJt(cash)}${swapName ? ` + ${swapName}` : ''})! Proceed to Stage 2: Player Contract.`;
-  } else if (neg.round < 3 && ratio >= 0.68) {
-    neg.round++;
-    neg.askingPriceJt = Math.max(80, Math.min(neg.askingPriceJt - 10, Math.round((neg.askingPriceJt * 0.94) / 10) * 10));
-    neg.statusMsgId = `💬 COUNTER-OFFER (Ronde ${neg.round}/3): ${neg.sellingClubName} meminta total nilai minimal ${fmtJt(neg.askingPriceJt)} (Tunai / + Pemain Tukar).`;
-    neg.statusMsgEn = `💬 COUNTER-OFFER (Round ${neg.round}/3): ${neg.sellingClubName} demands a package worth at least ${fmtJt(neg.askingPriceJt)}.`;
-  } else {
-    neg.stage = 'FAILED';
-    os.collapsedPlayerIds.push(neg.playerId);
-    neg.statusMsgId = `❌ Negosiasi GAGAL! ${neg.sellingClubName} menutup pembicaraan karena tawaran terlalu rendah / batas 3 ronde habis.`;
-    neg.statusMsgEn = `❌ TALKS COLLAPSED! ${neg.sellingClubName} walked away after low offer / 3-round limit reached.`;
-  }
-  requestRender();
-}
-
-export function triggerReleaseClause(): void {
-  const os = STATE.offSeason;
-  const neg = os?.activeNegotiation;
-  if (!os || !neg || neg.stage !== 'CLUB') return;
-  const fin = ensureClubFinances();
-
-  if (neg.releaseClauseJt > fin.transferBudgetJt) {
-    neg.statusMsgId = `❌ Release Clause (${fmtJt(neg.releaseClauseJt)}) melebihi Transfer Budget (${fmtJt(fin.transferBudgetJt)})!`;
-    neg.statusMsgEn = `❌ Release Clause (${fmtJt(neg.releaseClauseJt)}) exceeds Transfer Budget (${fmtJt(fin.transferBudgetJt)})!`;
-    requestRender();
-    return;
-  }
-
-  const targetP = STATE.worldPlayers.find((x) => x.id === neg.playerId);
-  neg.cashOfferJt = neg.releaseClauseJt;
-  neg.swapPlayerId = null;
-  neg.stage = 'CONTRACT';
-  neg.rivalBid = targetP ? rollRivalBiddingWar(targetP) : null;
-  neg.statusMsgId = `⚡ RELEASE CLAUSE ${fmtJt(neg.releaseClauseJt)} AKTIF! ${neg.sellingClubName} wajib melepas ${neg.playerName} — lanjut negosiasi kontrak!`;
-  neg.statusMsgEn = `⚡ RELEASE CLAUSE ${fmtJt(neg.releaseClauseJt)} TRIGGERED! ${neg.sellingClubName} must accept — proceed to contract talks!`;
-  requestRender();
-}
-
-export function submitContractOffer(
-  wageJt: number,
-  seasons: number,
-  signingBonusJt: number,
-  rolePromise: SquadRoleType
-): void {
-  const os = STATE.offSeason;
-  const neg = os?.activeNegotiation;
-  if (!os || !neg || neg.stage !== 'CONTRACT') return;
-  const p = STATE.worldPlayers.find((x) => x.id === neg.playerId);
-  if (!p) return;
-
-  const fin = ensureClubFinances();
-  const wage = Math.max(10, Math.round(wageJt));
-  const len = clamp(Math.round(seasons), 1, 4);
-  const bonus = Math.max(0, Math.round(signingBonusJt));
-  const totalCash = neg.cashOfferJt + bonus;
-
-  neg.wageOfferJt = wage;
-  neg.seasonsOffer = len;
-  neg.signingBonusJt = bonus;
-  neg.rolePromise = rolePromise;
-
-  if (totalCash > fin.transferBudgetJt) {
-    neg.statusMsgId = `❌ Total dana (${fmtJt(totalCash)}: Fee + Signing Bonus) melebihi Budget (${fmtJt(fin.transferBudgetJt)})!`;
-    neg.statusMsgEn = `❌ Total cash (${fmtJt(totalCash)}: Fee + Signing Bonus) exceeds Budget (${fmtJt(fin.transferBudgetJt)})!`;
-    requestRender();
-    return;
-  }
-
-  // Roster space check (unless swapping 1-for-1)
-  const swapIdx = neg.swapPlayerId ? STATE.roster.findIndex((r) => r && r.id === neg.swapPlayerId) : -1;
-  if (swapIdx < 0 && STATE.roster.length >= 8) {
-    neg.statusMsgId = `❌ Skuad utama penuh (maks 8 pemain). Turunkan cadangan ke MDL atau gunakan Swap Deal!`;
-    neg.statusMsgEn = `❌ First team full (max 8 players). Demote a sub to MDL or include a Swap Player!`;
-    requestRender();
-    return;
-  }
-
-  // Strict Import Quota Check!
-  const quota = validateRosterAddImportQuota(STATE.roster, p, swapIdx >= 0 ? swapIdx : null);
-  if (!quota.ok) {
-    neg.statusMsgId = `❌ ${quota.reason}`;
-    neg.statusMsgEn = `❌ ${quota.reason}`;
-    requestRender();
-    return;
-  }
-
-  // Player Acceptance Evaluation (Prestige vs Ambition, Wage + Bonus, Role Promise, Intl Qual)
-  const expected = Math.max(12, neg.expectedWageJt);
-  const effectiveMonthly = wage + bonus / (len * 6);
-  const wageScore = effectiveMonthly / expected;
-  const ambitionReq = (p.ambition ?? 6) * 8 + 20; // ~52..100
-  const prestigeScore = (fin.prestige - ambitionReq) * 0.008;
-  const intlBonus = STATE.summary?.isDomChamp || STATE.intl ? 0.08 : 0;
-  const roleScore =
-    rolePromise === 'STARTER'
-      ? 0.14
-      : rolePromise === 'ROTATION'
-        ? p.rating >= 84
-          ? -0.14
-          : 0.04
-        : p.rating >= 81
-          ? -0.26
-          : -0.04;
-
-  const userUtility = wageScore + prestigeScore + intlBonus + roleScore;
-
-  // Compare with AI Bidding War rival if present!
-  if (neg.rivalBid) {
-    const rv = neg.rivalBid;
-    const rvRoleScore = rv.rolePromise === 'STARTER' ? 0.14 : 0.04;
-    const rivalUtility = rv.wageJt / expected + (rv.prestige - ambitionReq) * 0.008 + rvRoleScore;
-    if (userUtility < rivalUtility) {
-      // Rival wins the bidding war!
-      neg.stage = 'FAILED';
-      os.collapsedPlayerIds.push(p.id);
-      movePlayerToAiClub(p, rv.clubId, rv.wageJt, rv.rolePromise);
-      addTransferNews(
-        'OFFICIAL',
-        `💔 KALAH BIDDING WAR! ${p.baseName} memilih bergabung dengan ${rv.clubName} (${fmtJt(rv.wageJt)}/bln) ketimbang ${STATE.config.teamName}!`,
-        `💔 LOST BIDDING WAR! ${p.baseName} chose ${rv.clubName} (${fmtJt(rv.wageJt)}/mo) over ${STATE.config.teamName}!`
-      );
-      neg.statusMsgId = `❌ ${p.baseName} menolak tawaranmu dan resmi memilih ${rv.clubName} dalam Bidding War!`;
-      neg.statusMsgEn = `❌ ${p.baseName} rejected your offer and chose ${rv.clubName} in the Bidding War!`;
-      requestRender();
-      return;
-    }
-  }
-
-  if (userUtility < 0.96) {
-    neg.statusMsgId = `💬 ${p.baseName} belum puas dengan tawaran kontrak! Naikkan gaji (ekspektasi ~${fmtJt(expected)}/bln), bonus, atau janjikan peran Starter.`;
-    neg.statusMsgEn = `💬 ${p.baseName} wants better personal terms! Raise wage (~${fmtJt(expected)}/mo expected), bonus, or promise Starter role.`;
-    requestRender();
-    return;
-  }
-
-  // EXECUTE PERMANENT TRANSFER!
-  const oldClubName = p.orgName;
-  const oldClubId = p.clubId || 'LFT';
-  if (totalCash > 0) {
-    recordFinanceEntry(
-      'EXPENSE',
-      totalCash,
-      `Transfer Permanen ${p.baseName} dari ${oldClubName} (Fee ${fmtJt(neg.cashOfferJt)} + Bonus ${fmtJt(bonus)})`,
-      `Permanent Transfer: ${p.baseName} from ${oldClubName} (Fee ${fmtJt(neg.cashOfferJt)} + Bonus ${fmtJt(bonus)})`,
-      true
-    );
-  }
-
-  // Process swap player if included
-  let swapNote = '';
-  if (swapIdx >= 0) {
-    const swapped = STATE.roster[swapIdx];
-    if (swapped) {
-      swapNote = ` (+ ${swapped.baseName} swap)`;
-      STATE.roster.splice(swapIdx, 1);
-      if (oldClubId !== 'LFT' && S18_CLUBS.some((c) => c.orgId === oldClubId)) {
-        const sc = getS18ClubProfile(oldClubId);
-        swapped.clubId = sc.orgId;
-        swapped.orgId = sc.orgId;
-        swapped.orgName = sc.name;
-        swapped.orgShort = sc.short;
-        swapped.tier = 'MPL';
-      } else {
-        swapped.clubId = 'LFT';
-        swapped.orgId = 'LFT';
-        swapped.orgName = 'Free Agent (LFT)';
-        swapped.orgShort = 'LFT';
-        swapped.tier = 'LFT';
-      }
-    }
-  }
-
-  const club = getS18ClubProfile(STATE.config.franchiseId);
-  p.clubId = club.orgId;
-  p.orgId = club.orgId;
-  p.orgName = club.name;
-  p.orgShort = club.short;
-  p.orgColor = club.color;
-  p.tier = 'MPL';
-  p.transferListed = false;
-  p.unhappy = false;
-  p.benchedStreak = 0;
-  p.contract = {
-    wageMonthlyIDR: wage * 1_000_000,
-    seasonsLeft: len,
-    releaseClauseIDR: Math.round(Math.max(neg.marketValueJt, neg.cashOfferJt) * 1.85) * 1_000_000,
-    squadRole: rolePromise,
-    isLoan: false,
-    parentClubId: null,
-    optionToBuyIDR: null
-  };
-  p.salary = wage;
-  p.contractEnd = os.toSeason + len;
-  initPlayerDyn(p);
-  STATE.roster.push(p);
-  adjustChemistry(-6);
-
-  if (p.rating >= 86) fin.fanbase = clamp(fin.fanbase + 2, 40, 100);
-
-  neg.stage = 'DONE';
-  neg.statusMsgId = `🎉 RESMI! ${p.baseName} bergabung dengan ${club.name} (${fmtJt(wage)}/bln, ${len} musim)!`;
-  neg.statusMsgEn = `🎉 OFFICIAL! ${p.baseName} joins ${club.name} (${fmtJt(wage)}/mo, ${len} seasons)!`;
-
-  addTransferNews(
-    'OFFICIAL',
-    `✍️ RESMI: ${club.name} merekrut ${p.baseName} (${p.role}, OVR ${p.rating}) dari ${oldClubName} senilai ${neg.cashOfferJt > 0 ? fmtJt(neg.cashOfferJt) : 'GRATIS (Bosman)'}${swapNote}!`,
-    `✍️ OFFICIAL: ${club.name} signs ${p.baseName} (${p.role}, OVR ${p.rating}) from ${oldClubName} for ${neg.cashOfferJt > 0 ? fmtJt(neg.cashOfferJt) : 'FREE (Bosman)'}${swapNote}!`
-  );
-  if (neg.cashOfferJt > 0) {
-    recordTransferFeeInCareer(neg.cashOfferJt, `${p.baseName} (${oldClubName} → ${club.short}, ${fmtJt(neg.cashOfferJt)})`);
-  }
-  sendLetter('signing', {
-category: 'TRANSFER',
-slots: { pemain: p.baseName, klub: oldClubName }, chips: [`${p.role}, OVR ${p.rating}`, `Biaya ${fmtJt(neg.cashOfferJt)}`, `Gaji ${fmtJt(wage)}/bulan`, `${len} musim`, `Peran: ${rolePromise}`],
- titleEn: `Official Signing: ${p.baseName} (${p.role}, OVR ${p.rating})`,
- bodyEn: `${p.baseName} officially joined from ${oldClubName} (Fee: ${fmtJt(neg.cashOfferJt)}, Wage: ${fmtJt(wage)}/mo, ${len} seasons, Role: ${rolePromise}).`
-});
-  requestRender();
-}
-
-export function submitLoanOffer(loanFeeJt: number, wageSplitPct: number, optionToBuyJt: number): void {
-  const os = STATE.offSeason;
-  const neg = os?.activeNegotiation;
-  if (!os || !neg || neg.stage !== 'LOAN_TERMS') return;
-  const p = STATE.worldPlayers.find((x) => x.id === neg.playerId);
-  if (!p) return;
-
-  const fin = ensureClubFinances();
-  const fee = Math.max(0, Math.round(loanFeeJt));
-  const split = clamp(Math.round(wageSplitPct), 50, 100);
-  const optBuy = Math.max(0, Math.round(optionToBuyJt));
-
-  neg.loanFeeJt = fee;
-  neg.wageSplitPct = split;
-  neg.optionToBuyJt = optBuy;
-
-  if (fee > fin.transferBudgetJt) {
-    neg.statusMsgId = `❌ Biaya Loan (${fmtJt(fee)}) melebihi sisa Budget (${fmtJt(fin.transferBudgetJt)})!`;
-    neg.statusMsgEn = `❌ Loan Fee (${fmtJt(fee)}) exceeds remaining Budget (${fmtJt(fin.transferBudgetJt)})!`;
-    requestRender();
-    return;
-  }
-  if (STATE.roster.length >= 8) {
-    neg.statusMsgId = `❌ Skuad utama penuh (maks 8 pemain).`;
-    neg.statusMsgEn = `❌ First team full (max 8 players).`;
-    requestRender();
-    return;
-  }
-  const quota = validateRosterAddImportQuota(STATE.roster, p, null);
-  if (!quota.ok) {
-    neg.statusMsgId = `❌ ${quota.reason}`;
-    neg.statusMsgEn = `❌ ${quota.reason}`;
-    requestRender();
-    return;
-  }
-
-  const minLoanScore = Math.max(60, Math.round(neg.marketValueJt * 0.14));
-  const offerScore = fee + (split - 50) * 1.4 + (optBuy >= neg.marketValueJt ? 25 : 0);
-  if (offerScore < minLoanScore) {
-    neg.statusMsgId = `💬 ${neg.sellingClubName} menolak syarat loan! Naikkan Loan Fee (saran ≥ ${fmtJt(minLoanScore)}) atau Wage Split %.`;
-    neg.statusMsgEn = `💬 ${neg.sellingClubName} rejected the loan terms! Raise Loan Fee (suggest ≥ ${fmtJt(minLoanScore)}) or Wage Split %.`;
-    requestRender();
-    return;
-  }
-
-  // EXECUTE 1-SEASON LOAN!
-  const parentId = p.clubId || p.orgId;
-  const parentName = p.orgName;
-  const club = getS18ClubProfile(STATE.config.franchiseId);
-
-  if (fee > 0) {
-    recordFinanceEntry(
-      'EXPENSE',
-      fee,
-      `Biaya Pinjaman (Loan) 1 Musim: ${p.baseName} dari ${parentName}`,
-      `1-Season Loan Fee: ${p.baseName} from ${parentName}`,
-      true
-    );
-  }
-
-  const wageMonthly = p.contract?.wageMonthlyIDR ?? calcExpectedWageJt(p) * 1_000_000;
-  p.clubId = club.orgId;
-  p.orgId = club.orgId;
-  p.orgName = club.name;
-  p.orgShort = club.short;
-  p.orgColor = club.color;
-  p.tier = 'MPL';
-  p.contract = {
-    wageMonthlyIDR: wageMonthly,
-    seasonsLeft: 1,
-    releaseClauseIDR: p.contract?.releaseClauseIDR ?? Math.round(neg.marketValueJt * 1.8) * 1_000_000,
-    squadRole: 'ROTATION',
-    isLoan: true,
-    parentClubId: parentId,
-    parentClubName: parentName,
-    wageSplitPct: split,
-    optionToBuyIDR: optBuy > 0 ? optBuy * 1_000_000 : null
-  };
-  initPlayerDyn(p);
-  STATE.roster.push(p);
-  adjustChemistry(-3);
-
-  neg.stage = 'DONE';
-  neg.statusMsgId = `✅ LOAN RESMI! ${p.baseName} dipinjam 1 musim (Wage Split ${split}%${optBuy > 0 ? `, Option-to-Buy ${fmtJt(optBuy)}` : ''})!`;
-  neg.statusMsgEn = `✅ LOAN COMPLETE! ${p.baseName} joins on 1-season loan (${split}% wage split${optBuy > 0 ? `, Option-to-Buy ${fmtJt(optBuy)}` : ''})!`;
-
-  addTransferNews(
-    'LOAN',
-    `🔄 LOAN RESMI: ${club.name} meminjam ${p.baseName} (${p.role}, OVR ${p.rating}) dari ${parentName} (Fee ${fmtJt(fee)}, Split ${split}%${optBuy > 0 ? `, Opsi Beli ${fmtJt(optBuy)}` : ''}).`,
-    `🔄 OFFICIAL LOAN: ${club.name} loans ${p.baseName} (${p.role}, OVR ${p.rating}) from ${parentName} (Fee ${fmtJt(fee)}, ${split}% wage${optBuy > 0 ? `, Option ${fmtJt(optBuy)}` : ''}).`
-  );
-  requestRender();
 }
 
 export function triggerLoanBuyout(playerId: string): void {
@@ -670,7 +246,7 @@ export function triggerLoanBuyout(playerId: string): void {
   const fin = ensureClubFinances();
   if (rev.optionToBuyJt <= 0 || rev.optionToBuyJt > fin.transferBudgetJt) {
     if (typeof alert !== 'undefined') {
-      alert(L(`Budget tidak mencukupi untuk Option-to-Buy (${fmtJt(rev.optionToBuyJt)}).`, `Insufficient budget for Option-to-Buy (${fmtJt(rev.optionToBuyJt)}).`));
+      alert(L(`Anggaran transfer tidak cukup untuk opsi beli (${fmtJt(rev.optionToBuyJt)}).`, `The transfer budget does not cover the option to buy (${fmtJt(rev.optionToBuyJt)}).`));
     }
     return;
   }
@@ -678,7 +254,7 @@ export function triggerLoanBuyout(playerId: string): void {
   recordFinanceEntry(
     'EXPENSE',
     rev.optionToBuyJt,
-    `Aktivasi Option-to-Buy Permanen: ${p.baseName}`,
+    `Opsi beli ${p.baseName}`,
     `Option-to-Buy Permanent Clause: ${p.baseName}`,
     true
   );
@@ -693,8 +269,8 @@ export function triggerLoanBuyout(playerId: string): void {
 
   addTransferNews(
     'OFFICIAL',
-    `💎 OPTION-TO-BUY AKTIF! ${STATE.config.teamName} mempermanenkan ${p.baseName} senilai ${fmtJt(rev.optionToBuyJt)}!`,
-    `💎 OPTION-TO-BUY TRIGGERED! ${STATE.config.teamName} signs ${p.baseName} permanently for ${fmtJt(rev.optionToBuyJt)}!`
+    `${STATE.config.teamName} mempermanenkan ${p.baseName} senilai ${fmtJt(rev.optionToBuyJt)}.`,
+    `${STATE.config.teamName} sign ${p.baseName} permanently for ${fmtJt(rev.optionToBuyJt)}.`
   );
   requestRender();
 }
@@ -737,13 +313,13 @@ export function returnLoanPlayer(playerId: string): void {
   rev.resolved = true;
   addTransferNews(
     'LOAN',
-    `↩️ Masa pinjaman selesai: ${p.baseName} kembali ke ${rev.parentClubName}.`,
-    `↩️ Loan expired: ${p.baseName} returns to ${rev.parentClubName}.`
+    `Masa pinjaman selesai: ${p.baseName} kembali ke ${rev.parentClubName}.`,
+    `Loan over: ${p.baseName} returns to ${rev.parentClubName}.`
   );
   requestRender();
 }
 
-function movePlayerToAiClub(p: Player, clubId: string, wageJt: number, role: SquadRoleType): void {
+export function movePlayerToAiClub(p: Player, clubId: string, wageJt: number, role: SquadRoleType): void {
   const club = getS18ClubProfile(clubId);
   p.clubId = club.orgId;
   p.orgId = club.orgId;
@@ -761,125 +337,109 @@ function movePlayerToAiClub(p: Player, clubId: string, wageJt: number, role: Squ
   p.salary = wageJt;
 }
 
-// ===== AUTONOMOUS AI TRANSFER ENGINE (8 AI CLUBS + INCOMING OFFERS FOR USER PLAYERS) =====
-export function runAutonomousAiMarketDay(dayNum: number): void {
-  const os = STATE.offSeason;
-  if (!os) return;
+// ===== AI CLUBS =====
+
+/** Signings all AI clubs together aim for in a window of this length. */
+function leagueTarget(os: OffSeasonState): number {
+  return clamp(Math.round(5 + os.maxDays * 0.05), 5, 10);
+}
+
+/** Quiet at first, busier on the last days. */
+function dayWeight(os: OffSeasonState, day: number): number {
+  const t = day / os.maxDays;
+  return os.maxDays - day < 3 ? 2 : t < 0.12 ? 0.5 : 1;
+}
+
+function clubNeed(orgId: string): number {
+  const roster = getClubRosterFromWorld(STATE.worldPlayers, orgId);
+  const missing = ROLES.filter((r) => !roster.some((p) => p.role === r)).length;
+  return Math.max(0.2, missing * 2 + Math.max(0, 6 - roster.length) * 0.6 + (clubLastRank(orgId) - 1) * 0.25);
+}
+
+/** A few AI transfers per window, by the clubs that need them most. */
+function runAiMarketDay(os: OffSeasonState): void {
   const rng = STATE.rng;
-  const aiClubs = S18_CLUBS.filter((c) => c.orgId !== STATE.config.franchiseId);
-
-  // Pick 2..3 AI clubs to execute real signings each day
-  const shuffled = [...aiClubs].sort(() => rng() - 0.5).slice(0, 3);
-  shuffled.forEach((club) => {
-    const clubRoster = getClubRosterFromWorld(STATE.worldPlayers, club.orgId);
-    const foreignCount = clubRoster.filter((p) => (p.nationality ?? 'ID') !== 'ID').length;
-    const roleRatings: { role: Role; ovr: number }[] = ROLES.map((r) => {
-      const best = clubRoster.filter((p) => p.role === r).sort((a, b) => b.rating - a.rating)[0];
-      return { role: r, ovr: best?.rating ?? 65 };
-    }).sort((a, b) => a.ovr - b.ovr);
-
-    const weakRole = roleRatings[0];
-    const targetOvr = club.tier === 1 ? 82 : club.tier === 2 ? 78 : 75;
-    if (weakRole.ovr >= targetOvr + 3) return;
-
-    // Look for upgrades in LFT, MDL stars, transfer-listed, or PH/MY imports (respecting 2-import limit!)
-    const userIds = new Set(STATE.roster.filter((x): x is Player => x !== null).map((x) => x.id));
-    const candidates = STATE.worldPlayers
-      .filter((p) => {
-        if (userIds.has(p.id) || p.clubId === club.orgId) return false;
-        if (p.role !== weakRole.role) return false;
-        if ((p.nationality ?? 'ID') !== 'ID' && foreignCount >= 2) return false;
-        if (p.tier === 'LFT' || p.transferListed) return p.rating >= weakRole.ovr;
-        if (p.tier === 'MDL') return p.rating >= Math.max(74, weakRole.ovr - 1) || (p.potential ?? 0) >= 89;
-        if (p.tier === 'IMPORT' && club.tier === 1) return p.rating >= weakRole.ovr + 2;
-        return false;
-      })
-      .sort((a, b) => b.rating - a.rating);
-
-    const pick = candidates[0];
-    if (!pick) return;
-
-    const oldClub = pick.orgName;
-    const fee = pick.tier === 'LFT' ? 0 : calcMarketValueJt(pick);
-    const wage = calcExpectedWageJt(pick);
-    movePlayerToAiClub(pick, club.orgId, wage, 'STARTER');
-    addTransferNews(
-      'OFFICIAL',
-      `✍️ ${club.name} resmi memboyong ${pick.baseName} (${pick.role}, OVR ${pick.rating}) dari ${oldClub}${fee > 0 ? ` (${fmtJt(fee)})` : ' (Free Agent)'}!`,
-      `✍️ ${club.name} signs ${pick.baseName} (${pick.role}, OVR ${pick.rating}) from ${oldClub}${fee > 0 ? ` (${fmtJt(fee)})` : ' (Free Agent)'}!`
-    );
-  });
-
-  // AI clubs also buy established players from each other (engine/aiWorld.ts)
-  runAiInterClubMoves(dayNum);
-
-  // Generate an Incoming Offer from an AI Club to buy one of YOUR players!
-  const shouldBidUser = dayNum === 1 || dayNum === 3 || dayNum === 5 || rng() < 0.45;
-  if (shouldBidUser && STATE.roster.length > 5) {
-    const pendingPlayerIds = new Set(os.incomingOffers.filter((o) => o.status === 'PENDING').map((o) => o.playerId));
-    const sellable = STATE.roster.filter(
-      (p): p is Player => Boolean(p && !p.contract?.isLoan && !pendingPlayerIds.has(p.id))
-    );
-    if (sellable.length > 0) {
-      // Prioritize transfer-listed / unhappy players, else pick a strong star!
-      const prioritized = [...sellable].sort((a, b) => {
-        const sa = (a.transferListed ? 25 : 0) + (a.unhappy ? 20 : 0) + a.rating;
-        const sb = (b.transferListed ? 25 : 0) + (b.unhappy ? 20 : 0) + b.rating;
-        return sb - sa;
-      });
-      const target = prioritized[Math.floor(rng() * Math.min(3, prioritized.length))];
-      const buyer = aiClubs[Math.floor(rng() * aiClubs.length)];
-      const baseVal = calcMarketValueJt(target);
-      const feeJt = Math.max(150, Math.round((baseVal * (0.95 + rng() * 0.35)) / 10) * 10);
-
-      const offer: IncomingTransferOffer = {
-        id: `IN_${os.toSeason}_${dayNum}_${offerSeq++}`,
-        day: dayNum,
-        buyerClubId: buyer.orgId,
-        buyerClubName: buyer.name,
-        buyerPrestige: buyer.prestige,
-        playerId: target.id,
-        playerName: target.baseName,
-        playerRole: target.role,
-        playerOvr: target.rating,
-        isLoan: false,
-        feeJt,
-        countered: false,
-        status: 'PENDING'
-      };
-      os.incomingOffers.unshift(offer);
-      addTransferNews(
-        'RUMOR',
-        `📨 TAWARAN MASUK: ${buyer.name} menawar ${target.baseName} dari ${STATE.config.teamName} sebesar ${fmtJt(feeJt)}!`,
-        `📨 INCOMING BID: ${buyer.name} bids ${fmtJt(feeJt)} for ${STATE.config.teamName}'s ${target.baseName}!`
-      );
-      sendLetter('bid_in', {
-category: 'TRANSFER', urgent: true, key: target.id,
-facts: { mainstay: target.rating >= 84 }, slots: { pemain: target.baseName, klub: buyer.name }, chips: [`Tawaran ${fmtJt(feeJt)}`, `${target.role}, OVR ${target.rating}`],
- titleEn: `Incoming Bid: ${buyer.name} Offers ${fmtJt(feeJt)} for ${target.baseName}`,
- bodyEn: `${buyer.name} submitted an official ${fmtJt(feeJt)} bid for ${target.baseName} (${target.role}, OVR ${target.rating}). Respond (Accept / Counter +20% / Reject) in the Off-Season Transfer Hub!`
-});
+  let total = 0;
+  for (let d = 1; d <= os.maxDays; d++) total += dayWeight(os, d);
+  let expected = (leagueTarget(os) * dayWeight(os, os.day)) / total;
+  while (expected > 0) {
+    if (rng() < expected) {
+      const clubs = S18_CLUBS.map((c) => c.orgId)
+        .filter((id) => id !== STATE.config.franchiseId && clubMoves(id).in < moveLimits(id).in)
+        .map((id) => ({ id, w: rng() * clubNeed(id) }))
+        .sort((a, b) => b.w - a.w)
+        .slice(0, 5);
+      clubs.some(({ id }) => (rng() < 0.45 ? tryInterClubMove(id) || signOutsider(id) : signOutsider(id) || tryInterClubMove(id)));
     }
+    expected -= 1;
   }
 }
 
-/** One day of the window. Clubs do business on market days; other days only let offers settle. */
+/** An AI club strengthens its weakest role from free agents, listed players, the MDL or abroad. */
+function signOutsider(orgId: string): boolean {
+  const club = getS18ClubProfile(orgId);
+  const roster = getClubRosterFromWorld(STATE.worldPlayers, orgId);
+  if (roster.length >= MAX_SQUAD) return false;
+  const foreignCount = roster.filter((p) => (p.nationality ?? 'ID') !== 'ID').length;
+  const weakest = ROLES.map((r: Role) => ({ role: r, ovr: Math.max(65, ...roster.filter((p) => p.role === r).map((p) => p.rating)) })).sort((a, b) => a.ovr - b.ovr)[0];
+  if (weakest.ovr >= (club.tier === 1 ? 82 : club.tier === 2 ? 78 : 75) + 3) return false;
+
+  const taken = new Set([...STATE.roster.map((x) => x?.id), ...activeDeals().map((d) => d.playerId)]);
+  // Academies of other MPL clubs are not a shop
+  const affiliated = new Set(MDL_CLUBS.filter((m) => m.parentOrgId && m.parentOrgId !== orgId).map((m) => m.id));
+  const pick = STATE.worldPlayers
+    .filter((p) => {
+      if (taken.has(p.id) || p.clubId === orgId || p.role !== weakest.role || affiliated.has(p.clubId ?? '')) return false;
+      if ((p.nationality ?? 'ID') !== 'ID' && foreignCount >= 2) return false;
+      if (p.tier === 'LFT') return p.rating >= weakest.ovr;
+      if (p.tier === 'MPL') return Boolean(p.transferListed && p.rating >= weakest.ovr && p.clubId && clubMoves(p.clubId).out < moveLimits(p.clubId).out);
+      if (p.tier === 'MDL') return p.rating >= Math.max(74, weakest.ovr - 1) || (p.potential ?? 0) >= 89;
+      return p.tier === 'IMPORT' && club.tier === 1 && p.rating >= weakest.ovr + 2;
+    })
+    .sort((a, b) => b.rating - a.rating)[0];
+  if (!pick) return false;
+
+  const from = pick.orgName;
+  const fee = pick.tier === 'LFT' ? 0 : calcMarketValueJt(pick);
+  if (pick.tier === 'MPL' && pick.clubId) clubMoves(pick.clubId).out++;
+  collectSellOn(pick, fee);
+  movePlayerToAiClub(pick, orgId, calcExpectedWageJt(pick), 'STARTER');
+  clubMoves(orgId).in++;
+  addTransferNews(
+    'OFFICIAL',
+    fee > 0 ? `${club.name} merekrut ${pick.baseName} (${pick.role}, OVR ${pick.rating}) dari ${from}, ${fmtJt(fee)}.` : `${club.name} merekrut ${pick.baseName} (${pick.role}, OVR ${pick.rating}) tanpa biaya transfer.`,
+    fee > 0 ? `${club.name} sign ${pick.baseName} (${pick.role}, OVR ${pick.rating}) from ${from}, ${fmtJt(fee)}.` : `${club.name} sign ${pick.baseName} (${pick.role}, OVR ${pick.rating}) on a free transfer.`
+  );
+  return true;
+}
+
+/** One day of the window. */
 export function advanceOffSeasonDay(silent = false): void {
   const os = STATE.offSeason;
   if (!os || os.day >= os.maxDays) return;
   os.day++;
   STATE.calDay++;
-  os.collapsedPlayerIds = [];
-  os.activeNegotiation = null;
   staffDailyTick(1);
-  if (marketDayAt(os, os.day) > marketDayAt(os, os.day - 1)) {
-    scoutTick(7);
-    runAutonomousAiMarketDay(marketDayAt(os, os.day));
+  if (scoutDayAt(os, os.day) > scoutDayAt(os, os.day - 1)) scoutTick(7);
+  processPayments();
+  tickDeals();
+  if (!os.seasonReady) {
+    runAiMarketDay(os);
+    maybeReceiveBid();
+  }
+  if (os.day === os.maxDays && os.maxDays > 1) {
+    sendLetter('window_last', {
+      category: 'TRANSFER',
+      facts: { talks: activeDeals().length > 0 },
+      chips: [activeDeals().length > 0 && `${activeDeals().length} negosiasi belum selesai`, `Skuad ${STATE.roster.length} dari 8`],
+      titleEn: 'Deadline Day',
+      bodyEn: `The window closes tonight. Open talks: ${activeDeals().length}.`
+    });
   }
   if (!silent) requestRender();
 }
 
-/** Let the days pass until window day `day`. */
+/** Let the days pass until window day `day`. Used by the simulation scripts. */
 export function skipOffSeasonTo(day: number): void {
   const os = STATE.offSeason;
   if (!os) return;
@@ -887,95 +447,11 @@ export function skipOffSeasonTo(day: number): void {
   requestRender();
 }
 
-export function acceptIncomingOffer(offerId: string): void {
+/** Deadline passed: loans end, open talks lapse. */
+export function closeWindow(): void {
   const os = STATE.offSeason;
   if (!os) return;
-  const offer = os.incomingOffers.find((o) => o.id === offerId && o.status === 'PENDING');
-  if (!offer) return;
-  if (STATE.roster.length <= 5) {
-    if (typeof alert !== 'undefined') {
-      alert(L('Tim harus tetap memiliki lima pemain inti. Rekrut pengganti lebih dulu.', 'At least 5 starters must remain before selling! Sign a replacement first.'));
-    }
-    return;
-  }
-  const idx = STATE.roster.findIndex((p) => p && p.id === offer.playerId);
-  if (idx < 0) return;
-
-  const p = STATE.roster[idx]!;
-  STATE.roster.splice(idx, 1);
-  movePlayerToAiClub(p, offer.buyerClubId, calcExpectedWageJt(p), 'STARTER');
-  offer.status = 'ACCEPTED';
-
-  recordFinanceEntry(
-    'INCOME',
-    offer.feeJt,
-    `Penjualan Pemain: ${p.baseName} ke ${offer.buyerClubName}`,
-    `Player Sale: ${p.baseName} to ${offer.buyerClubName}`,
-    true
-  );
-
-  addTransferNews(
-    'OFFICIAL',
-    `💰 PENJUALAN RESMI: ${STATE.config.teamName} melepas ${p.baseName} ke ${offer.buyerClubName} senilai ${fmtJt(offer.feeJt)}!`,
-    `💰 OFFICIAL SALE: ${STATE.config.teamName} sells ${p.baseName} to ${offer.buyerClubName} for ${fmtJt(offer.feeJt)}!`
-  );
-  recordTransferFeeInCareer(offer.feeJt, `${p.baseName} (${STATE.config.franchiseId} → ${offer.buyerClubName}, ${fmtJt(offer.feeJt)})`);
-  requestRender();
-}
-
-export function counterIncomingOffer(offerId: string): void {
-  const os = STATE.offSeason;
-  if (!os) return;
-  const offer = os.incomingOffers.find((o) => o.id === offerId && o.status === 'PENDING' && !o.countered);
-  if (!offer) return;
-
-  offer.countered = true;
-  const bumped = Math.round((offer.feeJt * 1.2) / 10) * 10;
-  if (STATE.rng() < 0.6) {
-    offer.feeJt = bumped;
-    addTransferNews(
-      'RUMOR',
-      `📈 ${offer.buyerClubName} menyetujui Counter-Offer ${fmtJt(bumped)} untuk ${offer.playerName}! Klik Terima untuk finalisasi.`,
-      `📈 ${offer.buyerClubName} matched your ${fmtJt(bumped)} Counter-Offer for ${offer.playerName}! Click Accept to finalize.`
-    );
-  } else {
-    offer.status = 'WITHDRAWN';
-    addTransferNews(
-      'RUMOR',
-      `💨 ${offer.buyerClubName} menarik diri setelah Counter-Offer ${fmtJt(bumped)} untuk ${offer.playerName} dinilai kemahalan.`,
-      `💨 ${offer.buyerClubName} withdrew after finding your ${fmtJt(bumped)} Counter-Offer for ${offer.playerName} too steep.`
-    );
-  }
-  requestRender();
-}
-
-export function rejectIncomingOffer(offerId: string): void {
-  const os = STATE.offSeason;
-  if (!os) return;
-  const offer = os.incomingOffers.find((o) => o.id === offerId && o.status === 'PENDING');
-  if (!offer) return;
-  offer.status = 'REJECTED';
-
-  const fin = ensureClubFinances();
-  const p = STATE.roster.find((r) => r && r.id === offer.playerId);
-  if (p && offer.buyerPrestige > fin.prestige + 4 && (p.ambition ?? 6) >= 7) {
-    p.morale = addMorale(p.morale ?? 74, -8);
-    sendLetter('bid_rejected', {
-category: 'MORALE', key: p.id,
-slots: { pemain: p.baseName, klub: offer.buyerClubName }, chips: ['Morale −8'],
- titleEn: `${p.baseName} Unhappy After ${offer.buyerClubName} Bid Rejected`,
- bodyEn: `${p.baseName} felt ${offer.buyerClubName} was a big step up. Morale dropped -8.`
-});
-  }
-  requestRender();
-}
-
-export function setOffSeasonFilter(key: 'tier' | 'role' | 'nat' | 'query', value: string): void {
-  const os = STATE.offSeason;
-  if (!os) return;
-  if (key === 'tier') os.marketFilter.tier = value as OffSeasonState['marketFilter']['tier'];
-  else if (key === 'role') os.marketFilter.role = value as OffSeasonState['marketFilter']['role'];
-  else if (key === 'nat') os.marketFilter.nat = value as OffSeasonState['marketFilter']['nat'];
-  else if (key === 'query') os.marketFilter.query = value;
-  requestRender();
+  os.loanReviews.filter((r) => !r.resolved).forEach((r) => returnLoanPlayer(r.playerId));
+  closeAllDeals();
+  STATE.offSeason = null;
 }

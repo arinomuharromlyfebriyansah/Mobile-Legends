@@ -58,7 +58,7 @@ for (const [club, seasons, live] of [['EVOS', 4, false], ['ONIC', 4, false], ['G
       if (STATE.summary.wasSacked) { outcomes.sacked = (outcomes.sacked ?? 0) + 1; S.openManagerJobMarket('SACKED'); } else S.enterOffSeasonWindow();
       clicks.push(n); n = 0;
       if (STATE.offSeason) { const c = C.getSeasonCalendar(STATE.seasonNum), close = STATE.calDay + STATE.offSeason.maxDays - 1; ok(close === c.rosterLock || (close < 0 && STATE.offSeason.maxDays === 7), 'window closes on the roster lock'); }
-    } else if (STATE.screen === 'OFFSEASON') { flow.continueCareer(); n++; }
+    }
     else if (STATE.screen === 'JOB_MARKET') S.acceptManagerJob(STATE.jobMarket.offers[0].clubOrgId ?? STATE.jobMarket.offers[0].orgId);
     else { ok(false, 'screen ' + STATE.screen); break; }
   }

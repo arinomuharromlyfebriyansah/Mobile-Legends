@@ -24,6 +24,7 @@ import { ratingValue, roleTag, statBar } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
+import { renderPaymentsTile } from './transferView';
 import { closeModal, getSelectedPlayerId, openModal, openPlayerProfileModal } from './modals';
 
 interface FinanceContractRow {
@@ -304,6 +305,7 @@ export function renderFinancesTab(): string {
       ${balanceTile}
       ${transferTile}
       ${wageTile}
+      ${renderPaymentsTile()}
       ${contractsTile}
       ${ledgerTile}
     </div>

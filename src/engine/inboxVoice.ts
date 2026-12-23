@@ -42,6 +42,8 @@ export interface LetterInput {
   chips?: (string | false | null | undefined)[];
   /** Appended below the letter: lists such as awards or patch changes. */
   details?: string[];
+  dealId?: string;
+  loanPlayerId?: string;
   titleEn: string;
   bodyEn: string;
 }
@@ -63,6 +65,8 @@ export function sendLetter(topic: string, input: LetterInput): InboxMessage {
   return pushInboxMessage({
     category: input.category,
     urgent: input.urgent,
+    dealId: input.dealId,
+    loanPlayerId: input.loanPlayerId,
     from: senderLabel(def.sender, slots),
     chips: chips.length ? chips : undefined,
     titleId: fillSlots(line?.item.title ?? input.titleEn, slots),

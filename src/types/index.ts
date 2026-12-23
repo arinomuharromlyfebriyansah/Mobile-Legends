@@ -4,7 +4,7 @@ export type TacticalStyle = 'AGGRO' | 'OBJ' | 'SCALE' | 'BALANCED';
 export type DifficultyMode = 'NORMAL' | 'HARD' | 'OPEN';
 export type EraPool = 'ALL' | 'MODERN';
 export type SeedMode = 'RANDOM' | 'DAILY' | 'CUSTOM';
-export type Screen = 'SETUP' | 'DRAFT' | 'SEASON' | 'MATCH' | 'SUMMARY' | 'OFFSEASON' | 'JOB_MARKET';
+export type Screen = 'SETUP' | 'DRAFT' | 'SEASON' | 'MATCH' | 'SUMMARY' | 'JOB_MARKET';
 export type HubTab =
   | 'OVERVIEW'
   | 'CLUB_INFO'
@@ -470,6 +470,10 @@ export interface ClubFinanceState {
   seasonExpenseJt: number;
   academyCallUpsUsed: number;
   ledger: FinanceLedgerEntry[];
+  payments?: TransferPayment[];
+  addOns?: PendingAddOn[];
+  /** No new players in the window before this season: the price of unpaid instalments. */
+  banSeason?: number;
 }
 
 export interface RivalBidOffer {
@@ -480,48 +484,107 @@ export interface RivalBidOffer {
   rolePromise: SquadRoleType;
 }
 
-export interface TransferNegotiationState {
-  playerId: string;
-  playerName: string;
-  mode: 'PERMANENT' | 'LOAN';
-  stage: 'CLUB' | 'CONTRACT' | 'LOAN_TERMS' | 'DONE' | 'FAILED';
-  sellingClubId: string;
-  sellingClubName: string;
-  isFreeAgent: boolean;
-  marketValueJt: number;
-  askingPriceJt: number;
-  releaseClauseJt: number;
-  expectedWageJt: number;
-  round: number;
-  // User inputs / agreed terms
-  cashOfferJt: number;
-  swapPlayerId: string | null;
-  wageOfferJt: number;
-  seasonsOffer: number;
-  signingBonusJt: number;
-  rolePromise: SquadRoleType;
-  loanFeeJt: number;
-  wageSplitPct: number;
-  optionToBuyJt: number;
-  rivalBid: RivalBidOffer | null;
-  statusMsgId: string;
-  statusMsgEn: string;
+export type AddOnKind = 'APPS' | 'PLAYOFF' | 'TITLE';
+
+export interface DealAddOn {
+  kind: AddOnKind;
+  amountJt: number;
 }
 
-export interface IncomingTransferOffer {
+/** What one club pays another for a player. */
+export interface DealTerms {
+  feeJt: number;
+  /** Share of the fee paid on the day of the transfer (30-100). */
+  upfrontPct: number;
+  /** Monthly payments for the rest; 0 when everything is paid up front. */
+  instalments: number;
+  addOns: DealAddOn[];
+  /** Share of the profit the selling club gets when the player is sold again. */
+  sellOnPct: number;
+  swapPlayerId: string | null;
+}
+
+export interface DealContract {
+  wageJt: number;
+  seasons: number;
+  bonusJt: number;
+  role: SquadRoleType;
+}
+
+export interface DealLoan {
+  feeJt: number;
+  wageSplitPct: number;
+  optionToBuyJt: number;
+}
+
+/**
+ * CLUB_WAIT: the other club is thinking. CLUB_REPLY: it answered with a counter-offer (or a bid
+ * for our player is waiting for us). PLAYER_TERMS: contract talks are open. PLAYER_WAIT: the
+ * player is thinking.
+ */
+export type DealStage = 'CLUB_WAIT' | 'CLUB_REPLY' | 'PLAYER_TERMS' | 'PLAYER_WAIT' | 'DONE' | 'FAILED';
+
+/** Talks about one player: IN = we are buying, OUT = another club wants ours. */
+export interface TransferDeal {
   id: string;
-  day: number;
-  buyerClubId: string;
-  buyerClubName: string;
-  buyerPrestige: number;
+  dir: 'IN' | 'OUT';
+  mode: 'PERMANENT' | 'LOAN';
   playerId: string;
   playerName: string;
-  playerRole: Role;
-  playerOvr: number;
-  isLoan: boolean;
-  feeJt: number;
-  countered: boolean;
-  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
+  role: Role;
+  ovr: number;
+  clubId: string;
+  clubName: string;
+  stage: DealStage;
+  /** Last offer of the buying club. */
+  terms: DealTerms;
+  /** Counter-offer of the other club. */
+  counter: DealTerms | null;
+  /** IN: what the seller wants, as money up front. OUT: the most the buyer will pay. */
+  limitJt: number;
+  /** Rounds of talks the other side still accepts. */
+  patience: number;
+  contract: DealContract | null;
+  expectedWageJt: number;
+  loan: DealLoan | null;
+  rivalBid: RivalBidOffer | null;
+  /** STATE.calDay an answer arrives (WAIT stages) or the offer lapses (CLUB_REPLY, OUT). */
+  dueDay: number;
+  openedDay: number;
+  /** Why the last answer was not a yes. */
+  noteId: string;
+  noteEn: string;
+  /** The player's opinion about the move, once asked. */
+  playerView?: string;
+}
+
+/** Money owed between clubs, on an absolute date so that it survives the change of season. */
+export interface TransferPayment {
+  id: string;
+  dir: 'PAY' | 'RECEIVE';
+  /** Days since 1970 (seasonCalendar.absDay). */
+  date: number;
+  amountJt: number;
+  playerName: string;
+  clubName: string;
+  labelId: string;
+  labelEn: string;
+  /** Consequences of paying late that already happened: 0 none, 1 late, 2 fined, 3 banned. */
+  late: 0 | 1 | 2 | 3;
+}
+
+/** A bonus that is still open: settled at the end of `season`. */
+export interface PendingAddOn {
+  id: string;
+  dir: 'PAY' | 'RECEIVE';
+  kind: AddOnKind;
+  amountJt: number;
+  season: number;
+  playerId: string;
+  playerName: string;
+  /** The club that bought the player: its results decide. */
+  buyerClubId: string;
+  otherClubName: string;
 }
 
 export interface TransferNewsItem {
@@ -532,14 +595,16 @@ export interface TransferNewsItem {
   textEn: string;
 }
 
+/** The open transfer window. Everything in it happens on the club pages. */
 export interface OffSeasonState {
   fromSeason: number;
   toSeason: number;
   /** Day of the window, 1-based. The date itself is STATE.calDay, which is negative here. */
   day: number;
   maxDays: number;
-  activeNegotiation: TransferNegotiationState | null;
-  incomingOffers: IncomingTransferOffer[];
+  /** The first window of a career: the season is already set up when it closes. */
+  seasonReady: boolean;
+  deals: TransferDeal[];
   newsFeed: TransferNewsItem[];
   loanReviews: {
     playerId: string;
@@ -550,14 +615,11 @@ export interface OffSeasonState {
     optionToBuyJt: number;
     resolved: boolean;
   }[];
-  marketFilter: {
-    tier: 'ALL' | PlayerTier | 'EXPIRING' | 'LOANABLE' | 'WONDERKID';
-    role: 'ALL' | Role;
-    nat: 'ALL' | Nationality;
-    maxAge: number;
-    query: string;
-  };
-  collapsedPlayerIds: string[];
+  /** Players whose club or agent broke off talks, and the day they pick up the phone again. */
+  cooldowns: Record<string, number>;
+  /** Signings and departures per AI club, to keep squads recognisable. */
+  clubMoves: Record<string, { in: number; out: number }>;
+  bidsReceived: number;
 }
 
 /** Backroom staff & facilities (engine/staff.ts) */
@@ -607,6 +669,10 @@ export interface InboxMessage {
   from?: string;
   /** Numbers and gameplay effects, shown apart from the message itself. */
   chips?: string[];
+  /** Transfer talks this letter belongs to: they can be answered from the letter. */
+  dealId?: string;
+  /** Loaned player whose future is decided from the letter. */
+  loanPlayerId?: string;
 }
 
 export interface MdlTeamStanding {
@@ -772,6 +838,8 @@ export interface Player {
   signatureHeroes?: string[];
   statsS18?: PlayerSeasonStats;
   transferListed?: boolean;
+  /** Share of the next sale's profit owed to a former club. */
+  sellOn?: { clubId: string; clubName: string; pct: number; baseJt: number };
   isNewgen?: boolean;
   isWonderkid?: boolean;
   // Stage B Locker Room: Burnout & Playing Time Promise

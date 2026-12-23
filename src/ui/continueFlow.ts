@@ -1,10 +1,8 @@
 import { L } from '../core/i18n';
-import { autoSaveCareer } from '../core/persistence';
 import { requestRender, STATE } from '../core/state';
 import { playPreSeasonCupLive, simPreSeasonCup } from '../engine/mdlLeague';
-import { advanceDay, concludeSeason, finishOffSeasonAndStartSeason } from '../engine/season';
+import { advanceDay, concludeSeason } from '../engine/season';
 import { pendingScreen, seasonOver } from '../engine/seasonFlow';
-import { advanceOffSeasonDay } from '../engine/transferEngine';
 import type { InboxMessage } from '../types';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
@@ -19,13 +17,6 @@ function atCupDeadline(): boolean {
 
 /** The "Lanjut" button: one click is one day, except where the manager has to decide something first. */
 export function continueCareer(): void {
-  if (STATE.screen === 'OFFSEASON') {
-    const os = STATE.offSeason;
-    if (os && os.day < os.maxDays) advanceOffSeasonDay();
-    else finishOffSeasonAndStartSeason();
-    void autoSaveCareer();
-    return;
-  }
   if (STATE.screen !== 'SEASON') return;
   const pending = pendingScreen();
   if (pending) {

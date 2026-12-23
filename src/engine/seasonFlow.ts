@@ -14,27 +14,34 @@ import { getSeasonCalendar, phaseOn, type SeasonPhase } from './seasonCalendar';
  */
 export function pendingScreen(): Screen | null {
   if (STATE.jobMarket) return 'JOB_MARKET';
-  if (STATE.offSeason) return 'OFFSEASON';
+  // The window is open on the club pages; last season's report stays readable but is not due
+  if (STATE.offSeason) return null;
   if (STATE.summary) return 'SUMMARY';
   return null;
 }
 
 /** Every event of the season has been played and the season report is due. */
 export function seasonOver(): boolean {
+  if (STATE.offSeason || STATE.jobMarket) return false;
   const po = STATE.playoffs;
   if (STATE.intl) return STATE.intl.round >= 4;
   return Boolean(po && po.round >= 6 && !(po.champion?.isUser || po.runnerUp?.isUser));
 }
 
-/** Players may join from the club pages on the deadline day a new career starts on. */
+/** Players may join while a transfer window is open. */
 export function registrationOpen(): boolean {
-  return STATE.config.gameType !== 'CAREER_S18' || STATE.calDay <= getSeasonCalendar(STATE.seasonNum || 18).rosterLock;
+  return STATE.config.gameType !== 'CAREER_S18' || Boolean(STATE.offSeason);
+}
+
+/** Between two seasons: the old one is history and the next has no fixtures yet. */
+export function betweenSeasons(): boolean {
+  return Boolean(STATE.jobMarket || (STATE.offSeason && !STATE.offSeason.seasonReady));
 }
 
 /** Season whose fixtures and bracket are on the club pages: the finished one until the next starts. */
 export function shownSeason(): number {
   const n = STATE.seasonNum || 18;
-  return STATE.offSeason || STATE.jobMarket ? n - 1 : n;
+  return betweenSeasons() ? n - 1 : n;
 }
 
 export const PLAYOFF_ROUND_NAMES = ['', 'Play-In', 'Upper Semi', 'Upper Final & Lower Semi', 'Lower Final', 'Grand Final'];
@@ -55,7 +62,7 @@ export function knockoutLabel(spec: PlayoffSpec | IntlSpec, stage: 'playoffs' | 
 
 /** The user's own series today, league or knockout. */
 export function todayUserMatch(): TodayMatch | null {
-  if (STATE.offSeason || STATE.jobMarket || STATE.summary) return null;
+  if (betweenSeasons() || STATE.summary) return null;
   const um = getUserMatchOnDay(STATE.calDay);
   if (um) return { opp: um.opp, label: um.label, bestOf: 3, knockout: false, userFirst: um.isA };
   const ko = knockoutOn(STATE.calDay);
@@ -73,6 +80,8 @@ export function nextEvent(): UpcomingEvent | null {
   if (pendingScreen() || seasonOver()) return null;
   const cal = getSeasonCalendar(STATE.seasonNum || 18);
   const today = STATE.calDay;
+  const os = STATE.offSeason;
+  if (os && os.day < os.maxDays) return { day: today + os.maxDays - os.day, label: L('hari terakhir bursa', 'deadline day') };
   if (today < 0) return { day: 0, label: L('Pramusim', 'Pre-season') };
   const cup = STATE.preSeasonCup;
   if (today < 6 && cup && cup.status !== 'COMPLETED') return { day: 6, label: 'Pre-Season Cup' };
