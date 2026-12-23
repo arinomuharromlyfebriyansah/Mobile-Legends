@@ -94,7 +94,10 @@ Reference: Football Manager's *structure and clarity* (not its assets), plus the
 | `radarChart.ts` | Keep. Restyle strokes to tokens; label contrast AA. |
 
 ## 5. Club-dynamic accent
-On career start and club change, call one function `applyClubAccent(club.color)` that sets `--accent-club` and `--accent-on` (choose black or white by luminance so text on the accent is always readable) on `:root`. Accent is used **only** for: primary button, active nav item/tab marker, selected row marker, focus ring, key chart series. Never for large fills or body text.
+On career start and club change, call one function `applyClubAccent(club.color)` that sets `--accent-club` and `--accent-on` (choose black or white by luminance so text on the accent is always readable) on `:root`. Accent is used **only** for: primary button, active nav item/tab marker, selected row marker, focus ring, key chart series. Never for body text. Large fills are allowed in exactly two places: the sidebar club header and the match name plates (`components/scoreboard.ts`), which carry club identity.
+- Club emblems come from `components/emblem.ts`: original heraldic shields only, never real club logos.
+- Smallest text is `--fs-micro` (12px); descriptions use `--fs-small` (13px).
+- "OVR" always means a player's true ability. Team strength is "Power Tim"; stamina/morale-adjusted ratings are "Kondisi".
 
 ## 6. Interaction
 - Every row/tile that has detail is clickable with consistent hover + focus states.

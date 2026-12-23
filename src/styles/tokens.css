@@ -65,6 +65,10 @@
   --accent-club-soft: color-mix(in srgb, var(--accent-club) 14%, transparent);
   --accent-on:        #FFFFFF;
 
+  /* Opponent accent, set from JS during a match */
+  --accent-opp:    #7F2A35;
+  --accent-opp-on: #FFFFFF;
+
   /* Shape */
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -85,7 +89,8 @@
   --fs-tile:  12px;   /* tile header, 600, uppercase, letter-spacing .06em */
   --fs-body:  14px;
   --fs-data:  13px;   /* table cells, 500, tabular-nums */
-  --fs-small: 12px;
+  --fs-small: 13px;   /* secondary text, descriptions */
+  --fs-micro: 12px;   /* tags and labels; nothing goes below this */
 
   /* Motion */
   --motion-fast: 120ms;

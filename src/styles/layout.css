@@ -69,7 +69,7 @@ body.has-fm-sidebar.sidebar-collapsed .topbar {
   background: var(--accent-club);
   color: var(--accent-on);
   font-weight: 800;
-  font-size: 11px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.04em;
 }
 
@@ -155,7 +155,7 @@ body.has-fm-sidebar.sidebar-collapsed .topbar {
 
 .topbar-kbd {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: var(--text-muted);
   background: var(--bg-surface);
@@ -200,7 +200,7 @@ body.has-fm-sidebar.sidebar-collapsed .topbar {
 }
 
 .topbar-inbox-count {
-  font-size: 11px;
+  font-size: var(--fs-micro);
   color: var(--text-secondary);
 }
 
@@ -249,7 +249,7 @@ body.has-fm-sidebar.sidebar-collapsed .topbar {
 
 .overflow-item-val {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 700;
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -364,7 +364,7 @@ body.has-fm-sidebar.sidebar-collapsed .topbar {
 
 .palette-group-lbl {
   padding: 8px 8px 4px;
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -433,7 +433,7 @@ body.has-fm-sidebar.sidebar-collapsed .topbar {
   padding: 8px 14px;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   color: var(--text-muted);
 }
 
@@ -486,33 +486,17 @@ body.sidebar-collapsed .fm-sidebar {
   height: var(--topbar-h);
   padding: 0 12px;
   border-bottom: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--accent-club);
   display: flex;
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
   text-align: left;
-  background: transparent;
+  background: var(--accent-club);
+  color: var(--accent-on);
 }
 
 .fm-club-header:hover {
-  background: var(--bg-surface);
-}
-
-.fm-club-badge {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-club-soft);
-  border: 1px solid var(--border-strong);
-  color: var(--text-primary);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  flex-shrink: 0;
+  filter: brightness(1.1);
 }
 
 .fm-club-info {
@@ -523,7 +507,7 @@ body.sidebar-collapsed .fm-sidebar {
 .fm-club-name {
   font-weight: 700;
   font-size: 13.5px;
-  color: var(--text-primary);
+  color: inherit;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -534,7 +518,7 @@ body.sidebar-collapsed .fm-sidebar {
   align-items: center;
   gap: 6px;
   font-size: var(--fs-small);
-  color: var(--text-secondary);
+  color: inherit;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -544,7 +528,7 @@ body.sidebar-collapsed .fm-sidebar {
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: var(--text-muted);
+  background: currentColor;
   flex-shrink: 0;
 }
 
@@ -565,7 +549,7 @@ body.sidebar-collapsed .fm-sidebar {
 
 .fm-nav-group-lbl {
   padding: 8px 10px 4px;
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -627,7 +611,7 @@ body.sidebar-collapsed .fm-sidebar {
 }
 
 .fm-nav-count {
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   font-weight: 500;
   color: var(--text-muted);
   white-space: nowrap;
@@ -696,10 +680,6 @@ body.sidebar-collapsed .fm-sidebar {
 body.sidebar-collapsed .fm-club-header {
   justify-content: center;
   padding: 0 6px;
-}
-
-body.sidebar-collapsed .fm-club-badge {
-  display: inline-flex;
 }
 
 body.sidebar-collapsed .fm-club-info,
@@ -1034,7 +1014,7 @@ body.sidebar-collapsed .fm-collapse-icon {
     justify-content: center;
     gap: 3px;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: var(--fs-micro);
     font-weight: 500;
     position: relative;
     padding: 4px 2px;
@@ -1066,7 +1046,7 @@ body.sidebar-collapsed .fm-collapse-icon {
     position: absolute;
     top: -4px;
     right: -12px;
-    font-size: 10px;
+    font-size: var(--fs-micro);
     font-weight: 700;
     color: var(--text-secondary);
   }

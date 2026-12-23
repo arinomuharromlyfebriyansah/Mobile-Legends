@@ -106,7 +106,7 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
 
   // Lane Labels
   ctx.fillStyle = colMuted;
-  ctx.font = `700 ${Math.round(size * 0.03)}px Inter, sans-serif`;
+  ctx.font = `700 ${Math.max(11, Math.round(size * 0.03))}px Inter, sans-serif`;
   ctx.textAlign = 'center';
   ctx.fillText('EXP', p(0.18), p(0.065));
   ctx.fillText('GOLD', p(0.82), p(0.955));
@@ -124,12 +124,12 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.stroke();
 
     ctx.fillStyle = isActive ? colWarnText : colSec;
-    ctx.font = `800 ${Math.round(size * 0.032)}px Consolas, monospace`;
+    ctx.font = `800 ${Math.max(11, Math.round(size * 0.032))}px Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(code, cx, cy + 0.5);
     if (label) {
-      ctx.font = `700 ${Math.round(size * 0.026)}px Inter, sans-serif`;
+      ctx.font = `700 ${Math.max(11, Math.round(size * 0.026))}px Inter, sans-serif`;
       ctx.fillStyle = colWarn;
       ctx.fillText(label, cx, cy - size * 0.078);
     }
@@ -202,12 +202,12 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.stroke();
 
     ctx.fillStyle = colText;
-    ctx.font = `800 ${Math.round(size * 0.029)}px Inter, sans-serif`;
+    ctx.font = `800 ${Math.max(11, Math.round(size * 0.029))}px Inter, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(short.slice(0, 4), cx, cy - size * 0.012);
     ctx.fillStyle = color;
-    ctx.font = `700 ${Math.round(size * 0.025)}px Consolas, monospace`;
+    ctx.font = `700 ${Math.max(11, Math.round(size * 0.025))}px Consolas, monospace`;
     ctx.fillText(`${hp}%`, cx, cy + size * 0.022);
   };
 
@@ -234,7 +234,7 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = colWarnText;
-    ctx.font = `800 ${Math.round(size * 0.028)}px Consolas, monospace`;
+    ctx.font = `800 ${Math.max(11, Math.round(size * 0.028))}px Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('LRD', cx, cy + 0.5);
@@ -263,7 +263,7 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.stroke();
 
     ctx.fillStyle = colCanvas;
-    ctx.font = `800 ${Math.round(size * 0.026)}px Inter, sans-serif`;
+    ctx.font = `800 ${Math.max(11, Math.round(size * 0.026))}px Inter, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const abbr = heroName.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'H';
@@ -305,7 +305,7 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.lineWidth = 1.2;
     ctx.strokeRect(px, py, pillW, pillH);
     ctx.fillStyle = colText;
-    ctx.font = `700 ${Math.round(size * 0.028)}px Consolas, monospace`;
+    ctx.font = `700 ${Math.max(11, Math.round(size * 0.028))}px Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(cleanLabel.slice(0, 8), px + pillW / 2, py + pillH / 2);
@@ -316,11 +316,11 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
 export function renderGoldDiffChart(goldHistory: GoldPoint[], uShort: string, oShort: string): string {
   const pts = goldHistory.length ? goldHistory : [{ sec: 0, diff: 0 }];
   const W = 320;
-  const H = 100;
-  const padL = 34;
+  const H = 110;
+  const padL = 46;
   const padR = 10;
   const padT = 12;
-  const padB = 18;
+  const padB = 20;
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
   const midY = padT + innerH / 2;
@@ -340,14 +340,14 @@ export function renderGoldDiffChart(goldHistory: GoldPoint[], uShort: string, oS
   return `
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" class="gold-diff-svg" role="img" aria-label="Live Gold Difference Chart">
       <line x1="${padL}" y1="${midY}" x2="${W - padR}" y2="${midY}" stroke="var(--border-strong)" stroke-dasharray="3,3" stroke-width="1"/>
-      <text x="4" y="${padT + 6}" fill="var(--status-info)" font-size="8.5" font-weight="700" font-family="var(--font-mono)">+${(maxAbs / 1000).toFixed(1)}k</text>
-      <text x="4" y="${midY + 3}" fill="var(--text-muted)" font-size="8" font-weight="600">0</text>
-      <text x="4" y="${H - padB}" fill="var(--status-loss)" font-size="8.5" font-weight="700" font-family="var(--font-mono)">-${(maxAbs / 1000).toFixed(1)}k</text>
+      <text x="4" y="${padT + 6}" fill="var(--status-info)" font-size="12" font-weight="700" font-family="var(--font-mono)">+${(maxAbs / 1000).toFixed(1)}k</text>
+      <text x="4" y="${midY + 3}" fill="var(--text-muted)" font-size="12" font-weight="600">0</text>
+      <text x="4" y="${H - padB}" fill="var(--status-loss)" font-size="12" font-weight="700" font-family="var(--font-mono)">-${(maxAbs / 1000).toFixed(1)}k</text>
       <polygon points="${areaCoords}" fill="${areaFill}" />
       <polyline points="${lineCoords}" fill="none" stroke="${lastColor}" stroke-width="1.8" stroke-linejoin="round" />
       <circle cx="${toX(last.sec)}" cy="${toY(last.diff)}" r="3" fill="${lastColor}" stroke="var(--text-primary)" stroke-width="1" />
-      <text x="${padL}" y="${H - 4}" fill="var(--text-muted)" font-size="8">0m</text>
-      <text x="${W - padR}" y="${H - 4}" text-anchor="end" fill="var(--text-secondary)" font-size="8.5" font-weight="700" font-family="var(--font-mono)">${Math.floor(last.sec / 60)}m · ${last.diff >= 0 ? uShort : oShort} ${last.diff >= 0 ? '+' : ''}${(last.diff / 1000).toFixed(1)}k</text>
+      <text x="${padL}" y="${H - 4}" fill="var(--text-muted)" font-size="12">0m</text>
+      <text x="${W - padR}" y="${H - 4}" text-anchor="end" fill="var(--text-secondary)" font-size="12" font-weight="700" font-family="var(--font-mono)">${Math.floor(last.sec / 60)}m · ${last.diff >= 0 ? uShort : oShort} ${last.diff >= 0 ? '+' : ''}${(last.diff / 1000).toFixed(1)}k</text>
     </svg>
   `;
 }

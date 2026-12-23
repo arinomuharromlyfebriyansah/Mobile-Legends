@@ -9,6 +9,7 @@ import { navigateToHubTab, openClubInfo } from '../engine/clubInfoEngine';
 import { ensureClubFinances, fmtJt } from '../engine/financeEngine';
 import { getUnreadInboxCount } from '../engine/lockerRoom';
 import { calcUserTeamStats } from '../engine/team';
+import { clubColor, clubEmblem } from './components/emblem';
 import { onGlobalKeydown, registerActions } from './events';
 import { icon, type IconName } from './icons';
 
@@ -40,18 +41,18 @@ function srgbChannelToLinear(c: number): number {
  * Sets --accent-club, --accent-club-soft, and a WCAG luminance-based --accent-on
  * on :root so primary buttons and active markers stay AA-readable for every club.
  */
+/** Black or white ink, whichever reads better on the color. */
+function inkFor([r, g, b]: [number, number, number]): string {
+  const lum = 0.2126 * srgbChannelToLinear(r) + 0.7152 * srgbChannelToLinear(g) + 0.0722 * srgbChannelToLinear(b);
+  return (lum + 0.05) / 0.0518 > 1.05 / (lum + 0.05) ? 'var(--ink-dark)' : 'var(--ink-light)';
+}
+
 export function applyClubAccent(color: string): void {
   if (typeof document === 'undefined' || !document.documentElement?.style) return;
   const rgb = parseHexRgb(color);
   if (!rgb) return;
   const [r, g, b] = rgb;
-  const lum =
-    0.2126 * srgbChannelToLinear(r) +
-    0.7152 * srgbChannelToLinear(g) +
-    0.0722 * srgbChannelToLinear(b);
-  const contrastLight = 1.05 / (lum + 0.05);
-  const contrastDark = (lum + 0.05) / 0.0518;
-  const onToken = contrastDark > contrastLight ? 'var(--ink-dark)' : 'var(--ink-light)';
+  const onToken = inkFor(rgb);
 
   const rootStyle = document.documentElement.style;
   rootStyle.setProperty('--accent-club', color);
@@ -59,10 +60,25 @@ export function applyClubAccent(color: string): void {
   rootStyle.setProperty('--accent-on', onToken);
 }
 
+/** Opponent color for match screens, exposed as --accent-opp / --accent-opp-on. */
+function applyOpponentAccent(): void {
+  const rootStyle = document.documentElement.style;
+  const color = STATE.match ? clubColor(STATE.match.opp.id) : null;
+  const rgb = color ? parseHexRgb(color) : null;
+  if (!color || !rgb) {
+    rootStyle.removeProperty('--accent-opp');
+    rootStyle.removeProperty('--accent-opp-on');
+    return;
+  }
+  rootStyle.setProperty('--accent-opp', color);
+  rootStyle.setProperty('--accent-opp-on', inkFor(rgb));
+}
+
 export function applyClubThemeAccent(): void {
   if (typeof document === 'undefined' || !document.documentElement?.style) return;
   const club = getS18ClubProfile(STATE.config.franchiseId || 'EVOS');
   applyClubAccent(club.color);
+  applyOpponentAccent();
 
   const hasSidebar = STATE.screen === 'SEASON';
   document.body?.classList?.toggle?.('has-fm-sidebar', hasSidebar);
@@ -229,18 +245,18 @@ export function renderFMShell(mainContent: string): string {
       <button
         type="button"
         class="fm-club-header"
-        title="${STATE.config.teamName} · ${recordStr} · OVR ${uStats.total}${STATE.managerProfile && STATE.coach ? ` · ${STATE.coach.name}` : ''}"
+        title="${STATE.config.teamName} · ${recordStr} · Power ${Math.round(uStats.total)}${STATE.managerProfile && STATE.coach ? ` · ${STATE.coach.name}` : ''}"
         aria-label="${L('Buka Info Klub', 'Open Club Info')}: ${STATE.config.teamName}"
         data-action="open-club-info"
         data-club="USER"
       >
-        <span class="fm-club-badge" aria-hidden="true">${club.short}</span>
+        ${clubEmblem('USER', 28)}
         <div class="fm-club-info">
           <div class="fm-club-name">${STATE.config.teamName}</div>
           <div class="fm-club-sub num">
             <span>${recordStr}</span>
             <span class="fm-club-dot" aria-hidden="true"></span>
-            <span>OVR ${uStats.total}</span>
+            <span>Power ${Math.round(uStats.total)}</span>
           </div>
         </div>
       </button>
@@ -316,7 +332,7 @@ export function renderFMShell(mainContent: string): string {
       <div class="mobile-more-header">
         <div class="mobile-more-club">
           <div class="fm-club-name">${STATE.config.teamName}</div>
-          <div class="fm-club-sub num">${recordStr} · OVR ${uStats.total}</div>
+          <div class="fm-club-sub num">${recordStr} · Power ${Math.round(uStats.total)}</div>
         </div>
         <button
           type="button"

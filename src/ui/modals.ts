@@ -494,8 +494,8 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
 
     <div class="drawer-body">
       <div class="stat-row">
-        <div class="stat-pill"><div class="lbl">Role OVR</div><div class="val">${own ? ratingValue(roleOvr) : scoutRangeValue(sv.ovr, sv.knowledge)}</div></div>
-        <div class="stat-pill"><div class="lbl">Eff OVR</div><div class="val">${own ? ratingValue(eff) : '<span class="txt-muted">?</span>'}</div></div>
+        <div class="stat-pill"><div class="lbl">OVR</div><div class="val">${own ? ratingValue(roleOvr) : scoutRangeValue(sv.ovr, sv.knowledge)}</div></div>
+        <div class="stat-pill"><div class="lbl">${L('Kondisi hari ini', 'Form today')}</div><div class="val">${own ? ratingValue(eff) : '<span class="txt-muted">?</span>'}</div></div>
         <div class="stat-pill"><div class="lbl">Potential</div><div class="val">${own ? ratingValue(p.potential ?? Math.round(roleOvr)) : scoutRangeValue(sv.pa, sv.knowledge)}</div></div>
       </div>
       ${

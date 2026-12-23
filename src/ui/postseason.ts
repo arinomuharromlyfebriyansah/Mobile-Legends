@@ -17,6 +17,7 @@ import {
   swapStarterWithSub
 } from '../engine/season';
 import { calcUserTeamStats, effRating } from '../engine/team';
+import { clubEmblem } from './components/emblem';
 import { ratingValue, roleTag } from './components/primitives';
 import { renderTile } from './components/tile';
 import { registerActions } from './events';
@@ -95,11 +96,11 @@ export function renderMatchBox(title: string, m: BracketMatch | null | undefined
     <div class="match-box ${hasUser ? 'highlight' : ''}">
       <div class="match-box-title">${title}</div>
       <div class="match-team ${m.winner.id === m.a.id ? 'winner' : ''}">
-        <button type="button" class="bracket-team-btn" data-action="po-open-club" data-club="${m.a.isUser ? 'USER' : m.a.id}">${m.a.name}</button>
+        ${clubEmblem(m.a.id, 18)}<button type="button" class="bracket-team-btn" data-action="po-open-club" data-club="${m.a.isUser ? 'USER' : m.a.id}">${m.a.name}</button>
         <span class="num">${m.scoreA}</span>
       </div>
       <div class="match-team ${m.winner.id === m.b.id ? 'winner' : ''}">
-        <button type="button" class="bracket-team-btn" data-action="po-open-club" data-club="${m.b.isUser ? 'USER' : m.b.id}">${m.b.name}</button>
+        ${clubEmblem(m.b.id, 18)}<button type="button" class="bracket-team-btn" data-action="po-open-club" data-club="${m.b.isUser ? 'USER' : m.b.id}">${m.b.name}</button>
         <span class="num">${m.scoreB}</span>
       </div>
     </div>
@@ -195,7 +196,7 @@ export function renderPostseasonControls(
         sub
           ? `
         <div class="po-controls-row">
-          <span class="po-ctrl-lbl">Sub (${sub.baseName} ${sub.role} · Eff ${effRating(sub)})</span>
+          <span class="po-ctrl-lbl">Sub (${sub.baseName} ${sub.role} · ${L('kondisi', 'form')} ${Math.round(effRating(sub))})</span>
           <div class="inline-row">
             ${starters
               .map(

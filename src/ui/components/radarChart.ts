@@ -43,8 +43,8 @@ export function renderRadarChart(attrs: PlayerAttributes, size = 228): string {
     const val = Math.round(attrs[m.key]);
     const color = val >= 89 ? 'var(--rating-5)' : val >= 82 ? 'var(--rating-4)' : val >= 75 ? 'var(--rating-3)' : val >= 65 ? 'var(--rating-2)' : 'var(--rating-1)';
     return `
-      <text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-weight="700" letter-spacing="0.04em">${m.short}</text>
-      <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" text-anchor="middle" fill="${color}" font-size="11" font-weight="700" font-family="var(--font-mono)">${val}</text>
+      <text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}" text-anchor="middle" fill="var(--text-muted)" font-size="12" font-weight="700" letter-spacing="0.04em">${m.short}</text>
+      <text x="${lx.toFixed(1)}" y="${(ly + 12).toFixed(1)}" text-anchor="middle" fill="${color}" font-size="13" font-weight="700" font-family="var(--font-mono)">${val}</text>
     `;
   });
 

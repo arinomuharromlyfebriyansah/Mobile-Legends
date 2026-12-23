@@ -105,6 +105,7 @@ import {
   type SortDir,
   type TableSortState
 } from './components/dataTable';
+import { clubEmblem } from './components/emblem';
 import { formStrip, ratingValue, roleTag, statBar } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
 import { renderTile, renderTileEmpty } from './components/tile';
@@ -1201,7 +1202,7 @@ export function renderSquadTab(): string {
         <div>
           <h1 class="page-title">${L('Skuad & Akademi', 'Squad & Academy')}</h1>
           <div class="page-subtitle">
-            ${L('Klik pemain untuk membuka Inspektor & Radar 6-Sumbu. Klik judul kolom untuk mengurutkan.', 'Click any player to open the Inspector & 6-Axis Radar. Click column headers to sort.')}
+            ${L('Klik pemain untuk membuka Inspektor & Radar 6-Sumbu. Klik judul kolom untuk mengurutkan. OVR = kemampuan asli, PA = potensi maksimal.', 'Click any player to open the Inspector & 6-Axis Radar. Click column headers to sort. OVR = true ability, PA = potential.')}
           </div>
         </div>
         <div class="page-head-metrics">
@@ -1210,7 +1211,7 @@ export function renderSquadTab(): string {
             <span class="num">${L('Impor', 'Imports')}: ${quota.starterForeign}/2 Starter · ${quota.totalForeign}/3 ${L('Total', 'Roster')}</span>
           </div>
           <div class="head-stat num">
-            <span class="txt-muted">OVR</span> ${ratingValue(uStats.total)}
+            <span class="txt-muted">${t('power')}</span> ${ratingValue(uStats.total)}
             <span class="txt-muted">· Chem</span> <span class="txt-bold">${STATE.teamChemistry ?? 72}%</span>
           </div>
         </div>
@@ -2085,6 +2086,21 @@ function renderMplScheduleView(teamMap: Record<string, Team>): string {
   });
 }
 
+/** Spells out how team power is built, so it is not mistaken for a player rating. */
+function powerParts(s: ReturnType<typeof calcUserTeamStats>): string {
+  const signed = (n: number): string => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`;
+  return `${L('Rata-rata starter', 'Starter average')} ${s.base.toFixed(1)}, chemistry ${signed(s.chem)}, ${L('gaya main', 'playstyle')} ${signed(s.styleBonus)}`;
+}
+
+/** Today's form as a difference from true ability: "+2" fresh and happy, "-3" tired. */
+function conditionDelta(p: Player): string {
+  const ovr = Math.round(p.attrs ? calcRoleOvr(p.attrs, p.role) : p.rating);
+  const d = Math.round(effRating(p)) - ovr;
+  if (d === 0) return '';
+  const tip = L('Pengaruh stamina, morale, dan latihan hari ini', "Effect of today's stamina, morale and training");
+  return `<span class="cond-delta num ${d > 0 ? 'txt-win' : 'txt-loss'}" title="${tip}">${d > 0 ? '+' : ''}${d}</span>`;
+}
+
 function renderPreSeasonCupTile(): string {
   const cup = STATE.preSeasonCup;
   if (!cup) return '';
@@ -2182,8 +2198,10 @@ function renderOverviewDashboard(
       <div class="nm-head">
         <div>
           <div class="nm-matchup">
+            ${clubEmblem('USER', 32)}
             <button type="button" class="link-btn" data-action="dash-open-club" data-club="USER">${STATE.config.teamName}</button>
             <span class="txt-muted">vs</span>
+            ${clubEmblem(targetOpp.id, 32)}
             <button type="button" class="link-btn" data-action="dash-open-club" data-club="${targetOpp.id}">${targetOpp.name}</button>
           </div>
           <div class="nm-subline num">${matchDateStr}</div>
@@ -2305,7 +2323,8 @@ function renderOverviewDashboard(
                 return `
                   <tr class="${tm.isUser ? 'user-row' : ''} ${idx === 5 ? 'playoff-cut' : ''}">
                     <td class="num">${idx + 1}</td>
-                    <td>
+                    <td class="team-cell">
+                      ${clubEmblem(tm.id, 18)}
                       <button type="button" class="link-btn" data-action="dash-open-club" data-club="${tm.isUser ? 'USER' : tm.id}">${tm.short || tm.name}</button>
                     </td>
                     <td class="num-col txt-bold">${tm.wins}–${tm.losses}</td>
@@ -2338,9 +2357,10 @@ function renderOverviewDashboard(
       <div class="tile-divider"></div>
       <div class="kv-list">
         <div class="kv-row">
-          <span class="kv-lbl">${L('OVR Tim', 'Team OVR')}</span>
+          <span class="kv-lbl">${t('power')}</span>
           <span class="kv-val">${ratingValue(uStats.total)}</span>
         </div>
+        <p class="power-parts num">${powerParts(uStats)}</p>
         <div class="kv-row">
           <span class="kv-lbl">Chemistry</span>
           <span class="kv-val">${STATE.teamChemistry ?? 72}%</span>
@@ -2402,6 +2422,7 @@ function renderOverviewDashboard(
           <span class="kv-val ${wageOver ? 'txt-loss' : ''}">${fmtJt(wageBill)} / ${fmtJt(fin.wageBudgetMonthlyJt)}</span>
         </div>
         ${statBar(wagePct, wageOver ? 'loss' : 'accent', L('Pemakaian anggaran gaji', 'Wage budget usage'))}
+        ${wageOver ? `<p class="wage-alert">${icon('alert', 14)} ${L(`Lewat batas ${fmtJt(wageBill - fin.wageBudgetMonthlyJt)}`, `${fmtJt(wageBill - fin.wageBudgetMonthlyJt)} over the cap`)}</p>` : ''}
       </div>
       <div class="kv-list">
         <div class="kv-row">
@@ -2469,7 +2490,6 @@ function renderOverviewDashboard(
       initPlayerDyn(p);
       const stam = p.stamina ?? 92;
       const mb = moraleBadge(p.morale ?? 74);
-      const eff = effRating(p);
       const isSub = i >= 5;
       const flagTxt = (p.burnoutDays ?? 0) > 0 ? `Burnout ${p.burnoutDays}d` : p.unhappy ? L('Resah', 'Unhappy') : '';
 
@@ -2480,7 +2500,7 @@ function renderOverviewDashboard(
             <button type="button" class="link-btn squad-mini-name" data-action="dash-open-player" data-slot="${i}">${p.baseName}</button>
             ${flagTxt ? `<span class="squad-mini-flag">${flagTxt}</span>` : ''}
           </div>
-          <div class="squad-mini-ovr">${ratingValue(eff)}</div>
+          <div class="squad-mini-ovr">${ratingValue(p.attrs ? calcRoleOvr(p.attrs, p.role) : p.rating)}${conditionDelta(p)}</div>
           <div class="squad-mini-stam">
             <span class="squad-mini-stam-lbl">${stam}%</span>
             ${statBar(stam, 'auto', `Stamina ${p.baseName}`)}
@@ -2691,7 +2711,7 @@ export function renderSeason(): string {
                 defaultSortDir: 'asc',
                 sortValue: (r) => r.team.name,
                 render: (r) =>
-                  `<button type="button" class="link-btn" data-action="dash-open-club" data-club="${r.team.isUser ? 'USER' : r.team.id}">${r.team.name}</button>`
+                  `<span class="team-cell">${clubEmblem(r.team.id, 20)}<button type="button" class="link-btn" data-action="dash-open-club" data-club="${r.team.isUser ? 'USER' : r.team.id}">${r.team.name.replace(' (S18)', '')}</button></span>`
               },
               {
                 key: 'wins',

@@ -35,7 +35,60 @@ export function confirmReset(): void {
   render();
 }
 
+type ScrollMark = { sel: string; idx: number; top: number; left: number };
+
+let lastView = '';
+
+function viewKey(): string {
+  return `${STATE.screen}:${STATE.hubTab}:${STATE.match?.phase ?? ''}`;
+}
+
+/** Remembers inner scroll positions, unless the user just re-sorted or re-filtered the list. */
+function readScroll(app: HTMLElement): ScrollMark[] {
+  if (document.activeElement?.matches?.('[data-action="dt-sort"], [role="tab"], input, select')) return [];
+  const marks: ScrollMark[] = [];
+  app.querySelectorAll<HTMLElement>('[class]').forEach((el) => {
+    if (!el.scrollTop && !el.scrollLeft) return;
+    const sel = `.${[...el.classList].map((c) => CSS.escape(c)).join('.')}`;
+    marks.push({ sel, idx: [...app.querySelectorAll(sel)].indexOf(el), top: el.scrollTop, left: el.scrollLeft });
+  });
+  return marks;
+}
+
+/** A selector that finds the same control again after its markup is rebuilt. */
+function readFocus(): string | null {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el?.dataset?.action || !el.closest('#app, #topBar')) return null;
+  return Object.entries(el.dataset)
+    .map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(v ?? '')}"]`)
+    .join('');
+}
+
 export function render(): void {
+  const root = typeof document !== 'undefined' ? document.getElementById('app') : null;
+  const view = viewKey();
+  const marks = root && view === lastView ? readScroll(root) : [];
+  const focusSel = root ? readFocus() : null;
+  const viewChanged = lastView !== '' && view !== lastView;
+  lastView = view;
+
+  renderScreen();
+
+  if (!root) return;
+  if (viewChanged) window.scrollTo(0, 0);
+  for (const m of marks) {
+    const el = root.querySelectorAll<HTMLElement>(m.sel)[m.idx];
+    if (el) {
+      el.scrollTop = m.top;
+      el.scrollLeft = m.left;
+    }
+  }
+  if (focusSel && document.activeElement === document.body) {
+    document.querySelector<HTMLElement>(`#app ${focusSel}, #topBar ${focusSel}`)?.focus({ preventScroll: true });
+  }
+}
+
+function renderScreen(): void {
   if (typeof document !== 'undefined') document.documentElement.lang = getLang();
   applyClubThemeAccent();
   const topBar = document.getElementById('topBar');

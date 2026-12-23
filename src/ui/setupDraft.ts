@@ -29,6 +29,7 @@ import type { Coach, ManagerAttrKey, ManagerBackground, ManagerProfile, National
 import { attrLabel, showDominoModal } from './coachCarouselView';
 import { launchSeason, startCareerS18 } from '../engine/season';
 import { calcUserTeamStats } from '../engine/team';
+import { clubEmblem } from './components/emblem';
 import { ratingValue, roleTag, statBar } from './components/primitives';
 import { renderTile } from './components/tile';
 import { registerActions } from './events';
@@ -297,7 +298,7 @@ export function renderSetup(): string {
               data-org-id="${c.orgId}"
             >
               <div class="flex-between">
-                <span class="club-card-short">${c.short}</span>
+                <span class="club-card-short">${clubEmblem(c.orgId, 26)} ${c.short}</span>
                 <span class="club-card-tier num">Tier ${c.tier}</span>
               </div>
               <div class="club-card-name">${c.name}</div>
@@ -325,7 +326,7 @@ export function renderSetup(): string {
         <span class="txt-sec">${displaced.name} (${displaced.tag}, Rep ${displaced.rep ?? '-'}) · ${L('Asisten', 'Assistant')}: ${displaced.assistant ?? '-'}</span>
       </div>
       <div class="stat-row">
-        <div class="stat-pill"><div class="lbl">Avg OVR</div><div class="val">${ratingValue(avgOvr)}</div></div>
+        <div class="stat-pill"><div class="lbl">${L('Rata-rata OVR', 'Average OVR')}</div><div class="val">${ratingValue(avgOvr)}</div></div>
         <div class="stat-pill"><div class="lbl">${L('Budget', 'Budget')}</div><div class="val txt-warn">${fmtJt(club.budgetJt)}</div></div>
         <div class="stat-pill"><div class="lbl">Prestige</div><div class="val">${club.prestige}</div></div>
         <div class="stat-pill"><div class="lbl">${L('Gaji/Bln', 'Wage Cap')}</div><div class="val">${fmtJt(club.wageBudgetJt)}</div></div>

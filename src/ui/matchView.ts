@@ -38,6 +38,7 @@ import { checkImportQuota, natFlag } from '../engine/ovr';
 import { calcUserTeamStats, effRating, getTacticalMatchup, moraleBadge } from '../engine/team';
 import { renderGoldDiffChart } from './components/minimap2d';
 import { ratingValue, roleTag, statBar, type StatBarTone } from './components/primitives';
+import { teamPlate } from './components/scoreboard';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { renderHeroDraftView } from './draftView';
 import { registerActions } from './events';
@@ -149,6 +150,8 @@ type DetailKey = 'plan' | 'indiv';
 const openDetails = new Set<DetailKey>();
 let detailsFor: ActiveMatchState | null = null;
 let lastPauseKey = '';
+/** Kill score at the previous render, to animate only the side that just scored. */
+let lastKills = { key: '', u: 0, o: 0 };
 
 /** When the live game pauses for a decision, make sure the choices are on screen. */
 export function revealPausePrompt(): void {
@@ -404,20 +407,16 @@ function renderPreMatch(m: ActiveMatchState): string {
 
       <div class="scoreboard-big match-pre-scoreboard">
         <div class="sb-side">
-          <div class="team-big tU">${m.uTeam.name}</div>
+          ${teamPlate({ teamId: 'USER', nameHtml: m.uTeam.name, side: 'u' })}
           <div class="sb-sub num">${t('power')} ${ratingValue(uStats.total)} · ${t('styles')[STATE.stance].name}</div>
         </div>
         <div class="score-num sb-vs">VS</div>
         <div class="sb-side sb-side-right">
-          <div class="team-big tO">
-            <button
-              type="button"
-              class="link-btn match-opp-link"
-              data-action="match-open-club"
-              data-club="${m.opp.id}"
-              data-subtab="TACTICS"
-            >${m.opp.name}</button>
-          </div>
+          ${teamPlate({
+            teamId: m.opp.id,
+            nameHtml: `<button type="button" class="link-btn match-opp-link" data-action="match-open-club" data-club="${m.opp.id}" data-subtab="TACTICS">${m.opp.name}</button>`,
+            side: 'o'
+          })}
           <div class="sb-sub num">${t('power')} ${ratingValue(m.opp.power)} · ${t('styles')[ep.stance].name}</div>
         </div>
       </div>
@@ -510,7 +509,7 @@ function renderPreMatch(m: ActiveMatchState): string {
             ? subs
                 .map(
                   (s, si) =>
-                    `<span class="match-bench-item num"><span class="txt-bold">S${si + 1}:</span> ${natFlag(s.nationality)} <span class="txt-bold">${s.baseName}</span> <span class="txt-sec">(${s.role} · Eff ${effRating(s)} · <span class="${stamTextClass(s.stamina ?? 92)}">${s.stamina ?? 92}%</span>)</span></span>`
+                    `<span class="match-bench-item num"><span class="txt-bold">S${si + 1}:</span> ${natFlag(s.nationality)} <span class="txt-bold">${s.baseName}</span> <span class="txt-sec">(${s.role} · ${L('Kondisi', 'Form')} ${Math.round(effRating(s))} · <span class="${stamTextClass(s.stamina ?? 92)}">${s.stamina ?? 92}%</span>)</span></span>`
                 )
                 .join('')
             : `<span class="txt-sec">${L('Kosong (promosikan dari MDL Academy di tab Skuad)', 'None (promote from MDL Academy in Squad tab)')}</span>`
@@ -532,7 +531,7 @@ function renderPreMatch(m: ActiveMatchState): string {
                   <span class="txt-bold">${p.baseName}</span>
                 </div>
                 <div class="match-lineup-stats num">
-                  <span>Eff ${ratingValue(effRating(p))}</span>
+                  <span>${L('Kondisi', 'Form')} ${ratingValue(effRating(p))}</span>
                   <span class="match-stam-cell">
                     ${statBar(stam, 'auto', `Stamina ${p.baseName}`)}
                     <span class="${stamTextClass(stam)}">${stam}%</span>
@@ -590,6 +589,10 @@ function renderPreMatch(m: ActiveMatchState): string {
 function renderLiveMatch(m: ActiveMatchState): string {
   const live = m.live!;
   const phase = getCurrentPhase(live.sec);
+  const killsKey = `${m.gameNum}`;
+  const popU = lastKills.key === killsKey && live.killsU > lastKills.u;
+  const popO = lastKills.key === killsKey && live.killsO > lastKills.o;
+  lastKills = { key: killsKey, u: live.killsU, o: live.killsO };
   const goldDiff = live.goldU - live.goldO;
   const goldPct = clamp(50 + goldDiff / 240, 10, 90);
   const maxClock = Math.max(1260, live.sec + 60);
@@ -718,10 +721,7 @@ function renderLiveMatch(m: ActiveMatchState): string {
 
       <div class="live-scoreboard">
         <div class="live-sb-team">
-          <div class="live-sb-team-row">
-            <span class="team-big tU live-team-name">${m.uTeam.name}</span>
-            <span class="live-series-pip pip-u num">${m.uScore}</span>
-          </div>
+          ${teamPlate({ teamId: 'USER', nameHtml: m.uTeam.name, side: 'u', series: { won: m.uScore, needed: m.winsNeeded } })}
           <div class="live-sb-metrics num">
             <span class="live-metric-fixed">Base HP <span class="txt-bold ${live.baseHpU > 50 ? 'txt-win' : 'txt-loss'}">${live.baseHpU}%</span></span>
             <span class="txt-muted">·</span>
@@ -736,9 +736,9 @@ function renderLiveMatch(m: ActiveMatchState): string {
             <span class="live-clock-val">${fmtClock(live.sec)}</span>
           </div>
           <div class="live-kills-row num" aria-label="${L('Skor Kill', 'Kill Score')}">
-            <span class="live-kill-num live-kill-u tU">${live.killsU}</span>
+            <span class="live-kill-num live-kill-u ${popU ? 'score-pop' : ''}">${live.killsU}</span>
             <span class="live-kill-sep">–</span>
-            <span class="live-kill-num live-kill-o tO">${live.killsO}</span>
+            <span class="live-kill-num live-kill-o ${popO ? 'score-pop' : ''}">${live.killsO}</span>
           </div>
           <div class="live-gold-diff num ${goldDiff >= 0 ? 'tU' : 'tO'}">
             Gold ${goldDiff >= 0 ? '+' : ''}${(goldDiff / 1000).toFixed(1)}k
@@ -746,10 +746,7 @@ function renderLiveMatch(m: ActiveMatchState): string {
         </div>
 
         <div class="live-sb-team live-sb-team-right">
-          <div class="live-sb-team-row live-sb-team-row-right">
-            <span class="live-series-pip pip-o num">${m.oScore}</span>
-            <span class="team-big tO live-team-name">${m.opp.name}</span>
-          </div>
+          ${teamPlate({ teamId: m.opp.id, nameHtml: m.opp.name, side: 'o', series: { won: m.oScore, needed: m.winsNeeded } })}
           <div class="live-sb-metrics live-sb-metrics-right num">
             <span class="live-metric-fixed">Base HP <span class="txt-bold ${live.baseHpO > 50 ? 'tO' : 'txt-win'}">${live.baseHpO}%</span></span>
             <span class="txt-muted">·</span>
@@ -1011,6 +1008,17 @@ function renderTacticalBreakdownPanel(g: GameResultRecord): string {
   });
 }
 
+function renderSeriesScore(m: ActiveMatchState, final = false): string {
+  const won = m.uScore > m.oScore;
+  return `
+    <div class="series-score ${final ? 'series-score-final' : ''}">
+      ${teamPlate({ teamId: 'USER', nameHtml: m.uTeam.name, side: 'u', muted: final && !won })}
+      <div class="series-score-num num"><span class="${m.uScore >= m.oScore ? '' : 'is-behind'}">${m.uScore}</span><span class="series-score-sep">–</span><span class="${m.oScore >= m.uScore ? '' : 'is-behind'}">${m.oScore}</span></div>
+      ${teamPlate({ teamId: m.opp.id, nameHtml: m.opp.name, side: 'o', muted: final && won })}
+    </div>
+  `;
+}
+
 function renderIntermission(m: ActiveMatchState): string {
   const g = m.lastGame!;
   const cat: TalkCategory = m.uScore > m.oScore ? 'LEADING' : m.uScore < m.oScore ? 'TRAILING' : 'TIED';
@@ -1051,11 +1059,7 @@ function renderIntermission(m: ActiveMatchState): string {
       </button>
     `,
     body: `
-      <div class="scoreboard-big">
-        <div class="team-big tU">${m.uTeam.name}</div>
-        <div class="score-num num"><span class="tU">${m.uScore}</span> – <span class="tO">${m.oScore}</span></div>
-        <div class="team-big tO sb-side-right">${m.opp.name}</div>
-      </div>
+      ${renderSeriesScore(m)}
 
       <div class="result-banner match-inter-banner ${g.winner === 'USER' ? 'win' : 'loss'} num">
         Game ${g.g} (${g.mins}m): ${g.winner === 'USER' ? 'VICTORY' : 'DEFEAT'} · Kills ${g.killsU ?? g.killsA}–${g.killsO ?? g.killsB} · Gold ${gd >= 0 ? '+' : ''}${(gd / 1000).toFixed(1)}k · T ${g.uTurtles ?? 0}–${g.oTurtles ?? 0} · L ${g.uLords ?? 0}–${g.oLords ?? 0} · MVP: ${stripEmoji(g.mvp)}
@@ -1158,7 +1162,7 @@ function renderIntermission(m: ActiveMatchState): string {
             ? subs
                 .map(
                   (s, si) =>
-                    `<span class="match-bench-item num"><span class="txt-bold">SUB ${si + 1}:</span> ${natFlag(s.nationality)} <span class="txt-bold">${s.baseName}</span> (${s.role}) · Eff <span class="txt-bold">${effRating(s)}</span> · <span class="${stamTextClass(s.stamina ?? 92)} txt-bold">${s.stamina ?? 92}%</span></span>`
+                    `<span class="match-bench-item num"><span class="txt-bold">SUB ${si + 1}:</span> ${natFlag(s.nationality)} <span class="txt-bold">${s.baseName}</span> (${s.role}) · ${L('Kondisi', 'Form')} <span class="txt-bold">${Math.round(effRating(s))}</span> · <span class="${stamTextClass(s.stamina ?? 92)} txt-bold">${s.stamina ?? 92}%</span></span>`
                 )
                 .join('')
             : `<span class="txt-sec">${L('Tidak ada cadangan di bangku saat ini.', 'No bench subs currently registered.')}</span>`
@@ -1256,11 +1260,7 @@ function renderSeriesEnd(m: ActiveMatchState): string {
       </button>
     `,
     body: `
-      <div class="scoreboard-big">
-        <div class="team-big tU">${m.uTeam.name}</div>
-        <div class="score-num num"><span class="tU">${m.uScore}</span> – <span class="tO">${m.oScore}</span></div>
-        <div class="team-big tO sb-side-right">${m.opp.name}</div>
-      </div>
+      ${renderSeriesScore(m, true)}
 
       <div class="result-banner ${won ? 'win' : 'loss'}">
         ${won ? `${m.uTeam.name} ${L('MEMENANGKAN SERI', 'WINS THE SERIES')}` : `${m.opp.name} ${L('MEMENANGKAN SERI', 'TAKES THE SERIES')}`}

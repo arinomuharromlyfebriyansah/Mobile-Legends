@@ -14,7 +14,8 @@ import {
   setClubInfoTab
 } from '../engine/clubInfoEngine';
 import { calcCurrentMonthlyWageBillJt, ensureClubFinances, fmtJt } from '../engine/financeEngine';
-import { fmtIDR, natFlag } from '../engine/ovr';
+import { calcRoleOvr, fmtIDR, natFlag } from '../engine/ovr';
+import { clubEmblem } from './components/emblem';
 import { formStrip, ratingValue, roleTag, statBar, type StatBarTone } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
 import { renderTile, renderTileEmpty } from './components/tile';
@@ -59,6 +60,12 @@ export function initClubInfoBindings(): void {
 
 export function handleClubInfoSubTab(tabId: string): void {
   setClubInfoTab(tabId as ClubInfoSubTab);
+}
+
+/** Same measure as rival clubs: plain starter average, without chemistry or playstyle bonuses. */
+function userStarterOvr(): number {
+  const ps = STATE.roster.slice(0, 5).filter((p) => p !== null);
+  return ps.length ? ps.reduce((a, p) => a + (p.attrs ? calcRoleOvr(p.attrs, p.role) : p.rating), 0) / ps.length : 0;
 }
 
 function renderStarBar(rating: number, max = 5): string {
@@ -284,7 +291,7 @@ function renderSquadTab(d: ClubDossier): string {
   return `
     <div class="match-stack">
       <div class="stat-row">
-        <div class="stat-pill"><div class="lbl">${L('Rata-rata OVR', 'Avg Starter OVR')}</div><div class="val">${ratingValue(d.avgOvr)}</div></div>
+        <div class="stat-pill"><div class="lbl">${L('Rata-rata OVR', 'Avg Starter OVR')}</div><div class="val">${ratingValue(d.isUser ? userStarterOvr() : d.avgOvr)}</div></div>
         <div class="stat-pill"><div class="lbl">${L('Rata-rata Usia', 'Avg Age')}</div><div class="val">${d.avgAge} ${L('th', 'yo')}</div></div>
         <div class="stat-pill"><div class="lbl">${L('Chemistry Skuad', 'Squad Chemistry')}</div><div class="val">${d.chemistry}%</div></div>
         <div class="stat-pill"><div class="lbl">${L('Kuota Import', 'Import Quota')}</div><div class="val ${d.importStarterCount > 2 ? 'txt-loss' : 'txt-info'}">${d.importStarterCount}/2 (${d.importClubCount}/3)</div></div>
@@ -637,7 +644,7 @@ export function renderClubInfoView(): string {
     `,
     body: `
       <div class="club-header-identity">
-        <span class="club-short-badge ${d.isUser ? 'club-badge-user' : ''}">${d.short}</span>
+        ${clubEmblem(d.id, 44)}
         <h1 class="page-title">${d.name}</h1>
         ${d.isUser ? `<span class="tag green">${L('KLUB KAMU', 'YOUR CLUB')}</span>` : `<span class="tag">${d.kind === 'MDL' ? 'MDL' : d.kind === 'INTL' ? 'INTL' : 'MPL RIVAL'}</span>`}
       </div>
@@ -645,7 +652,7 @@ export function renderClubInfoView(): string {
       <div class="stat-row off-kpi-row">
         <div class="stat-pill"><div class="lbl">${L('Peringkat', 'Standing')}</div><div class="val">${d.rank ? `#${d.rank}` : '–'}</div></div>
         <div class="stat-pill"><div class="lbl">${L('Rekor', 'Record')}</div><div class="val">${d.wins}W–${d.losses}L</div></div>
-        <div class="stat-pill"><div class="lbl">Team OVR</div><div class="val">${ratingValue(d.avgOvr)}</div></div>
+        <div class="stat-pill"><div class="lbl">${L('Rata-rata OVR', 'Average OVR')}</div><div class="val">${ratingValue(d.isUser ? userStarterOvr() : d.avgOvr)}</div></div>
         <div class="stat-pill"><div class="lbl">${L('Prestise', 'Prestige')}</div><div class="val">${d.prestige}</div></div>
         <div class="stat-pill"><div class="lbl">${L('Fanbase', 'Fanbase')}</div><div class="val">${d.fanbase}</div></div>
         <div class="stat-pill"><div class="lbl">Chemistry</div><div class="val">${d.chemistry}%</div></div>

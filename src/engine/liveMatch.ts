@@ -1599,8 +1599,8 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     impact: rosterDiff,
     labelId: 'Kualitas Skuad & Eksekusi Mekanik',
     labelEn: 'Roster Quality & Mechanical Execution',
-    detailId: `Team OVR ${uStatsFin.total} vs ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`,
-    detailEn: `Team OVR ${uStatsFin.total} vs ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`
+    detailId: `Power Tim ${uStatsFin.total} vs ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`,
+    detailEn: `Team Power ${uStatsFin.total} vs ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`
   });
 
   // Sort by biggest absolute swing so the #1 decisive reason sits at the top!
