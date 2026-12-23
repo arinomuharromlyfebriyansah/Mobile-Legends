@@ -11,7 +11,6 @@ import {
 } from '../engine/season';
 import { advanceOffSeasonDay } from '../engine/transferEngine';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
-import { getContinueTarget } from './continueFlow';
 import { icon, type IconName } from './icons';
 import { openDatabaseModal, openHallOfFame, openPlayerProfileModal, trapFocusInContainer } from './modals';
 
@@ -363,20 +362,6 @@ function executePaletteItem(index: number): void {
   item.run();
 }
 
-function renderContinueCta(): string {
-  const target = getContinueTarget();
-  const when = !target
-    ? ''
-    : target.days === 0
-      ? L('ke Cup', 'to the Cup')
-      : L(`${target.days} hari ke ${target.kind === 'CUP' ? 'Cup' : 'match'}`, `${target.days}d to ${target.kind === 'CUP' ? 'Cup' : 'match'}`);
-  return `<button type="button" class="topbar-cta" data-action="topbar-continue">
-           <span>${L('Lanjut', 'Continue')}</span>
-           ${when ? `<span class="topbar-cta-when num">${when}</span>` : ''}
-           ${icon('chevronRight', 15)}
-         </button>`;
-}
-
 export function initTopBarBindings(deps: {
   toggleLang: () => void;
   confirmReset: () => void;
@@ -523,7 +508,10 @@ export function renderTopBar(): string {
            ${icon('swords', 14)}
            <span>${L('Matchday', 'Matchday')}</span>
          </button>`
-      : renderContinueCta();
+      : `<button type="button" class="topbar-cta" data-action="topbar-continue">
+           <span>${L('Lanjut', 'Continue')}</span>
+           ${icon('chevronRight', 15)}
+         </button>`;
   } else {
     leftHtml = `
       <div class="topbar-brand">

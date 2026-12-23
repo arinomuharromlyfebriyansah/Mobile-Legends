@@ -5358,78 +5358,9 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
   margin: var(--sp-3) 0 var(--sp-2);
 }
 
-/* Continue summary */
-.topbar-cta-when {
-  font-weight: 500;
-  font-size: var(--fs-small);
-}
-
+/* Continue prompts */
 .cont-text {
   color: var(--text-secondary);
-}
-
-.cont-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-2);
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.cont-range,
-.cont-more {
-  font-size: var(--fs-small);
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.cont-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 var(--sp-5);
-}
-
-.cont-stat {
-  display: grid;
-  grid-template-columns: 1fr auto 72px;
-  gap: var(--sp-2);
-  padding: 6px 0;
-  font-size: var(--fs-data);
-}
-
-.cont-stat-lbl {
-  color: var(--text-secondary);
-}
-
-.cont-stat-val {
-  font-weight: 600;
-}
-
-.cont-stat-delta {
-  text-align: right;
-}
-
-.cont-news {
-  list-style: none;
-}
-
-.cont-news-btn {
-  width: 100%;
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  padding: 6px var(--sp-2);
-  border-radius: var(--radius-sm);
-  text-align: left;
-  font-size: var(--fs-data);
-}
-
-.cont-news-btn:hover {
-  background: var(--bg-subtle);
 }
 
 .cont-actions {
@@ -5444,12 +5375,7 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 }
 
 @media (max-width: 560px) {
-  .topbar-cta-when {
-    display: none;
-  }
-
-  .prematch-talks,
-  .cont-stats {
+  .prematch-talks {
     grid-template-columns: 1fr;
   }
 

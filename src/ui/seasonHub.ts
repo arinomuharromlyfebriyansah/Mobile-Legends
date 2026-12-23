@@ -108,7 +108,6 @@ import {
 import { formStrip, ratingValue, roleTag, statBar } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
 import { renderTile, renderTileEmpty } from './components/tile';
-import { advanceOneDay } from './continueFlow';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
 import { handleFinanceTableSort, openRenewContractModal, renderFinancesTab } from './financesView';
 import { icon, stripEmoji } from './icons';
@@ -179,9 +178,6 @@ export function initOverviewBindings(): void {
     },
     'dash-quick-sim-match': () => {
       quickSimMatchToday(false);
-    },
-    'dash-advance-day': () => {
-      advanceOneDay();
     },
     'dash-quick-sim-reg': () => {
       quickSimRegular();
@@ -2244,7 +2240,6 @@ function renderOverviewDashboard(
           <button type="button" class="btn-sm" data-action="dash-quick-sim-match">${icon('fastForward', 13)} ${L('Quick Sim', 'Quick Sim')}</button>
         `
             : `
-          <button type="button" class="btn-sm" data-action="dash-advance-day">${icon('play', 13)} ${L('+1 Hari', '+1 Day')}</button>
           <button type="button" class="btn-sm" data-action="dash-quick-sim-reg">${icon('fastForward', 13)} ${t('quickSim')}</button>
           <button type="button" class="btn-sm" data-action="nav-tab" data-tab="CALENDAR">${icon('calendar', 13)} ${L('Atur Latihan', 'Edit Plan')}</button>
         `
@@ -2271,7 +2266,6 @@ function renderOverviewDashboard(
     `;
     nextMatchFooter = `
       <div class="nm-actions">
-        <button type="button" class="btn-sm" data-action="dash-advance-day">${icon('play', 13)} ${L('+1 Hari', '+1 Day')}</button>
         <button type="button" class="btn-sm" data-action="dash-quick-sim-reg">${icon('fastForward', 13)} ${t('quickSim')}</button>
       </div>
     `;
