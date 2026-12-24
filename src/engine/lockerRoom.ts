@@ -5,6 +5,7 @@ import type {
   SeasonalPatch,
   TrainSessionId
 } from '../types';
+import { addLog } from '../core/activityLog';
 import { getLang, L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
@@ -123,13 +124,10 @@ export function checkBurnoutAfterMatch(starters: (Player | null)[]): void {
       if (STATE.rng() < risk) {
         p.burnoutDays = days;
         p.morale = addMorale(p.morale ?? 74, -8);
-        STATE.logs.unshift({
-          type: 'loss',
-          text: L(
+        addLog('loss', () => L(
             `🏥 BURNOUT ALERT: ${p.baseName} mengalami Wrist Strain / kelelahan berat (${days} hari, -6.5 OVR)! Beri sesi Rest atau rotasi cadangan.`,
             `🏥 BURNOUT ALERT: ${p.baseName} suffered Wrist Strain / Burnout (${days} days, -6.5 OVR)! Schedule Rest or rotate a sub.`
-          )
-        });
+          ));
         sendLetter('burnout', {
           category: 'BURNOUT',
           urgent: true,
@@ -195,13 +193,10 @@ export function evaluatePlayingTimePromises(): void {
           `Sudah ${p.benchedStreak} seri beruntun di bangku cadangan. Dia meminta tempat di susunan utama atau dijual.`,
           `Benched for ${p.benchedStreak} straight series — unhappy & demands Starting spot or Transfer!`
         );
-        STATE.logs.unshift({
-          type: 'loss',
-          text: L(
+        addLog('loss', () => L(
             `😠 LOCKER ROOM: ${p.baseName} protes karena dicadangkan ${p.benchedStreak} seri beruntun!`,
             `😠 LOCKER ROOM: ${p.baseName} is unhappy after ${p.benchedStreak} straight series on the bench!`
-          )
-        });
+          ));
         sendLetter('bench_complaint', {
           category: 'MORALE',
           urgent: true,
@@ -263,13 +258,10 @@ export function tryHeroPoolExpansion(p: Player, patch: SeasonalPatch | null): vo
   p.signatureHeroes.push(learned.name);
   if (p.statsS18) p.statsS18.uniqueHeroes = (p.statsS18.uniqueHeroes || 8) + 1;
 
-  STATE.logs.unshift({
-    type: 'coach',
-    text: L(
+  addLog('coach', () => L(
       `🎭 HERO POOL UP! ${p.baseName} (${p.role}) kini menguasai ${learned.name} sebagai Signature Hero baru!`,
       `🎭 HERO POOL UP! ${p.baseName} (${p.role}) mastered ${learned.name} as a new Signature Hero!`
-    )
-  });
+    ));
   sendLetter('new_hero', {
     category: 'SCOUT',
     key: p.id,

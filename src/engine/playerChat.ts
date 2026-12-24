@@ -13,6 +13,7 @@ import type {
   PersonalityTrait,
   Player
 } from '../types';
+import { addLog } from '../core/activityLog';
 import { answerComplaints } from './complaints';
 import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
@@ -341,15 +342,19 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
   if (facts.kept) forget('chatSoon', p.id);
   if (topic === 'REASSURE' && tone !== 'HARSH' && !typed && facts.bench && outcome !== 'NEGATIVE' && !recall('chatSoon', p.id)) remember('chatSoon', p.id);
 
-  const parts: string[] = [];
-  const fmt = (n: number) => (n > 0 ? `+${n}` : `${n}`);
-  if (dMorale) parts.push(`Morale ${fmt(dMorale)}`);
-  if (dSharp) parts.push(`${L('Ketajaman', 'Sharpness')} ${fmt(dSharp)}`);
-  if (dChem) parts.push(`${L('Chemistry', 'Chemistry')} ${fmt(dChem)}`);
-  if (dRapport) parts.push(`${L('Hubungan', 'Rapport')} ${fmt(dRapport)}`);
-  if (resolved) parts.push(L('Keluhan selesai', 'Complaint resolved'));
-  if (p.unhappy && wantsOut && score < -6) parts.push(L('Meminta dijual', 'Transfer request'));
-  const effectTxt = parts.join(' · ') || L('Tidak ada perubahan', 'No change');
+  const wantsSale = Boolean(p.unhappy && wantsOut && score < -6);
+  const describe = (): string => {
+    const parts: string[] = [];
+    const fmt = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+    if (dMorale) parts.push(`Morale ${fmt(dMorale)}`);
+    if (dSharp) parts.push(`${L('Ketajaman', 'Sharpness')} ${fmt(dSharp)}`);
+    if (dChem) parts.push(`${L('Chemistry', 'Chemistry')} ${fmt(dChem)}`);
+    if (dRapport) parts.push(`${L('Hubungan', 'Rapport')} ${fmt(dRapport)}`);
+    if (resolved) parts.push(L('Keluhan selesai', 'Complaint resolved'));
+    if (wantsSale) parts.push(L('Meminta dijual', 'Transfer request'));
+    return parts.join(' · ') || L('Tidak ada perubahan', 'No change');
+  };
+  const effectTxt = describe();
 
   pushChat(p.id, { from: 'MANAGER', text: managerText, topic, tone });
   if (harshTyped && tone !== toneIn) {
@@ -360,13 +365,10 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
   }
   pushChat(p.id, { from: 'PLAYER', text: replyText, outcome, effectTxt });
 
-  STATE.logs.unshift({
-    type: outcome === 'NEGATIVE' ? 'loss' : outcome === 'POSITIVE' ? 'win' : 'info',
-    text: L(
-      `Bicara berdua dengan ${p.baseName} (${TOPIC_INFO[topic].id}): ${effectTxt}`,
-      `1-on-1 chat with ${p.baseName} (${TOPIC_INFO[topic].en}): ${effectTxt}`
-    )
-  });
+  addLog(outcome === 'NEGATIVE' ? 'loss' : outcome === 'POSITIVE' ? 'win' : 'info', () => L(
+      `Bicara berdua dengan ${p.baseName} (${TOPIC_INFO[topic].id}): ${describe()}`,
+      `1-on-1 chat with ${p.baseName} (${TOPIC_INFO[topic].en}): ${describe()}`
+    ));
   requestRender();
   return { outcome, reply: replyText, effectTxt };
 }

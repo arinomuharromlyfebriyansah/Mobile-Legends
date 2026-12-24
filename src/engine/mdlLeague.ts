@@ -1,4 +1,5 @@
 import { sendLetter } from './inboxVoice';
+import { addLog } from '../core/activityLog';
 import { getClubHeadCoach } from './coachCarousel';
 import type {
   MdlBracketMatch,
@@ -379,7 +380,7 @@ function finalizePreSeasonOutcome(cup: PreSeasonCupState, outcome: 'CHAMPION' | 
         ? `🥈 Pre-Season Cup Runner-Up (${cup.championName} wins). Squad chemistry rises (+${chemBoost} Chemistry)!`
         : `⚔️ Pre-Season Cup Semifinalist (${cup.championName} wins). Early squad synergy built (+${chemBoost} Chemistry).`;
 
-  STATE.logs.unshift({ type: outcome === 'CHAMPION' ? 'win' : 'info', text: L(summaryId, summaryEn) });
+  addLog(outcome === 'CHAMPION' ? 'win' : 'info', () => L(summaryId, summaryEn));
   sendLetter('cup_result', {
     category: 'COMPETITION',
     facts: { outcome },

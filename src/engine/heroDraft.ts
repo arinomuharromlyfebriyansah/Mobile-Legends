@@ -798,6 +798,7 @@ export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): H
   const userScore = +(userComp.compScore + Math.max(0, counterScore * 0.4) + userProfScore * 0.4).toFixed(1);
   const oppScore = +(oppComp.compScore + Math.max(0, -counterScore * 0.4) + oppProfScore * 0.4).toFixed(1);
 
+  // The same steps up and down: 0.4, 2 and 6
   const advTxtId =
     advantage >= 6.0
       ? `Draft unggul jauh (+${advantage.toFixed(1)}, nilai ${userComp.grade})`
@@ -807,8 +808,10 @@ export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): H
           ? `Draft sedikit unggul (+${advantage.toFixed(1)}, nilai ${userComp.grade})`
           : advantage <= -10.0
             ? `Draft berantakan (${advantage.toFixed(1)}, nilai ${userComp.grade})`
-            : advantage <= -3.0
+            : advantage <= -6.0
               ? `Draft kalah jauh (${advantage.toFixed(1)}, nilai ${userComp.grade})`
+              : advantage <= -2.0
+                ? `Draft kalah (${advantage.toFixed(1)}, nilai ${userComp.grade})`
               : advantage < -0.4
                 ? `Draft sedikit kalah (${advantage.toFixed(1)}, nilai ${userComp.grade})`
                 : `Draft seimbang (${advantage >= 0 ? '+' : ''}${advantage.toFixed(1)}, nilai ${userComp.grade})`;
@@ -822,10 +825,12 @@ export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): H
           ? `Slight Draft Edge (+${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
           : advantage <= -10.0
             ? `Catastrophic / Troll Draft (${advantage.toFixed(1)} edge | Grade ${userComp.grade})!`
-            : advantage <= -3.0
+            : advantage <= -6.0
               ? `Heavily Outdrafted (${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
+              : advantage <= -2.0
+                ? `Outdrafted (${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
               : advantage < -0.4
-                ? `Tough Draft (${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
+                ? `Slightly Behind in Draft (${advantage.toFixed(1)} edge | Grade ${userComp.grade})`
                 : `Even Draft (${advantage >= 0 ? '+' : ''}${advantage.toFixed(1)} | Grade ${userComp.grade})`;
 
   return {

@@ -329,7 +329,7 @@ export function renderSetup(): string {
         <div class="stat-pill"><div class="lbl">${L('Rata-rata OVR', 'Average OVR')}</div><div class="val">${ratingValue(avgOvr)}</div></div>
         <div class="stat-pill"><div class="lbl">${L('Budget', 'Budget')}</div><div class="val txt-warn">${fmtJt(club.budgetJt)}</div></div>
         <div class="stat-pill"><div class="lbl">Prestige</div><div class="val">${club.prestige}</div></div>
-        <div class="stat-pill"><div class="lbl">${L('Gaji/Bln', 'Wage Cap')}</div><div class="val">${fmtJt(club.wageBudgetJt)}</div></div>
+        <div class="stat-pill"><div class="lbl">${L('Batas gaji/bln', 'Wage cap/mo')}</div><div class="val">${fmtJt(club.wageBudgetJt)}</div></div>
       </div>
 
       <div class="kv-list setup-club-meta">

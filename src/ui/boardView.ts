@@ -1,4 +1,4 @@
-import type { ManagerSeasonHistory } from '../types';
+import type { BoardObjective, ManagerSeasonHistory } from '../types';
 import { getClubHeadCoach } from '../engine/coachCarousel';
 import { showDominoModal } from './coachCarouselView';
 import { L } from '../core/i18n';
@@ -19,6 +19,14 @@ import { ratingValue, statBar } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
+
+const OBJECTIVE_STATUS: Record<BoardObjective['status'], () => string> = {
+  PENDING: () => L('Belum dimulai', 'Not started'),
+  ON_TRACK: () => L('Sesuai target', 'On track'),
+  AT_RISK: () => L('Terancam', 'At risk'),
+  MET: () => L('Tercapai', 'Met'),
+  FAILED: () => L('Gagal', 'Missed')
+};
 
 let careerHistorySort: TableSortState = { key: 'season', dir: 'desc' };
 let boardBindingsReady = false;
@@ -133,7 +141,7 @@ export function renderBoardTab(): string {
                 <div class="board-obj-row">
                   <div class="board-obj-top">
                     <span class="tag ${o.mandatory ? 'gold' : ''}">${o.mandatory ? L('WAJIB', 'MANDATORY') : L('SEKUNDER', 'SECONDARY')}</span>
-                    <span class="board-obj-status ${statusCls}">${o.status}</span>
+                    <span class="board-obj-status ${statusCls}">${OBJECTIVE_STATUS[o.status]()}</span>
                   </div>
                   <div class="board-obj-label">${L(o.labelId, o.labelEn)}</div>
                 </div>

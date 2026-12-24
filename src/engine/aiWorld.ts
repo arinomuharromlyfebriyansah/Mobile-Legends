@@ -1,4 +1,5 @@
 import type { Player, Role, TacticalStyle, Team } from '../types';
+import { addLog } from '../core/activityLog';
 import { GAME_DAYS, speedUpSettling } from './settling';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
@@ -102,7 +103,7 @@ function bestCandidate(orgId: string, role: Role, foreignOk: boolean): { p: Play
 }
 
 function newsLine(idTxt: string, enTxt: string): void {
-  STATE.logs.unshift({ type: 'info', text: L(idTxt, enTxt) });
+  addLog('info', () => L(idTxt, enTxt));
   addTransferNews('OFFICIAL', idTxt, enTxt);
 }
 
@@ -197,13 +198,10 @@ export function aiWeeklyManagement(): void {
           p.aiBenched = true;
           alt.aiBenched = false;
           changed = true;
-          STATE.logs.unshift({
-            type: 'info',
-            text: L(
+          addLog('info', () => L(
               `🔄 ${club.short}: ${p.baseName} (${p.role}) dicadangkan karena form buruk (⭐${form.toFixed(1)}), ${alt.baseName} masuk starter.`,
               `🔄 ${club.short}: ${p.baseName} (${p.role}) benched for poor form (⭐${form.toFixed(1)}), ${alt.baseName} starts.`
-            )
-          });
+            ));
           return;
         }
         if (academy && (d.callUps ?? 0) < MAX_CALLUPS && academy.rating >= p.rating - 1) {
@@ -252,13 +250,10 @@ export function aiAfterSeries(team: Team, won: boolean): void {
     const next = chooseAiStance(team.id, starters, team.style);
     if (next !== team.style) {
       const coach = getClubHeadCoach(team.id);
-      STATE.logs.unshift({
-        type: 'info',
-        text: L(
+      addLog('info', () => L(
           `📋 ${team.short} (${coach?.name ?? 'Coach'}) mengubah filosofi setelah 3 kekalahan beruntun: ${team.style} → ${next}.`,
           `📋 ${team.short} (${coach?.name ?? 'Coach'}) switch philosophy after 3 straight losses: ${team.style} → ${next}.`
-        )
-      });
+        ));
       team.style = next;
     }
     d.lossStreak = 0;

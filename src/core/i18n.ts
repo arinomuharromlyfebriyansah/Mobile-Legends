@@ -213,6 +213,17 @@ export function setLang(lang: Lang): void {
   }
 }
 
+/** Runs a text function in the given language, whatever the user has chosen. */
+export function inLang<T>(lang: Lang, fn: () => T): T {
+  const chosen = currentLang;
+  currentLang = lang;
+  try {
+    return fn();
+  } finally {
+    currentLang = chosen;
+  }
+}
+
 export function t<K extends keyof TranslationPack>(key: K): TranslationPack[K] {
   return I18N[currentLang][key];
 }

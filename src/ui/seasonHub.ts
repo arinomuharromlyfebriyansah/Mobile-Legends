@@ -30,6 +30,7 @@ import { dealButton, renderLetterActions, renderScoutingTalks, renderWindowTile 
 import { renderCoachesTab } from './coachCarouselView';
 import { renderChatTab } from './playerChatView';
 import { getLang, L, t } from '../core/i18n';
+import { logText } from '../core/activityLog';
 import { autoSlotId, deleteSaveSlot, exportSaveJson, isAutoSlot, loadFromSlot, saveToSlot } from '../core/persistence';
 import { clamp } from '../core/rng';
 import { getSaveSlotsCache, requestRender, STATE } from '../core/state';
@@ -2840,7 +2841,7 @@ function renderOverviewDashboard(
         <div class="tile-feed-list">
           ${STATE.logs
             .slice(0, 15)
-            .map((l) => `<div class="log-entry ${l.type}">${stripEmoji(l.text)}</div>`)
+            .map((l) => `<div class="log-entry ${l.type}">${stripEmoji(logText(l))}</div>`)
             .join('')}
         </div>
       `
@@ -3022,7 +3023,7 @@ export function renderSeason(): string {
                     size: 'full',
                     body:
                       STATE.logs.length > 0
-                        ? `<div class="tile-feed-list tile-feed-tall">${STATE.logs.map((l) => `<div class="log-entry ${l.type}">${stripEmoji(l.text)}</div>`).join('')}</div>`
+                        ? `<div class="tile-feed-list tile-feed-tall">${STATE.logs.map((l) => `<div class="log-entry ${l.type}">${stripEmoji(logText(l))}</div>`).join('')}</div>`
                         : renderTileEmpty(L('Belum ada catatan aktivitas.', 'No activity yet.'))
                   })}
                 </div>

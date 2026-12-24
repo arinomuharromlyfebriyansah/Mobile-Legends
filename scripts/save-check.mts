@@ -1,5 +1,6 @@
 // Run: npx tsx scripts/save-check.mts
 // Careers keep their own autosave, nothing leaks from one career into the next, and a match survives a reload.
+// Also: activity log in both languages and wage caps above the starting wages.
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
 const LS: Record<string, string> = {};
@@ -18,6 +19,13 @@ S.startCareerS18('ONIC'); const a = STATE.careerId;
 for (let i = 0; i < 3; i++) { toMatch(); S.quickSimMatchToday(true); }
 await P.autoSaveCareer(); const winsA = STATE.teams[0].wins + STATE.teams[0].losses;
 ok(winsA === 3 && Object.keys(STATE.clubH2H).length > 0, 'career A has a history');
+
+// The activity log follows the language; nobody starts over the wage cap
+const { logText } = await at('/core/activityLog.ts'), { setLang } = await at('/core/i18n.ts'), Fin = await at('/engine/financeEngine.ts');
+setLang('en'); ok(STATE.logs.length > 5 && !STATE.logs.some((l: any) => /\b(tidak|latihan|musim|juara|dimulai)\b/i.test(logText(l))), 'the log is English in English');
+setLang('id'); ok(STATE.logs.some((l: any) => /latihan|musim/i.test(logText(l))), 'and Indonesian in Indonesian');
+for (const c of ['BTR', 'NAVI', 'TLID', 'AE', 'ONIC', 'EVOS', 'DEWA', 'RRQ', 'GEEK']) { S.startCareerS18(c); ok(Fin.calcCurrentMonthlyWageBillJt(STATE.roster) <= STATE.finances.wageBudgetMonthlyJt, `${c} starts under its wage cap`); }
+await settle(); Object.keys(LS).filter((k) => k !== `mpl_fm_save_autosave_${a}`).forEach((k) => delete LS[k]); await P.refreshSaveSlots(false);
 
 // Career B starts clean and beside it
 S.startCareerS18('RRQ'); await settle();

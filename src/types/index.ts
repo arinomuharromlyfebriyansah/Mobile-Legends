@@ -1233,6 +1233,8 @@ export interface WheelSlice {
 export interface LogEntry {
   type: 'info' | 'win' | 'loss' | 'coach';
   text: string;
+  /** Missing in entries of older saves. */
+  textEn?: string;
 }
 
 export interface DayLogEntry {

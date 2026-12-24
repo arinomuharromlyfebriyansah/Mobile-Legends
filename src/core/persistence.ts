@@ -9,6 +9,7 @@ import { migrateCalendar, migrateWindow } from './saveMigration';
 import { fmtDay } from '../engine/calendar';
 import { ensureBoardState, ensureManagerCareer } from '../engine/boardEngine';
 import { ensureClubFinances } from '../engine/financeEngine';
+import { getS18ClubProfile } from '../data/clubs';
 import { ensureSeasonalPatch } from '../engine/heroDraft';
 
 const DB_NAME = 'mpl_id_fm_manager_v1';
@@ -196,6 +197,10 @@ function applyLoadedState(rec: SaveRecord): void {
   if (!STATE.inboxFilter) STATE.inboxFilter = 'ALL';
   if (!STATE.leagueSubTab) STATE.leagueSubTab = 'MPL';
   if (STATE.config.gameType === 'CAREER_S18' && !STATE.finances) ensureClubFinances();
+  // Careers from before the caps matched the real squads were over the cap from the first day
+  if (STATE.config.gameType === 'CAREER_S18' && STATE.finances) {
+    STATE.finances.wageBudgetMonthlyJt = Math.max(STATE.finances.wageBudgetMonthlyJt ?? 0, getS18ClubProfile(STATE.config.franchiseId).wageBudgetJt);
+  }
   if (STATE.config.gameType === 'CAREER_S18' && !STATE.board) ensureBoardState();
   if (!STATE.playerChats || typeof STATE.playerChats !== 'object') STATE.playerChats = {};
   if (STATE.managerProfile === undefined) STATE.managerProfile = null;

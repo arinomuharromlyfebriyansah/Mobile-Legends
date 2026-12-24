@@ -1,4 +1,5 @@
 import type { ManagerProfile } from '../types';
+import { addLog, logEntry } from '../core/activityLog';
 import type {
   CalendarRound,
   Player,
@@ -365,27 +366,17 @@ chips: ['Chemistry dan morale bertambah'],
  bodyEn: `Use Week 0 Pre-Season to play the Pre-Season Cup (Live or Quick Sim) to build Team Chemistry before MPL ID Week 1. Parallel MDL Indonesia (16 teams) will also run every week for wonderkid scouting!`
 });
   STATE.logs = [
-    {
-      type: 'coach',
-      text: L(
+    logEntry('coach', () => L(
         `🧪 ${patch.version} — ${patch.titleId}: Buff (${buffNames}) | Nerf (${nerfNames})`,
         `🧪 ${patch.version} — ${patch.titleEn}: Buffed (${buffNames}) | Nerfed (${nerfNames})`
-      )
-    },
-    {
-      type: 'info',
-      text: L(
+      )),
+    logEntry('info', () => L(
         `Pramusim Season ${STATE.seasonNum} dimulai ${fmtDay(0, true)}. Musim reguler dibuka ${fmtDay(getSeasonCalendar(STATE.seasonNum || 18).regularStart, true)}.`,
         `Season ${STATE.seasonNum} pre-season starts ${fmtDay(0, true)}. The regular season opens ${fmtDay(getSeasonCalendar(STATE.seasonNum || 18).regularStart, true)}.`
-      )
-    },
-    {
-      type: 'info',
-      text:
-        getLang() === 'id'
+      )),
+    logEntry('info', () => getLang() === 'id'
           ? `MPL ID Season ${STATE.seasonNum} dimulai! ${STATE.config.gameType === 'CAREER_S18' ? 'Mode Career Real Roster' : `Seed: ${STATE.seed}`} | Lawan: 8 Franchise MPL ID!`
-          : `MPL ID Season ${STATE.seasonNum} live! ${STATE.config.gameType === 'CAREER_S18' ? 'Real Roster Career Mode' : `Seed: ${STATE.seed}`} | Facing 8 MPL ID Franchises!`
-    }
+          : `MPL ID Season ${STATE.seasonNum} live! ${STATE.config.gameType === 'CAREER_S18' ? 'Real Roster Career Mode' : `Seed: ${STATE.seed}`} | Facing 8 MPL ID Franchises!`)
   ];
   STATE.screen = 'SEASON';
   void autoSaveCareer();
@@ -452,10 +443,7 @@ export function promoteFromAcademy(playerId: string): void {
   initPlayerDyn(p);
   STATE.roster.push(p);
   adjustChemistry(-2);
-  STATE.logs.unshift({
-    type: 'info',
-    text: L(`${p.baseName} (${p.role}, OVR ${p.rating}) naik dari akademi ke tim utama.`, `⬆️ Academy Promotion: ${p.baseName} (${p.role}, OVR ${p.rating}) promoted to First Team!`)
-  });
+  addLog('info', () => L(`${p.baseName} (${p.role}, OVR ${p.rating}) naik dari akademi ke tim utama.`, `⬆️ Academy Promotion: ${p.baseName} (${p.role}, OVR ${p.rating}) promoted to First Team!`));
   void autoSaveCareer();
   requestRender();
 }
@@ -476,10 +464,7 @@ export function demoteToAcademy(rosterIdx: number): void {
   p.orgName = club.academyName;
   p.tier = 'MDL';
   if (p.contract) p.contract.squadRole = 'ACADEMY';
-  STATE.logs.unshift({
-    type: 'info',
-    text: L(`⬇️ ${p.baseName} diturunkan ke ${club.academyName} untuk jam terbang MDL.`, `⬇️ ${p.baseName} assigned to ${club.academyName} for MDL playing time.`)
-  });
+  addLog('info', () => L(`⬇️ ${p.baseName} diturunkan ke ${club.academyName} untuk jam terbang MDL.`, `⬇️ ${p.baseName} assigned to ${club.academyName} for MDL playing time.`));
   void autoSaveCareer();
   requestRender();
 }
@@ -537,10 +522,7 @@ export function signWorldPlayer(playerId: string): void {
   initPlayerDyn(p);
   STATE.roster.push(p);
   adjustChemistry(-6);
-  STATE.logs.unshift({
-    type: 'coach',
-    text: L(`${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) resmi bergabung dengan ${STATE.config.teamName}.`, `✍️ Official Signing: ${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) joins ${STATE.config.teamName}!`)
-  });
+  addLog('coach', () => L(`${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) resmi bergabung dengan ${STATE.config.teamName}.`, `✍️ Official Signing: ${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) joins ${STATE.config.teamName}!`));
   closeModal();
   void autoSaveCareer();
   requestRender();
@@ -591,13 +573,10 @@ export function simRoundMatches(r: CalendarRound, userRes: SeriesResult | null):
       const oScore = a.isUser ? res.scoreB : res.scoreA;
       const games = res.games;
       STATE.dayLog[STATE.calDay] = { kind: 'match', won, txt: `${won ? 'W' : 'L'} ${uScore}-${oScore}` };
-      STATE.logs.unshift({
-        type: won ? 'win' : 'loss',
-        text: `W${r.w}, ${fmtDay(STATE.calDay)}: ${won ? 'WIN' : 'LOSS'} ${uScore}-${oScore} vs ${opp.name} (${games.map((g) => `${g.killsA}-${g.killsB}`).join(', ')})`
-      });
+      addLog(won ? 'win' : 'loss', () => `W${r.w}, ${fmtDay(STATE.calDay)}: ${won ? 'WIN' : 'LOSS'} ${uScore}-${oScore} vs ${opp.name} (${games.map((g) => `${g.killsA}-${g.killsB}`).join(', ')})`);
       games.forEach((g) => {
         if (g.triggers.length) {
-          STATE.logs.unshift({ type: 'coach', text: `⚡ ${t('coachTrigger')} (G${g.g}): ${g.triggers.join(' | ')}` });
+          addLog('coach', () => `⚡ ${t('coachTrigger')} (G${g.g}): ${g.triggers.join(' | ')}`);
         }
       });
       const curRank = getSortedStandings().findIndex((x) => x.isUser) + 1;
@@ -606,10 +585,7 @@ export function simRoundMatches(r: CalendarRound, userRes: SeriesResult | null):
   });
   leagueHeadlines();
   if (!userInRound) {
-    STATE.logs.unshift({
-      type: 'info',
-      text: `W${r.w}, ${fmtDay(STATE.calDay)}: ${L('tim kamu tidak bertanding, latihan tetap berjalan.', 'no match for your team, training continues.')}`
-    });
+    addLog('info', () => `W${r.w}, ${fmtDay(STATE.calDay)}: ${L('tim kamu tidak bertanding, latihan tetap berjalan.', 'no match for your team, training continues.')}`);
   }
 }
 
@@ -710,10 +686,7 @@ export function advanceDay(silent = false): boolean {
     if (ko) settleKnockoutRound(ko, null);
     if (r || ko) STATE.dayLog[STATE.calDay] = { ...STATE.dayLog[STATE.calDay], kind: 'bye', txt: '' };
     else if (!silent) {
-      STATE.logs.unshift({
-        type: 'info',
-        text: `${fmtDay(STATE.calDay)}: ${L(TRAIN_SESSIONS[am].idName, TRAIN_SESSIONS[am].enName)}, ${L(TRAIN_SESSIONS[pm].idName, TRAIN_SESSIONS[pm].enName)}`
-      });
+      addLog('info', () => `${fmtDay(STATE.calDay)}: ${L(TRAIN_SESSIONS[am].idName, TRAIN_SESSIONS[am].enName)}, ${L(TRAIN_SESSIONS[pm].idName, TRAIN_SESSIONS[pm].enName)}`);
     }
   }
   nextDay();
@@ -942,10 +915,7 @@ export function confirmTransfer(idx: number): void {
   STATE.roster[slot] = newP;
   STATE.transferUsed = true;
   adjustChemistry(-7);
-  STATE.logs.unshift({
-    type: 'info',
-    text: `🔄 Transfer: ${newP.name} (${newP.orgShort}, OVR ${newP.rating}) IN ↔ ${oldP?.name ?? ''} OUT`
-  });
+  addLog('info', () => `🔄 Transfer: ${newP.name} (${newP.orgShort}, OVR ${newP.rating}) IN ↔ ${oldP?.name ?? ''} OUT`);
   closeModal();
   void autoSaveCareer();
   requestRender();
@@ -996,10 +966,7 @@ function settleKnockoutRound(ko: KnockoutToday, userRes: SeriesResult | null): v
       onUserSeriesResult(opp, won, uScore, oScore, context);
       STATE.dayLog[STATE.calDay] = { kind: 'match', won, txt: `${won ? 'W' : 'L'} ${uScore}-${oScore}` };
     }
-    STATE.logs.unshift({
-      type: sp === ko.user ? (res.winner.isUser ? 'win' : 'loss') : 'info',
-      text: `${knockoutLabel(sp, ko.stage)}, ${fmtDay(STATE.calDay)}: ${sp.a.name} ${res.scoreA}-${res.scoreB} ${sp.b.name}`
-    });
+    addLog(sp === ko.user ? (res.winner.isUser ? 'win' : 'loss') : 'info', () => `${knockoutLabel(sp, ko.stage)}, ${fmtDay(STATE.calDay)}: ${sp.a.name} ${res.scoreA}-${res.scoreB} ${sp.b.name}`);
   });
   if (ko.stage === 'intl') {
     const it = STATE.intl!;

@@ -127,12 +127,19 @@ export function recordFinanceEntry(
   }
 }
 
+/** Room above the wages of the squad the manager takes over, so a red cap means he overspent himself. */
+const WAGE_ROOM = 1.1;
+
+export function wageCapJt(orgId: string, roster: (Player | null)[]): number {
+  return Math.max(getS18ClubProfile(orgId).wageBudgetJt, Math.ceil((calcCurrentMonthlyWageBillJt(roster) * WAGE_ROOM) / 10) * 10);
+}
+
 export function initClubFinances(orgId: string, seasonNum: number): ClubFinanceState {
   const club = getS18ClubProfile(orgId);
   const sponsorJt = Math.round(club.prestige * 16 + club.fanbase * 13);
   const fin: ClubFinanceState = {
     transferBudgetJt: club.budgetJt,
-    wageBudgetMonthlyJt: club.wageBudgetJt,
+    wageBudgetMonthlyJt: wageCapJt(orgId, STATE.roster),
     balanceJt: club.budgetJt + sponsorJt,
     prestige: club.prestige,
     fanbase: club.fanbase,

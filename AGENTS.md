@@ -231,3 +231,8 @@ src/
 - **Nothing leaks between careers**: `startCareerS18` and loading both call `resetState()` first. A new field of `GameState` gets its empty value in `blankState()` (`core/state.ts`) and needs no other reset.
 - **A match is saved while it runs** (`autoSaveMatch`, called after each render): at once when phase or score changes, otherwise within 1.5 seconds. A refresh goes on from there, paused. Results must be applied by team id, because loaded teams are copies.
 - **Check**: `npx tsx scripts/save-check.mts` must print PASS.
+
+## 28. Wage Cap, Activity Log, Labels (added Dec 2026, owner request)
+- **Wage cap** (`wageCapJt` in `financeEngine.ts`): at least 10% above the wages of the squad the manager takes over. It is a warning only and blocks nothing. After changing starting contracts or rosters, compare `wageBudgetJt` in `data/clubs.ts` with the real wage bill.
+- **Activity log**: write only with `addLog(type, () => text)` from `core/activityLog.ts` and show it with `logText`. It stores both languages; the function runs twice, so it must have no side effects.
+- **Draft verdict** uses the same steps up and down: 0.4, 2 and 6 (and -10 for a broken draft).
