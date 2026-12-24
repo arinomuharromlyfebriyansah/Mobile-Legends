@@ -10,7 +10,7 @@ import type { Nationality, Role } from '../../types';
 /** ign, role, age, OVR, potential */
 export type RealRow = [string, Role, number, number, number];
 
-/** MDL ID Season 14. Roles of Cosmic Frogs and Vesakha marked (est) were never published. */
+/** MDL ID Season 14. Roles marked (est) were never published. */
 export const MDL_ROSTERS: Record<string, RealRow[]> = {
   MDL_BTR: [
     ['Alliandzo', 'EXP', 19, 74, 86],
@@ -131,18 +131,18 @@ export const MDL_ROSTERS: Record<string, RealRow[]> = {
     ['NinjaBIB', 'EXP', 20, 68, 76], // est
     ['LevKun', 'JGL', 20, 75, 86],
     ['ARkan', 'JGL', 19, 69, 80], // est
-    ['Lamelo', 'MID', 19, 72, 82], // est
+    ['Lamelo', 'MID', 19, 72, 82],
     ['Nocturn', 'GOLD', 19, 71, 82], // est
-    ['MauL', 'GOLD', 20, 69, 78], // est
-    ['DrianLex', 'ROAM', 20, 71, 80] // est
+    ['MauL', 'GOLD', 20, 69, 78],
+    ['DrianLex', 'ROAM', 20, 71, 80]
   ],
   MDL_VSK: [
-    ['Hornet', 'EXP', 20, 70, 79], // est
-    ['Hirai', 'JGL', 21, 73, 80], // est
-    ['Ditzz', 'MID', 19, 70, 81], // est
-    ['Soraaqt', 'GOLD', 19, 70, 82], // est
-    ['Enyx', 'GOLD', 19, 68, 79], // est
-    ['Nelsennn', 'ROAM', 19, 69, 79] // est
+    ['Hirai', 'EXP', 21, 71, 77],
+    ['Soraaqt', 'JGL', 19, 70, 82],
+    ['Enyx', 'JGL', 19, 68, 78],
+    ['Ditzz', 'MID', 19, 70, 81],
+    ['Hornet', 'GOLD', 20, 69, 78], // est
+    ['Nelsennn', 'ROAM', 19, 69, 79]
   ]
 };
 

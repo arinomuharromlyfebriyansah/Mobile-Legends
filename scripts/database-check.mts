@@ -31,6 +31,13 @@ S18_CLUBS.forEach((c: any) => { const five = D.getClubRosterFromWorld(world, c.o
 ok(D.MDL_CLUBS.length === 16, 'sixteen MDL clubs');
 D.MDL_CLUBS.forEach((c: any) => ROLES.forEach((r: any) => ok(world.some((p) => p.clubId === c.id && p.role === r), `${c.name} has a ${r}`)));
 world.forEach((p) => ok(p.age >= 16 && p.rating >= 50 && p.potential >= p.rating && p.potential <= 97 && p.signatureHeroes.length > 0 && p.contract && p.attrs, `${p.baseName} incomplete: ${p.age} ${p.rating}/${p.potential}`));
+const { STATS } = await import('../src/data/players/stats2026.ts');
+ok(new Set(STATS.map((x: any) => x.ign)).size === STATS.length, 'one line of numbers per player');
+STATS.forEach((x: any) => { const p = names.get(key(x.ign)); ok(p?.role === x.role, `numbers of ${x.ign} (${x.role}) belong to nobody: ${p?.role}`); });
+/** The table must keep telling the truth about the season. */
+const ovr = (n: string) => names.get(key(n)).rating; const five = (c: string) => D.getClubRosterFromWorld(world, c).slice(0, 5).reduce((a: number, p: any) => a + p.rating, 0);
+ok(ovr('Kevin') >= ovr('Nnael') && ovr('Finn') > ovr('Idok') && ovr('Jiizee') > ovr('Rinz') && ovr('Aran') > ovr('Lynchh'), 'individual results show in the ratings');
+ok(Math.min(five('BTR'), five('NAVI'), five('TLID')) > Math.max(five('RRQ'), five('GEEK'), five('DEWA')), 'top and bottom of the table are the right way round');
 const heroNames = new Set(HEROES.map((h: any) => h.name));
 world.forEach((p) => p.signatureHeroes.forEach((h: string) => ok(heroNames.has(h), `${p.baseName}: unknown hero ${h}`)));
 ok(FICTIONAL_PLAYERS.length >= 100, 'at least 100 invented players');

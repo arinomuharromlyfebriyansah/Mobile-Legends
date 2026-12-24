@@ -11,11 +11,12 @@ import type {
   Team
 } from '../types';
 import { hashSeed } from '../core/rng';
-import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio } from '../engine/ovr';
+import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio, ROLE_WEIGHTS } from '../engine/ovr';
 import { initPlayerDyn } from '../engine/team';
 import { S18_CLUBS } from './clubs';
 import { canonicalPlayer, ROLES } from './rosters';
 import { FICTIONAL_MDL_CLUB, FICTIONAL_PLAYERS, type FictionalPlayer } from './players/fictionalPlayers';
+import { formOf, playShape, realLevel, shapeAttrs, topHeroes } from './players/ratings';
 import { ABROAD, FOREIGN_FREE_AGENTS, MDL_ROSTERS, REAL_FREE_AGENTS, type RealRow } from './players/realPlayers';
 
 interface ActivePlayerSeed {
@@ -78,6 +79,29 @@ const DEFAULT_HEROES: Record<Role, string[]> = {
   ROAM: ['Chou', 'Tigreal', 'Gatotkaca', 'Belerick', 'Mathilda']
 };
 
+/** Habits of a lane, as far as they show in everybody: a jungler has better hands, a roamer reads more. */
+const LANE_SHAPE: Record<Role, Record<AttrKey, number>> = {
+  EXP: { mechanics: 0, macro: 0, teamfight: 3, heroPool: 1, clutch: 0, consistency: 0 },
+  JGL: { mechanics: 4, macro: 1, teamfight: -2, heroPool: 0, clutch: 1, consistency: -1 },
+  MID: { mechanics: -1, macro: 3, teamfight: 2, heroPool: 1, clutch: 0, consistency: 0 },
+  GOLD: { mechanics: 4, macro: -4, teamfight: 1, heroPool: 0, clutch: 1, consistency: 1 },
+  ROAM: { mechanics: -6, macro: 4, teamfight: 4, heroPool: 1, clutch: 0, consistency: 0 }
+};
+
+/** A real player with 2026 numbers: level and attributes follow from how he played (data/players/ratings.ts). */
+function applyRealForm(p: Player, career: number): void {
+  const shape = playShape(p.baseName);
+  if (!shape) return;
+  const lane = LANE_SHAPE[p.role];
+  (Object.keys(shape) as AttrKey[]).forEach((k) => (shape[k] += lane[k]));
+  p.attrs = shapeAttrs(realLevel(p.baseName, career), shape, ROLE_WEIGHTS[p.role]);
+  p.rating = Math.round(calcRoleOvr(p.attrs, p.role));
+  // Who already plays above the estimate has shown part of his room to grow; nobody loses all of it
+  const room = Math.max(1, (p.potential ?? p.rating) - career);
+  p.potential = Math.min(97, Math.round(p.rating + room * (p.rating > career ? 0.8 : 0.95)));
+  p.isWonderkid = p.potential >= 90 && (p.age ?? 20) <= 20;
+}
+
 function mkPlayer(seed: ActivePlayerSeed): Player {
   const canon = canonicalPlayer(seed.ign);
   const p: Player = {
@@ -106,11 +130,14 @@ function mkPlayer(seed: ActivePlayerSeed): Player {
     trait: seed.trait,
     transferListed: Boolean(seed.transferListed),
     isWonderkid: Boolean(seed.isWonderkid),
-    signatureHeroes: seed.sigHeroes || DEFAULT_HEROES[seed.role].slice(0, 3),
+    signatureHeroes: topHeroes(seed.ign) || seed.sigHeroes || DEFAULT_HEROES[seed.role].slice(0, 3),
     statsS18: seed.statsS18 || { games: seed.tier === 'MPL' ? 32 : 18, wins: seed.tier === 'MPL' ? 18 : 10, mvps: 1, uniqueHeroes: 8 }
   };
+  const line = formOf(seed.ign)?.line;
+  if (line) p.statsS18 = { games: line.games, wins: seed.statsS18?.wins ?? Math.round(line.games / 2), mvps: seed.statsS18?.mvps ?? 0, uniqueHeroes: line.heroes ?? 8 };
   p.attrs = generatePlayerAttrs(p);
   p.rating = Math.round(calcRoleOvr(p.attrs, p.role));
+  applyRealForm(p, seed.ovr);
   const bio = generatePlayerBio(p);
   p.ambition = bio.ambition;
   p.loyalty = bio.loyalty;
@@ -183,20 +210,20 @@ const MPL_S18_SEEDS: ActivePlayerSeed[] = [
     sigHeroes: ['Gloo', 'Marcel', 'Atlas'],
     statsS18: { games: 67, wins: 36, mvps: 2, uniqueHeroes: 13 }
   }),
-  mpl('BTR', 'Miguel', 'GOLD', 'ID', 19, 73, 81, 'SCALE', 'Flex Sub', { secRoles: ['ROAM'], squadRole: 'SUB' }),
+  mpl('BTR', 'Miguel', 'MID', 'ID', 19, 73, 81, 'SCALE', 'Flex Sub', { secRoles: ['GOLD'], squadRole: 'SUB' }),
 
   // 2. Natus Vincere (NAVI) — S18 Runner-Up
-  mpl('NAVI', 'Karss', 'EXP', 'ID', 21, 80, 86, 'OBJ', 'S18 Finalist EXP', { sigHeroes: ['Phoveus', 'Yu Zhong', 'Hylos'] }),
-  mpl('NAVI', 'Joshua', 'JGL', 'ID', 19, 86, 94, 'AGGRO', 'S18 Rookie of Season', {
+  mpl('NAVI', 'Karss', 'EXP', 'ID', 21, 83, 86, 'OBJ', 'S18 Finalist EXP', { sigHeroes: ['Phoveus', 'Yu Zhong', 'Hylos'] }),
+  mpl('NAVI', 'Joshua', 'JGL', 'ID', 19, 87, 94, 'AGGRO', 'S18 Rookie of Season', {
     sigHeroes: ['Hirara', 'Paquito', 'Suyou'],
     statsS18: { games: 53, wins: 34, mvps: 6, uniqueHeroes: 12 }
   }),
-  mpl('NAVI', 'Jiizee', 'MID', 'ID', 20, 81, 88, 'OBJ', 'Playmaker Mid', {
+  mpl('NAVI', 'Jiizee', 'MID', 'ID', 20, 86, 91, 'OBJ', 'Playmaker Mid', {
     sigHeroes: ['Zhuxin', 'Valentina', 'Lylia'],
     statsS18: { games: 53, wins: 34, mvps: 2, uniqueHeroes: 11 }
   }),
-  mpl('NAVI', 'Zeonn', 'GOLD', 'ID', 20, 80, 87, 'SCALE', 'Sharp Marksman', { sigHeroes: ['Granger', 'Claude', 'Harith'] }),
-  mpl('NAVI', 'Aprho', 'ROAM', 'ID', 21, 84, 89, 'AGGRO', 'Clutch Roamer', {
+  mpl('NAVI', 'Zeonn', 'GOLD', 'ID', 20, 85, 90, 'SCALE', 'Sharp Marksman', { sigHeroes: ['Granger', 'Claude', 'Harith'] }),
+  mpl('NAVI', 'Aprho', 'ROAM', 'ID', 21, 86, 89, 'AGGRO', 'Clutch Roamer', {
     sigHeroes: ['Marcel', 'Belerick', 'Gatotkaca'],
     statsS18: { games: 53, wins: 34, mvps: 2, uniqueHeroes: 16 }
   }),
@@ -213,11 +240,11 @@ const MPL_S18_SEEDS: ActivePlayerSeed[] = [
     sigHeroes: ['Ling', 'Hayabusa', 'Nolan'],
     statsS18: { games: 53, wins: 34, mvps: 7, uniqueHeroes: 13 }
   }),
-  mpl('TLID', 'Drichel', 'MID', 'ID', 19, 81, 89, 'OBJ', 'Rising Star Mid', {
+  mpl('TLID', 'Drichel', 'MID', 'ID', 19, 84, 91, 'OBJ', 'Rising Star Mid', {
     sigHeroes: ['Zhuxin', 'Zetian', 'Selena'],
     statsS18: { games: 53, wins: 34, mvps: 2, uniqueHeroes: 12 }
   }),
-  mpl('TLID', 'Keven', 'GOLD', 'ID', 19, 79, 87, 'SCALE', 'Rising Gold', { sigHeroes: ['Moskov', 'Claude', 'Bruno'] }),
+  mpl('TLID', 'Keven', 'GOLD', 'ID', 19, 83, 90, 'SCALE', 'Rising Gold', { sigHeroes: ['Moskov', 'Claude', 'Bruno'] }),
   mpl('TLID', 'Lyoni', 'ROAM', 'ID', 20, 81, 88, 'OBJ', 'Team of the Week', { sigHeroes: ['Tigreal', 'Mathilda', 'Chou'] }),
   mpl('TLID', 'Anaver', 'MID', 'ID', 19, 74, 82, 'OBJ', 'S18 Active Sub', { squadRole: 'SUB' }),
   mpl('TLID', 'Kyou', 'GOLD', 'ID', 20, 77, 84, 'SCALE', 'S17 Starter', { squadRole: 'SUB' }),
@@ -245,7 +272,7 @@ const MPL_S18_SEEDS: ActivePlayerSeed[] = [
   }),
   mpl('ONIC', 'Kiboy', 'ROAM', 'ID', 23, 86, 89, 'AGGRO', 'Engage Captain', { sigHeroes: ['Chou', 'Khufra', 'Kaja'] }),
   mpl('ONIC', 'Killuaa', 'MID', 'ID', 19, 75, 85, 'SCALE', 'S18 Active Sub', { squadRole: 'SUB' }),
-  mpl('ONIC', 'SamueL', 'ROAM', 'ID', 19, 76, 86, 'OBJ', 'S18 Active Sub', { squadRole: 'SUB' }),
+  mpl('ONIC', 'SamueL', 'ROAM', 'ID', 19, 74, 86, 'OBJ', 'S18 Active Sub', { squadRole: 'SUB' }),
 
   // 6. EVOS (EVOS) — S18 5th–6th Place
   mpl('EVOS', 'Rendyy', 'EXP', 'ID', 20, 80, 87, 'OBJ', 'Team of the Week', { sigHeroes: ['Arlott', 'Phoveus', 'Lapu-Lapu'] }),
@@ -254,8 +281,8 @@ const MPL_S18_SEEDS: ActivePlayerSeed[] = [
   mpl('EVOS', 'Ryzaa', 'MID', 'ID', 19, 77, 86, 'SCALE', 'Rising Mid', { squadRole: 'SUB', sigHeroes: ['Lylia', 'Novaria', 'Vexana'] }),
   mpl('EVOS', 'Erlan', 'GOLD', 'ID', 20, 80, 87, 'SCALE', 'Gold Anchor', { sigHeroes: ['Moskov', 'Karrie', 'Claude'] }),
   mpl('EVOS', 'Muezzaa', 'ROAM', 'ID', 21, 78, 84, 'OBJ', 'Roam Enabler', { sigHeroes: ['Tigreal', 'Minotaur', 'Edith'] }),
-  mpl('EVOS', 'Vell', 'EXP', 'ID', 20, 77, 84, 'OBJ', 'Played Abroad', { squadRole: 'SUB' }),
-  mpl('EVOS', 'EgaTzy', 'ROAM', 'ID', 22, 77, 81, 'OBJ', 'S17 Starter', { squadRole: 'SUB' }),
+  mpl('EVOS', 'Vell', 'EXP', 'ID', 20, 73, 82, 'OBJ', 'Played Abroad', { squadRole: 'SUB' }),
+  mpl('EVOS', 'EgaTzy', 'ROAM', 'ID', 22, 75, 81, 'OBJ', 'S17 Starter', { squadRole: 'SUB' }),
 
   // 7. Dewa United Esports (DEWA) — S18 7th Place
   mpl('DEWA', 'QINN', 'EXP', 'PH', 21, 81, 86, 'AGGRO', 'PH Import EXP', { sigHeroes: ['Paquito', 'Benedetta', 'Yu Zhong'] }),
@@ -264,7 +291,7 @@ const MPL_S18_SEEDS: ActivePlayerSeed[] = [
   mpl('DEWA', 'Octa', 'MID', 'ID', 21, 78, 83, 'SCALE', 'Mid Anchor', { sigHeroes: ['Pharsa', 'Xavier', 'Zhuxin'] }),
   mpl('DEWA', 'Maybeee', 'GOLD', 'ID', 20, 80, 86, 'SCALE', 'Gold Carry', { sigHeroes: ['Granger', 'Brody', 'Claude'] }),
   mpl('DEWA', 'Itoshi Kesu', 'ROAM', 'ID', 19, 75, 84, 'OBJ', 'Young Support', { sigHeroes: ['Floryn', 'Mathilda', 'Tigreal'] }),
-  mpl('DEWA', 'RuL Good', 'ROAM', 'ID', 20, 72, 80, 'OBJ', 'S18 Active Sub', { squadRole: 'SUB' }),
+  mpl('DEWA', 'RuL Good', 'MID', 'ID', 20, 72, 80, 'OBJ', 'S18 Active Sub', { secRoles: ['ROAM'], squadRole: 'SUB' }),
 
   // 8. RRQ Hoshi (RRQ) — S18 8th Place
   mpl('RRQ', 'Lynchh', 'EXP', 'ID', 24, 77, 80, 'OBJ', 'Former Jungler', { sigHeroes: ['Terizla', 'Gloo', 'Ruby'] }),
@@ -273,8 +300,8 @@ const MPL_S18_SEEDS: ActivePlayerSeed[] = [
   mpl('RRQ', 'Rinz', 'MID', 'ID', 20, 80, 86, 'SCALE', 'Mage Anchor', { sigHeroes: ['Valentina', 'Yve', 'Zhuxin'] }),
   mpl('RRQ', 'Sutsujin', 'GOLD', 'ID', 21, 79, 85, 'SCALE', 'Role Swap Gold', { secRoles: ['JGL'], sigHeroes: ['Harith', 'Claude', 'Natan'] }),
   mpl('RRQ', 'Idok', 'ROAM', 'ID', 21, 80, 86, 'OBJ', 'Playmaker Roam', { sigHeroes: ['Chou', 'Hylos', 'Tigreal'] }),
-  mpl('RRQ', 'Clayyy', 'MID', 'ID', 22, 78, 81, 'OBJ', 'Returning Mid', { squadRole: 'SUB' }),
-  mpl('RRQ', 'Kuroky', 'GOLD', 'ID', 20, 76, 84, 'SCALE', 'S17 Starter', { squadRole: 'SUB' }),
+  mpl('RRQ', 'Clayyy', 'MID', 'ID', 22, 74, 77, 'OBJ', 'Returning Mid', { squadRole: 'SUB' }),
+  mpl('RRQ', 'Kuroky', 'GOLD', 'ID', 20, 75, 84, 'SCALE', 'S17 Starter', { squadRole: 'SUB' }),
   mpl('RRQ', 'Excellent99', 'ROAM', 'ID', 19, 71, 79, 'OBJ', 'S18 Active Sub', { squadRole: 'SUB' }),
 
   // 9. Geek Fam ID (GEEK) — S18 9th Place
@@ -385,7 +412,33 @@ export function getClubRosterFromWorld(world: Player[], orgId: string): Player[]
       if ((pick.nationality ?? 'ID') !== 'ID') abroad++;
       lanes[i] = pick;
     });
-  fill((p, role) => p.role === role && !p.transferListed);
+  // All lanes at once: two imports may start, so the best one of an early lane must not cost a later lane its only natural
+  const isAbroad = (p: Player): boolean => (p.nationality ?? 'ID') !== 'ID';
+  const options = ROLES.map((role) => {
+    const own = club.filter((p) => p.role === role && !p.transferListed).sort((a, b) => value(b) - value(a));
+    return [own.find((p) => !isAbroad(p)), own.find(isAbroad)].filter((p): p is Player => Boolean(p)).sort((a, b) => value(b) - value(a));
+  });
+  let best = -Infinity;
+  const search = (i: number, five: (Player | null)[], imports: number, total: number): void => {
+    if (i === ROLES.length) {
+      if (total > best) {
+        best = total;
+        five.forEach((p, k) => (lanes[k] = p));
+      }
+      return;
+    }
+    options[i].forEach((p) => {
+      const n = imports + Number(isAbroad(p));
+      if (n <= 2) search(i + 1, [...five, p], n, total + value(p));
+    });
+    search(i + 1, [...five, null], imports, total);
+  };
+  search(0, [], 0, 0);
+  lanes.forEach((p) => {
+    if (!p) return;
+    used.add(p.id);
+    if (isAbroad(p)) abroad++;
+  });
   // Better a natural who is for sale than a stranger to the lane
   fill((p, role) => p.role === role);
   fill((p, role) => Boolean(p.secondaryRoles?.includes(role)));

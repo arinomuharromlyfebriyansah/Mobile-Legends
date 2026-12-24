@@ -182,10 +182,12 @@ export function coverDeparture(orgId: string | null | undefined, left: Player): 
   if (!isCareer() || !orgId || !aiOrgIds().includes(orgId)) return null;
   const squad = mplOf(orgId);
   const reserve = Math.max(0, ...squad.filter((p) => p.role === left.role && !p.transferListed).map((p) => p.rating));
-  if (reserve >= left.rating - RESERVE_GAP) return null;
-  if (reserve > 0 && squad.length >= MAX_SQUAD) return null;
-  const c = bestCandidate(orgId, left.role, squad.filter(isForeign).length < 3, aiFreeJt(orgId));
-  if (!c || c.p.rating <= reserve) return null;
+  // The import rule may keep the reserve out, and a third import could not start either
+  const lane = openLane(orgId, left.role);
+  if (!lane.open && reserve >= left.rating - RESERVE_GAP) return null;
+  if (!lane.open && squad.length >= MAX_SQUAD) return null;
+  const c = bestCandidate(orgId, left.role, lane.foreignOk, aiFreeJt(orgId));
+  if (!c || (!lane.open && c.p.rating <= reserve)) return null;
   const club = getS18ClubProfile(orgId);
   const from = c.p.orgName;
   const fee = c.source === 'MDL' ? calcMarketValueJt(c.p) : 0;
