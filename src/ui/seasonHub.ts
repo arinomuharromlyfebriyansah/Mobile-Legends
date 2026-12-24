@@ -291,7 +291,19 @@ export function initOverviewBindings(): void {
     'save-slot': (el) => {
       const id = el.dataset.slotId;
       const label = el.dataset.label;
-      if (id) void saveToSlot(id, label);
+      if (!id) return;
+      const old = isAutoSlot(id) ? null : getSaveSlotsCache().find((x) => x.id === id);
+      if (
+        old &&
+        !confirm(
+          L(
+            `${label ?? 'Slot'} berisi ${old.teamName}, S${old.seasonNum}, ${old.dayLabel} (${old.record}). Timpa dengan karier sekarang?`,
+            `${label ?? 'This slot'} holds ${old.teamName}, S${old.seasonNum}, ${old.dayLabel} (${old.record}). Overwrite it with the current career?`
+          )
+        )
+      )
+        return;
+      void saveToSlot(id, label);
     },
     'save-load': (el) => {
       const id = el.dataset.slotId;

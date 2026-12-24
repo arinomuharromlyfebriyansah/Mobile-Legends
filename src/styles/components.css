@@ -6644,3 +6644,54 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
   .pf-grid, .pf-grid-wide, .pf-season { grid-template-columns: minmax(0, 1fr); }
   .drawer-actions { padding: 10px 16px 14px; }
 }
+
+/* Draft in one column: turn pinned on top, then the hero pool, both line-ups and the analysis */
+.draft-dock {
+  display: none;
+}
+
+@media (max-width: 1120px) {
+  .draft-stack > .tile-grid,
+  .draft-stack > .draft-board {
+    display: contents;
+  }
+
+  .draft-stack .draft-center-tile { order: 1; }
+  .draft-stack .draft-col-user { order: 2; }
+  .draft-stack .draft-col-opp { order: 3; }
+  .draft-stack .draft-analyzer-tile { order: 4; }
+
+  .draft-stack .draft-turn-inline {
+    display: none;
+  }
+
+  .draft-dock {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 4px;
+    position: sticky;
+    top: calc(var(--topbar-h) + 4px);
+    z-index: 20;
+  }
+
+  .draft-dock-row {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--fs-small);
+  }
+
+  .draft-dock-row > :first-child {
+    flex: 0 0 76px;
+  }
+
+  .draft-dock-picks {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-secondary);
+  }
+}

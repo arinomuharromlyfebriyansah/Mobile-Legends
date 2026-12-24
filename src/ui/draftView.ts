@@ -182,6 +182,7 @@ function renderLiveAnalyzer(m: ActiveMatchState, uComp: TeamCompAnalysis, oComp:
     title: L('Analisis draft', 'Live Tactical Draft Analyzer'),
     iconName: 'activity',
     size: 'full',
+    cls: 'draft-analyzer-tile',
     action: headerGrades,
     footer: footerNotes || undefined,
     body: `
@@ -414,7 +415,7 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
         <span class="txt-sec">${L(m.mapMechanic.descId, m.mapMechanic.descEn)}</span>
       </div>
 
-      <div class="draft-turn-banner ${draft.completed ? 'done' : step?.action === 'BAN' ? 'ban' : 'pick'}">
+      <div class="draft-turn-banner draft-turn-inline ${draft.completed ? 'done' : step?.action === 'BAN' ? 'ban' : 'pick'}">
         <span class="draft-turn-title num">${phaseTitle}</span>
         <span class="draft-turn-sub num">
           ${m.uTeam.short} ${m.uScore} – ${m.oScore} ${m.opp.short}
@@ -595,14 +596,32 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
 
           <div class="tile-divider"></div>
           <p class="draft-summary-tip">
-            ${L('Hero yang cocok di beberapa peran bisa ditukar lewat tombol tukar di kolom kiri. Gaya main juga masih bisa diubah.', 'Tip: Use the swap icon on your left pick column to flex-swap heroes, or change Stance in the Analyzer above before starting.')}
+            ${L('Hero yang cocok di beberapa peran bisa ditukar lewat tombol tukar di daftar pick kita. Gaya main juga masih bisa diubah.', 'Tip: Use the swap icon in your pick list to flex-swap heroes, or change Stance in the Analyzer before starting.')}
           </p>
         `
           : renderTileEmpty(L('Evaluasi draft tidak tersedia.', 'Draft evaluation unavailable.'))
       });
 
+  // One column (narrow screens): the turn stays in view while the hero pool scrolls
+  const turnCls = draft.completed ? 'done' : step?.action === 'BAN' ? 'ban' : 'pick';
+  const dockRow = (short: string, side: 'U' | 'O'): string => {
+    const picks = side === 'U' ? draft.userPicks : draft.oppPicks;
+    return `
+      <div class="draft-dock-row">
+        <span class="txt-bold ${side === 'U' ? 'tU' : 'tO'}">${short} <span class="num">${picks.length}/5</span></span>
+        <span class="draft-dock-picks">${picks.map((pk) => getHeroById(pk.heroId)?.name ?? '').filter(Boolean).join(', ') || L('Belum memilih', 'No picks yet')}</span>
+      </div>`;
+  };
+  const dock = `
+    <div class="draft-turn-banner draft-dock ${turnCls}">
+      <span class="draft-turn-title num">${phaseTitle}</span>
+      ${dockRow(m.uTeam.short, 'U')}
+      ${dockRow(m.opp.short, 'O')}
+    </div>`;
+
   return `
-    <div class="match-stack">
+    <div class="match-stack draft-stack">
+      ${dock}
       <div class="tile-grid">
         ${headerTile}
         ${ev ? renderLiveAnalyzer(m, ev.userComp, ev.oppComp) : ''}
