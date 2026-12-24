@@ -13,7 +13,7 @@ import {
   resolveClubOrgId,
   setClubInfoTab
 } from '../engine/clubInfoEngine';
-import { calcCurrentMonthlyWageBillJt, ensureClubFinances, fmtJt } from '../engine/financeEngine';
+import { calcCurrentMonthlyWageBillJt, payroll, ensureClubFinances, fmtJt } from '../engine/financeEngine';
 import { calcRoleOvr, fmtIDR, natFlag } from '../engine/ovr';
 import { clubEmblem } from './components/emblem';
 import { formStrip, ratingValue, roleTag, statBar, type StatBarTone } from './components/primitives';
@@ -451,7 +451,7 @@ function renderFinancesTab(d: ClubDossier): string {
   const isCareer = STATE.config.gameType === 'CAREER_S18';
   const userFin = d.isUser && isCareer ? ensureClubFinances() : null;
   const userBoard = d.isUser && isCareer ? ensureBoardState() : null;
-  const monthlyWage = d.isUser && isCareer ? calcCurrentMonthlyWageBillJt(STATE.roster) : 0;
+  const monthlyWage = d.isUser && isCareer ? calcCurrentMonthlyWageBillJt(payroll()) : 0;
 
   const summaryTile = renderTile({
     title: d.isUser ? L('Ringkasan Finansial & Board Klub', 'Club Financial & Board Summary') : L('Estimasi Scouting Finansial Klub', 'Scouted Club Financial Estimate'),

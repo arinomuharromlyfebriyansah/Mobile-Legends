@@ -51,7 +51,6 @@ import { addTransferNews, calcClubAskingPriceJt, clubMoves, getClubNameById, get
 
 /** The user's own transfer talks: signing players and answering bids. */
 
-export const MAX_ROSTER = 8;
 /** Days an open question waits for an answer before the talks lapse. */
 const ANSWER_DAYS = 7;
 const BID_DAYS = 5;
@@ -507,7 +506,6 @@ function openContractTalks(d: TransferDeal, p: Player, topic: string | null, bea
 function registrationProblem(d: TransferDeal, p: Player): string | null {
   const swapIdx = d.terms.swapPlayerId ? STATE.roster.findIndex((r) => r?.id === d.terms.swapPlayerId) : -1;
   if (d.terms.swapPlayerId && swapIdx < 0) return L('Pemain tukar sudah tidak ada di skuad.', 'The player offered in exchange has left the squad.');
-  if (swapIdx < 0 && squadCount() >= MAX_ROSTER) return L(`Skuad sudah berisi ${MAX_ROSTER} pemain. Lepas atau turunkan satu pemain lebih dulu.`, `The squad already has ${MAX_ROSTER} players. Release or demote one first.`);
   const quota = validateRosterAddImportQuota(STATE.roster, p, swapIdx >= 0 ? swapIdx : null);
   return quota.ok ? null : quota.reason ?? L('Kuota pemain asing penuh.', 'The import quota is full.');
 }

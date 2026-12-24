@@ -1,3 +1,4 @@
+import { listDue } from '../engine/mplList';
 import type { HubTab } from '../types';
 import { emptyLanes } from '../engine/lineup';
 import { L } from '../core/i18n';
@@ -204,6 +205,7 @@ export function renderFMShell(mainContent: string): string {
         { id: 'SQUAD', ic: 'users', idLbl: 'Skuad', enLbl: 'Squad' },
         { id: 'CHAT', ic: 'message', idLbl: 'Obrolan Pemain', enLbl: 'Player Chat' },
         { id: 'TACTICS', ic: 'map', idLbl: 'Taktik', enLbl: 'Tactics', urgentDot: emptyLanes().length > 0 },
+        { id: 'REGISTER', ic: 'fileText', idLbl: 'Roster MPL', enLbl: 'MPL Roster', urgentDot: listDue() },
         { id: 'STAFF', ic: 'graduationCap', idLbl: 'Staf & Fasilitas', enLbl: 'Staff & Facilities' },
         { id: 'MEDIA', ic: 'megaphone', idLbl: 'Media & Fans', enLbl: 'Media & Fans', urgentDot: Boolean(STATE.media?.press && !STATE.media.press.done) }
       ]

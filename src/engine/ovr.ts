@@ -144,7 +144,8 @@ export function applyAttrGrowth(p: Player, deltas: Partial<PlayerAttributes>): v
 }
 
 // --- IMPORT QUOTA ENFORCEMENT (RULE 01 SECTION 3) ---
-// Max 2 non-Indonesian players in active 5-man starting lineup, max 3 total on club roster!
+// Max 2 non-Indonesian players in the starting five. A club may own any number of them;
+// at most 3 are registered for the MPL (engine/mplList.ts).
 export interface ImportQuotaStatus {
   starterForeign: number;
   totalForeign: number;
@@ -197,15 +198,6 @@ export function validateRosterAddImportQuota(
     sim.push(incoming);
   }
   const q = checkImportQuota(sim);
-  if (!q.totalOk) {
-    return {
-      ok: false,
-      reason: L(
-        `⛔ Kuota Impor Klub Penuh! Maksimal 3 pemain non-ID di total roster klub (akan menjadi ${q.totalForeign}/3).`,
-        `⛔ Club Import Quota Full! Maximum 3 non-ID players on total club roster (would become ${q.totalForeign}/3).`
-      )
-    };
-  }
   if (!q.starterOk) {
     return {
       ok: false,

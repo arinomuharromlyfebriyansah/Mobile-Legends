@@ -14,6 +14,7 @@ export type HubTab =
   | 'INBOX'
   | 'CALENDAR'
   | 'TACTICS'
+  | 'REGISTER'
   | 'SQUAD'
   | 'SCOUTING'
   | 'FINANCES'
@@ -671,7 +672,7 @@ export interface SquadQuestion {
   ignored?: boolean;
 }
 
-export type UnrestCause = 'BID_REJECTED' | 'BID_IGNORED' | 'LISTED' | 'BIGGER_CLUB' | 'PROMISE_BROKEN';
+export type UnrestCause = 'BID_REJECTED' | 'BID_IGNORED' | 'LISTED' | 'BIGGER_CLUB' | 'PROMISE_BROKEN' | 'SENT_DOWN';
 
 /** Why and how strongly one of our players thinks about leaving. Dates are absolute days. */
 export interface PlayerUnrest {
@@ -1030,6 +1031,12 @@ export interface Player {
   sellOn?: { clubId: string; clubName: string; pct: number; baseJt: number };
   isNewgen?: boolean;
   isWonderkid?: boolean;
+  /** Club whose first-team contract he has while he plays in its MDL team (engine/mplList.ts). */
+  sentDown?: string;
+  /** Absolute day he was sent down. */
+  sentDownOn?: number;
+  /** Moved up from the MDL team: he returns there without a first-team contract. */
+  fromAcademy?: boolean;
   // Stage B Locker Room: Burnout & Playing Time Promise
   burnoutDays?: number;
   benchedStreak?: number;
@@ -1828,6 +1835,8 @@ export interface GameState {
   seasonStats: SeasonStats | null;
   /** Finished seasons by player id */
   statsArchive: Record<string, PlayerSeasonLine[]>;
+  /** Season for which our MPL list has been handed in (engine/mplList.ts). */
+  listSeason: number | null;
   media: MediaState | null;
   narrative: NarrativeState | null;
   promises: PlayerPromise[];

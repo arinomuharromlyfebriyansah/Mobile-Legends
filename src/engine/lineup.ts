@@ -135,7 +135,9 @@ const worth = (p: Player, role: Role): number => effRating(p) - offRolePenalty(p
 /** The strongest legal five. With `keep`, lanes that are taken stay as they are and only the empty ones are filled. */
 function bestFive(keep: boolean): (Player | null)[] {
   const fixed = STATE.roster.slice(0, LANES);
-  const pool = STATE.roster.filter((p): p is Player => Boolean(p && !(keep && fixed.includes(p))));
+  const everyone = STATE.roster.filter((p): p is Player => Boolean(p && !(keep && fixed.includes(p))));
+  // A large squad: only those who are among the best somewhere can make the strongest five
+  const pool = everyone.length <= 12 ? everyone : [...new Set(ROLES.flatMap((r) => [...everyone].sort((a, b) => worth(b, r) - worth(a, r)).filter((p, i, xs) => i < 3 || (!foreign(p) && xs.slice(0, i).filter((x) => !foreign(x)).length < 2))))];
   let best: { value: number; five: (Player | null)[] } | null = null;
   const five: (Player | null)[] = [];
   const search = (i: number, used: Set<string>, abroad: number, value: number): void => {

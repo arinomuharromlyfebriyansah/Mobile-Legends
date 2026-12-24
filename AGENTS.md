@@ -273,3 +273,19 @@ src/
 - `ui/prematchView.ts`: one screen without scrolling from 1000px wide (check 1534x690, 1280x720, 1440x900), one column at a time on a phone. Three columns in the order of the coach's decisions: line-up, plan, team talk. The owner tried the look of the player profile here and turned it down: keep the usual tiles, team plates and general UI rules.
 - What we know about the opponent stands beside the choice it matters for. Details (options of a phase, a talk with one player, a substitution) open inside their column; never add a block below the columns.
 - The opponent's Turtle call is not revealed; his other calls only from `VOD_REVEAL_LEVEL`.
+
+## 35. Player Database (added Dec 2026, owner request)
+- **Where**: MPL first teams in `data/activeDatabase.ts`; MDL S14, free agents and clubs abroad in `data/players/realPlayers.ts`; invented players in `data/players/fictionalPlayers.ts`. The world stands as Season 18 opened (August 2026): later transfers are not applied. Only new careers read it; a running career keeps the players in its save. This section replaces the roster lists in Rule 01.
+- **One person, one record**. Other nicknames and real names used as nickname go into `ALIASES`, never into a second row. Pairs in `NOT_THE_SAME` were checked by the owner and stay separate.
+- **Never in the database**: players of women's teams, coaches and staff (`NOT_PLAYERS`). The MDL slot of ONIC Pertiwi, a women's team, is taken by the invented club Nusantara Muda.
+- **Facts and estimates**: club, role and nationality of real players come from published rosters; roles marked `est` were never published. Ratings, potential and most ages are estimates for the game. Give real players no invented biography, and do not call a free agent in the game officially teamless.
+- **Invented players**: the type (`KINDS`) shapes attributes, character, hero pool and durability, so its text must stay true for its numbers. Stories are read through `engine/playerAbout.ts` and never saved. Changing the lists or their order changes everybody after them.
+- **Check**: `npx tsx scripts/database-check.mts` must print PASS.
+
+## 36. The MPL List of Ten (added Dec 2026, owner request)
+- `engine/mplList.ts`. A club may own any number of players. Four days before the regular season (`listDay()`) all nine clubs register at most ten, with at most three imports. The task `REGISTER` holds "Lanjut" and cannot be passed or delegated; only a run without a manager (`advanceDay` in scripts) takes the assistant's list.
+- Everyone else plays in the MDL team of the club: `sentDown` keeps his first-team contract, he is still paid (`payroll()`), and he returns when the season ends (`recallAll()`). Players who came from the academy (`fromAcademy`) go back without one.
+- After that, players move between the two teams at any time, always within ten. The market stays closed until the season ends. The same holds for AI clubs (`trimAiClub`).
+- Move players only with `moveUp`, `moveDown` and `submitList`. Do not bring back a limit on the size of the squad or on call-ups.
+- UI: `ui/registerView.ts`, page "Roster MPL".
+- **Check**: `npx tsx scripts/register-check.mts` must print PASS. Scripts that play a season call `register()` from `scripts/lib/register.mts`.

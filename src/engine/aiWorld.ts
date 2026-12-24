@@ -7,6 +7,7 @@ import { STATE } from '../core/state';
 import { getAcademyRosterFromWorld, getClubRosterFromWorld, MDL_CLUBS } from '../data/activeDatabase';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
 import { ROLES } from '../data/rosters';
+import { toMpl, trimAiClub } from './mplList';
 import { aiFreeJt, aiTransferFee } from './aiBudget';
 import { chooseAiStance, ensureAiClubs } from './aiClubs';
 import { coachRep, getClubHeadCoach } from './coachCarousel';
@@ -20,15 +21,15 @@ import { addTransferNews, clubMoves, justMoved, moveLimits } from './transferEng
 /**
  * Living AI world (in addition to aiClubs.ts dynamics):
  *  - squad upkeep: every AI club fields all 5 roles (+ a sub) after each off-season
- *  - in-season management: bench players in a slump, call up academy talent (max 2/season)
+ *  - in-season management: bench players in a slump, swap players with the MDL team (one call-up a week)
  *  - tactics: change stance after a losing run, and scout the user's habitual stance
  *  - per-player game ratings/appearances for AI players (feeds end-of-season development)
  */
 
 const MIN_SQUAD = 6;
-export const MAX_SQUAD = 9;
+/** Players an AI coach wants at most. The league only limits the MPL list (engine/mplList.ts). */
+export const MAX_SQUAD = 12;
 const SLUMP_FORM = 6.4;
-const MAX_CALLUPS = 2;
 const COUNTER: Record<TacticalStyle, TacticalStyle | null> = {
   AGGRO: 'OBJ',
   OBJ: 'SCALE',
@@ -62,6 +63,9 @@ function userAcademyId(): string | null {
 
 function assignToAiClub(p: Player, orgId: string, role: 'STARTER' | 'SUB'): void {
   const club = getS18ClubProfile(orgId);
+  // One of his own MDL players: the move up is remembered, so he can go back
+  if (p.tier === 'MDL' && (p.sentDown === orgId || MDL_CLUBS.some((m) => m.id === p.clubId && m.parentOrgId === orgId))) toMpl(p, orgId);
+  else p.sentDown = p.fromAcademy = undefined;
   p.clubId = club.orgId;
   p.orgId = club.orgId;
   p.orgName = club.name;
@@ -240,7 +244,7 @@ function recentForm(p: Player): number | null {
 
 /**
  * Weekly AI coaching decisions during the regular season: bench slumping starters when a
- * comparable sub exists, otherwise call up academy talent (max 2 per season), and promote
+ * comparable sub exists, otherwise call up academy talent (one a week), and promote
  * an academy player who has outgrown the starter in his role.
  */
 export function aiWeeklyManagement(): void {
@@ -254,6 +258,7 @@ export function aiWeeklyManagement(): void {
     const starters = roster.slice(0, 5);
     const subs = roster.slice(5);
     let changed = false;
+    let called = false;
     starters.forEach((p) => {
       const form = recentForm(p);
       const academy = getAcademyRosterFromWorld(STATE.worldPlayers, orgId).filter((x) => x.role === p.role).sort((a, b) => b.rating - a.rating)[0];
@@ -269,9 +274,10 @@ export function aiWeeklyManagement(): void {
             ));
           return;
         }
-        if (academy && (d.callUps ?? 0) < MAX_CALLUPS && academy.rating >= p.rating - 1) {
+        if (academy && !called && academy.rating >= p.rating - 1) {
           assignToAiClub(academy, orgId, 'STARTER');
           p.aiBenched = true;
+          called = true;
           d.callUps = (d.callUps ?? 0) + 1;
           changed = true;
           newsLine(
@@ -281,8 +287,9 @@ export function aiWeeklyManagement(): void {
           return;
         }
       }
-      if (academy && (d.callUps ?? 0) < MAX_CALLUPS && academy.rating >= p.rating + 2) {
+      if (academy && !called && academy.rating >= p.rating + 2) {
         assignToAiClub(academy, orgId, 'STARTER');
+        called = true;
         d.callUps = (d.callUps ?? 0) + 1;
         changed = true;
         newsLine(
@@ -300,6 +307,8 @@ export function aiWeeklyManagement(): void {
         changed = true;
       }
     });
+    // Someone moved up: the list stays at ten
+    if (called) trimAiClub(orgId);
     if (changed) d.chemistry = applyChemDelta(d.chemistry, -2);
   });
 }

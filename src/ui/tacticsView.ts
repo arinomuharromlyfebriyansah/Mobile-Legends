@@ -6,14 +6,13 @@ import { getAcademyRosterFromWorld } from '../data/activeDatabase';
 import { ROLES, STYLES_ARR } from '../data/rosters';
 import { GAMEPLAN_OPTS, INDIV_FOCUSES } from '../data/tactics';
 import { getNextUserMatch } from '../engine/calendar';
-import { ensureClubFinances } from '../engine/financeEngine';
+import { LIST_SIZE, listSent } from '../engine/mplList';
 import { autoLineup, emptyLanes, LANES, laneFit, movePlayer, slotOf, squadCount } from '../engine/lineup';
 import { checkImportQuota, natFlag } from '../engine/ovr';
 import { futureLevel, talkBlocked, wantsOut } from '../engine/playerFuture';
 import { getInstruction, instructionDesc, instructionFit, instructionName, instructionsFor, teamInstructions, userInstructions } from '../engine/playerInstructions';
 import { getMatchStarters } from '../engine/playerPerformance';
 import { estOvr } from '../engine/scouting';
-import { registrationOpen } from '../engine/seasonFlow';
 import { staffMatchPrepBonus } from '../engine/staff';
 import { calcUserTeamStats, effRating, getTacticalMatchup, initPlayerDyn, moraleBadge } from '../engine/team';
 import { laneMapSvg } from './components/laneMap';
@@ -34,7 +33,6 @@ type BenchTab = 'SUBS' | 'ACADEMY';
 
 /** Analysts need this much scouting to predict the opponent's instructions. */
 const READ_LEVEL = 15;
-const MAX_FIRST_TEAM = 8;
 
 let pane: Pane = 'LINEUP';
 let side: Exclude<Pane, 'LINEUP'> = 'PLAN';
@@ -107,7 +105,7 @@ function benchRows(): string {
     const rows = academy();
     return rows.length
       ? rows.map((p) => row(p, null)).join('')
-      : `<p class="tb-hint">${L('Akademi sedang kosong. Pemain muda baru datang di akhir musim.', 'The academy is empty. New talent arrives after the season.')}</p>`;
+      : `<p class="tb-hint">${L('Tim MDL sedang kosong. Pemain muda baru datang di akhir musim.', 'The MDL team is empty. New talent arrives after the season.')}</p>`;
   }
   const subs = STATE.roster.map((p, i) => ({ p, i })).filter((x): x is { p: Player; i: number } => Boolean(x.p && x.i >= LANES));
   return subs.length
@@ -143,12 +141,11 @@ function playerCard(): string {
   const profile = (extra: string): string => `<div class="tb-actions">${extra}</div>`;
 
   if (slot < 0) {
-    const left = Math.max(0, 2 - ensureClubFinances().academyCallUpsUsed);
-    const why = squadCount() >= MAX_FIRST_TEAM ? L('Tim utama sudah berisi 8 pemain. Turunkan satu cadangan dulu.', 'The first team has 8 players. Send one down first.') : !registrationOpen() && left === 0 ? L('Jatah promosi musim ini sudah habis.', 'No call-ups left this season.') : '';
+    const full = listSent() && squadCount() >= LIST_SIZE;
     return `${head}
-      <p class="tb-hint">${why || (registrationOpen() ? L('Pemain akademi. Promosikan dulu supaya bisa dimainkan.', 'Academy player. Promote him before he can play.') : L(`Pemain akademi. Sisa promosi musim ini: ${left}.`, `Academy player. Call-ups left this season: ${left}.`))}</p>
+      <p class="tb-hint">${full ? L(`Sudah ${LIST_SIZE} pemain terdaftar di MPL. Tukar pemain di halaman Roster MPL.`, `${LIST_SIZE} players are registered for the MPL. Swap players on the MPL roster page.`) : L('Pemain tim MDL. Naikkan dulu supaya bisa dimainkan.', 'Plays in the MDL team. Move him up before he can play.')}</p>
       ${profile(`
-        <button type="button" class="btn-primary" data-action="squad-promote" data-player-id="${p.id}" ${why ? 'disabled' : ''}>${icon('arrowUp', 13)} ${L('Promosikan', 'Promote')}</button>
+        ${full ? `<button type="button" class="btn-primary" data-action="nav-tab" data-tab="REGISTER">${L('Buka Roster MPL', 'Open MPL roster')}</button>` : `<button type="button" class="btn-primary" data-action="squad-promote" data-player-id="${p.id}">${icon('arrowUp', 13)} ${L('Naikkan ke MPL', 'Move up to MPL')}</button>`}
         <button type="button" class="btn-sm" data-action="scout-open-player" data-player-id="${p.id}">${L('Profil', 'Profile')}</button>`)}`;
   }
 
@@ -186,7 +183,7 @@ function playerCard(): string {
             : `<button type="button" class="btn-sm" data-action="chat-open-player" data-player-id="${p.id}">${L('Ajak bicara', 'Talk')}</button>`
       }
       ${p.contract?.isLoan ? '' : `<button type="button" class="btn-sm" data-action="squad-renew" data-slot="${slot}">${L('Perpanjang', 'Renew')}</button>${listButton(p)}`}
-      ${slot >= LANES && squadCount() > LANES && !p.contract?.isLoan ? `<button type="button" class="btn-sm" data-action="squad-demote" data-slot="${slot}">${L('Turunkan ke MDL', 'Send to MDL')}</button>` : ''}`)}`;
+      ${slot >= LANES && squadCount() > LANES ? `<button type="button" class="btn-sm" data-action="squad-demote" data-slot="${slot}">${L('Turunkan ke MDL', 'Send to MDL')}</button>` : ''}`)}`;
 }
 
 function lineupPane(): string {
@@ -200,7 +197,7 @@ function lineupPane(): string {
       </div>
       <div class="tb-side">
         <section class="tb-box tb-bench" data-bench="1" aria-label="${L('Bangku cadangan dan akademi', 'Bench and academy')}">
-          ${renderSubTabs({ groupId: 'tb-bench', activeId: bench, action: 'tb-bench', ariaLabel: L('Pemain di luar lima inti', 'Players outside the five'), tabs: [{ id: 'SUBS', label: L('Cadangan', 'Bench'), count: subs }, { id: 'ACADEMY', label: L('Akademi', 'Academy'), count: academy().length }] })}
+          ${renderSubTabs({ groupId: 'tb-bench', activeId: bench, action: 'tb-bench', ariaLabel: L('Pemain di luar lima inti', 'Players outside the five'), tabs: [{ id: 'SUBS', label: L('Cadangan', 'Bench'), count: subs }, { id: 'ACADEMY', label: L('Tim MDL', 'MDL team'), count: academy().length }] })}
           <div class="tb-rows">${benchRows()}</div>
         </section>
         <section class="tb-box tb-card" aria-label="${L('Pemain terpilih', 'Selected player')}">${playerCard()}</section>

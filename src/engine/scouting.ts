@@ -1,3 +1,4 @@
+import { isInvented, traitText } from './playerAbout';
 import type { AttrKey, Player, PlayerAttributes, ScoutAssignment, ScoutPool, Team } from '../types';
 import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
@@ -53,7 +54,8 @@ function fameKnowledge(p: Player): number {
   if (p.isNewgen) return 5;
   if (p.tier === 'MPL') return clamp(50 + (p.rating - 78) * 2, 45, 80);
   if (p.tier === 'IMPORT') return clamp(30 + (p.rating - 80) * 2, 20, 60);
-  if (p.tier === 'LFT') return 35;
+  // Amateurs nobody has heard of
+  if (p.tier === 'LFT') return isInvented(p) ? 12 : 35;
   return 15; // MDL & academies
 }
 
@@ -131,7 +133,8 @@ export function scoutView(p: Player): ScoutView {
 
 /** A player's descriptive trait as our staff would phrase it (no leaked "wonderkid" labels). */
 export function visibleTrait(p: Player): string {
-  const t = p.trait || '';
+  if (isInvented(p) && scoutKnowledge(p) < 40) return L('Pemain amatir', 'Amateur');
+  const t = traitText(p) || '';
   if (scoutView(p).known || !/wonderkid|generational/i.test(t)) return t;
   return L('Prospek muda', 'Young prospect');
 }

@@ -1,3 +1,6 @@
+import { LIST_SIZE } from '../engine/mplList';
+import { alsoKnownAs, traitText } from '../engine/playerAbout';
+import { renderRegisterTab } from './registerView';
 import type {
   ClubInfoSubTab,
   Familiarity,
@@ -82,7 +85,7 @@ import {
 import { trainingEffects } from '../engine/trainingNotes';
 import { navigateToHubTab, openClubInfo } from '../engine/clubInfoEngine';
 import {
-  calcCurrentMonthlyWageBillJt,
+  calcCurrentMonthlyWageBillJt, payroll,
   calcMarketValueJt,
   ensureClubFinances,
   fmtJt,
@@ -970,7 +973,7 @@ export function renderSquadTab(): string {
   const allRows = [...starterRows, ...subRows];
 
   const quotaWarn = !quota.ok;
-  const quotaNear = quota.ok && (quota.starterForeign >= 2 || quota.totalForeign >= 3);
+  const quotaNear = quota.ok && quota.starterForeign >= 2;
   const quotaCls = quotaWarn ? 'quota-pill quota-danger' : quotaNear ? 'quota-pill quota-warn' : 'quota-pill';
 
   const subTabsHtml = renderSubTabs({
@@ -1014,7 +1017,6 @@ export function renderSquadTab(): string {
   } else if (squadSubTab === 'LISTING') {
     activeTableHtml = renderTransferList();
   } else if (squadSubTab === 'ACADEMY') {
-    const callUpsLeft = fin ? Math.max(0, 2 - fin.academyCallUpsUsed) : 0;
     const academyCols: DataTableColumn<Player>[] = [
       {
         key: 'role',
@@ -1066,7 +1068,7 @@ export function renderSquadTab(): string {
       {
         key: 'trait',
         label: 'Trait',
-        render: (p) => `<span class="txt-sec">${stripEmoji(p.trait)}</span>`
+        render: (p) => `<span class="txt-sec">${stripEmoji(traitText(p))}</span>`
       },
       {
         key: 'wage',
@@ -1081,7 +1083,7 @@ export function renderSquadTab(): string {
     activeTableHtml = `
       <div class="subtab-info-bar">
         <span class="txt-sec">${L(`Afiliasi Akademi: ${club.academyName}`, `Affiliated Academy: ${club.academyName}`)}</span>
-        <span class="txt-muted num">${L('Sisa Promosi Musim Ini:', 'Season Call-Ups Left:')} <span class="txt-bold">${callUpsLeft}/2</span></span>
+        <button type="button" class="tile-link-btn" data-action="nav-tab" data-tab="REGISTER">${L('Atur di Roster MPL', 'Manage in MPL roster')} ${icon('chevronRight', 13)}</button>
       </div>
       ${
         isCareer
@@ -1199,7 +1201,7 @@ export function renderSquadTab(): string {
         <div class="page-head-metrics">
           <div class="${quotaCls}" role="status">
             ${quotaWarn ? icon('alert', 14) : icon('globe', 13)}
-            <span class="num">${L('Impor', 'Imports')}: ${quota.starterForeign}/2 Starter · ${quota.totalForeign}/3 ${L('Total', 'Roster')}</span>
+            <span class="num">${L('Impor', 'Imports')}: ${quota.starterForeign}/2 ${L('inti', 'starters')}, ${quota.totalForeign} ${L('di skuad', 'in the squad')}</span>
           </div>
           <div class="head-stat num">
             <span class="txt-muted">${t('power')}</span> ${ratingValue(uStats.total)}
@@ -1301,7 +1303,7 @@ export function renderScoutingTab(): string {
     if (f.nat !== 'ALL' && (p.nationality ?? 'ID') !== f.nat) return false;
     if (!matchesAgeRange(p.age ?? 20, scoutAgeRange)) return false;
     if (!matchesOvrRange(estOvr(p), scoutOvrRange)) return false;
-    if (q && !p.baseName.toLowerCase().includes(q) && !p.orgName.toLowerCase().includes(q) && !visibleTrait(p).toLowerCase().includes(q)) return false;
+    if (q && !p.baseName.toLowerCase().includes(q) && !p.orgName.toLowerCase().includes(q) && !visibleTrait(p).toLowerCase().includes(q) && !alsoKnownAs(p).some((n) => n.toLowerCase().includes(q))) return false;
     return true;
   });
 
@@ -1448,7 +1450,7 @@ export function renderScoutingTab(): string {
         </div>
         <div class="${quotaCls}">
           ${icon('globe', 13)}
-          <span class="num">${L('Impor', 'Imports')}: ${quota.starterForeign}/2 Starter · ${quota.totalForeign}/3</span>
+          <span class="num">${L('Impor', 'Imports')}: ${quota.starterForeign}/2 ${L('inti', 'starters')}, ${quota.totalForeign} ${L('di skuad', 'in the squad')}</span>
         </div>
       </div>
 
@@ -2438,7 +2440,7 @@ function renderOverviewDashboard(
   let financesBody = '';
   if (isCareer) {
     const fin = ensureClubFinances();
-    const wageBill = calcCurrentMonthlyWageBillJt(STATE.roster);
+    const wageBill = calcCurrentMonthlyWageBillJt(payroll());
     const wagePct = clamp(Math.round((wageBill / Math.max(1, fin.wageBudgetMonthlyJt)) * 100), 0, 100);
     const wageOver = wageBill > fin.wageBudgetMonthlyJt;
 
@@ -2461,8 +2463,8 @@ function renderOverviewDashboard(
           <span class="kv-val ${fin.balanceJt >= 0 ? 'txt-win' : 'txt-loss'}">${fmtJt(fin.balanceJt)}</span>
         </div>
         <div class="kv-row">
-          <span class="kv-lbl">${L('Promosi MDL', 'MDL Call-Ups')}</span>
-          <span class="kv-val">${fin.academyCallUpsUsed}/2</span>
+          <span class="kv-lbl">${L('Terdaftar di MPL', 'MPL list')}</span>
+          <span class="kv-val">${squadCount()}/${LIST_SIZE}</span>
         </div>
       </div>
     `;
@@ -2681,11 +2683,12 @@ export function renderSeason(): string {
     ${STATE.hubTab === 'INBOX' ? renderInboxTab() : ''}
     ${STATE.hubTab === 'CALENDAR' ? renderCalendarTab() : ''}
     ${STATE.hubTab === 'TACTICS' ? renderTacticsTab() : ''}
+    ${STATE.hubTab === 'REGISTER' ? renderRegisterTab() : ''}
     ${STATE.hubTab === 'KNOCKOUT' ? renderKnockoutTab() : ''}
     ${STATE.hubTab === 'SQUAD' ? renderSquadTab() : ''}
     ${STATE.hubTab === 'CHAT' ? renderChatTab() : ''}
     ${STATE.hubTab === 'COACHES' ? renderCoachesTab() : ''}
-    ${STATE.hubTab === 'SCOUTING' ? `${!registrationOpen() && !STATE.offSeason ? `<div class="match-callout callout-warn mb-10"><span class="txt-bold">${icon('lock', 13)} ${L('Bursa transfer ditutup.', 'The transfer window is closed.')}</span> <span class="txt-sec">${L('Transfer dan peminjaman dibuka lagi setelah musim berakhir. Kamu tetap bisa memantau pemain atau mempromosikan pemain akademi (maksimal 2 per musim).', 'Transfers and loans reopen after the season. You can still scout players or call up from the academy (max 2 per season).')}</span></div>` : ''}${renderScoutingTab()}` : ''}
+    ${STATE.hubTab === 'SCOUTING' ? `${!registrationOpen() && !STATE.offSeason ? `<div class="match-callout callout-warn mb-10"><span class="txt-bold">${icon('lock', 13)} ${L('Bursa transfer ditutup.', 'The transfer window is closed.')}</span> <span class="txt-sec">${L('Transfer dan peminjaman dibuka lagi setelah musim berakhir. Selama musim, pemain hanya bisa naik dan turun antara tim MPL dan MDL.', 'Transfers and loans reopen after the season. During the season players can only move between your MPL and MDL teams.')}</span></div>` : ''}${renderScoutingTab()}` : ''}
     ${STATE.hubTab === 'FINANCES' ? renderFinancesTab() : ''}
     ${STATE.hubTab === 'STAFF' ? renderStaffTab() : ''}
     ${STATE.hubTab === 'ANALYSIS' ? renderAnalysisTab() : ''}

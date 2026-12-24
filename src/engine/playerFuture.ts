@@ -62,7 +62,8 @@ const CAUSES: Record<UnrestCause, [string, string]> = {
   BID_IGNORED: ['Tawaran {klub} dibiarkan tanpa jawaban', 'The {klub} bid was never answered'],
   LISTED: ['Dimasukkan ke daftar jual tanpa memintanya', 'Put up for sale without asking for it'],
   BIGGER_CLUB: ['Ingin bermain di tim yang lebih kuat', 'Wants to play for a stronger team'],
-  PROMISE_BROKEN: ['Janji kepadanya tidak ditepati', 'A promise to him was broken']
+  PROMISE_BROKEN: ['Janji kepadanya tidak ditepati', 'A promise to him was broken'],
+  SENT_DOWN: ['Terlalu lama bermain di tim MDL', 'Spent too long in the MDL team']
 };
 
 export function causeText(p: Player): string {
@@ -91,7 +92,7 @@ export function isCalmed(p: Player): boolean {
 }
 
 /** Something happened that makes a player think about leaving. */
-export function upset(p: Player, amount: number, cause: UnrestCause, about: { clubName?: string; pull?: number; asked?: boolean } = {}): void {
+export function upset(p: Player, amount: number, cause: Exclude<UnrestCause, 'SENT_DOWN'>, about: { clubName?: string; pull?: number; asked?: boolean } = {}): void {
   if (!ours(p) || p.contract?.isLoan) return;
   // Won over in a talk: only a broken promise or a sale listing still gets through in full
   const softened = isCalmed(p) && (cause === 'BID_REJECTED' || cause === 'BID_IGNORED' || cause === 'BIGGER_CLUB');

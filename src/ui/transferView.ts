@@ -27,7 +27,6 @@ import {
   freeBudgetJt,
   getDeal,
   isOpen,
-  MAX_ROSTER,
   needsAnswer,
   offerContract,
   payReleaseClause,
@@ -37,7 +36,7 @@ import {
   type DealResult
 } from '../engine/deals';
 import { addOnChance, addOnLabel, AGENT_FEE_SHARE, cashTerms, cleanTerms, dealValueJt, INSTALMENT_DAYS, laterPayments, MAX_INSTALMENTS, swapCreditJt, upfrontJt } from '../engine/dealTerms';
-import { calcCurrentMonthlyWageBillJt, calcMarketValueJt, ensureClubFinances, fmtJt, getPlayerMonthlyWageJt } from '../engine/financeEngine';
+import { calcCurrentMonthlyWageBillJt, payroll, calcMarketValueJt, ensureClubFinances, fmtJt, getPlayerMonthlyWageJt } from '../engine/financeEngine';
 import { checkImportQuota } from '../engine/ovr';
 import { futureLevel } from '../engine/playerFuture';
 import { paymentDate, payments, pendingAddOns } from '../engine/payments';
@@ -369,7 +368,7 @@ function openContractForm(dealId: string): void {
   if (!d || !p) return;
   const c = d.contract ?? defaultContract(p);
   const fin = ensureClubFinances();
-  const bill = calcCurrentMonthlyWageBillJt(STATE.roster);
+  const bill = calcCurrentMonthlyWageBillJt(payroll());
   const roles: [SquadRoleType, string][] = [
     ['STARTER', L('Starter', 'Starter')],
     ['ROTATION', L('Rotasi', 'Rotation')],
@@ -492,13 +491,13 @@ export function renderWindowTile(size: 'l' | 'full'): string {
       <p class="window-line">${
         left > 0
           ? L(`Ditutup ${fmtDay(STATE.calDay + left, true)}, ${left} hari lagi.`, `Closes ${fmtDay(STATE.calDay + left, true)}, in ${left} days.`)
-          : L('Hari terakhir. Klub lain menjawab pada hari yang sama, dan roster dikunci malam ini.', 'Deadline day. Clubs answer the same day, and rosters are locked tonight.')
+          : L('Hari terakhir. Klub lain menjawab pada hari yang sama, dan bursa ditutup malam ini.', 'Deadline day. Clubs answer the same day, and the window closes tonight.')
       }</p>
       <div class="stat-row">
         ${cell(L('Anggaran tersedia', 'Budget available'), fmtJt(freeBudgetJt()))}
         ${cell(L('Cicilan klub', 'Owed to clubs'), fmtJt(debtJt()))}
-        ${cell(L('Skuad', 'Squad'), `${squadCount()} / ${MAX_ROSTER}`)}
-        ${cell(L('Pemain asing', 'Imports'), `${quota.totalForeign} / 3`, quota.ok ? '' : 'txt-loss')}
+        ${cell(L('Skuad', 'Squad'), `${squadCount()} ${L('pemain', 'players')}`)}
+        ${cell(L('Pemain asing', 'Imports'), `${quota.totalForeign}`)}
       </div>
       ${fin.banSeason === os.toSeason ? `<p class="deal-warn">${icon('alert', 13)} ${L('Klub dilarang merekrut pemain pada bursa ini.', 'The club may not sign players in this window.')}</p>` : ''}
       ${renderTalksList(5) || `<p class="txt-sec">${L('Belum ada pembicaraan yang berjalan.', 'No talks are running.')}</p>`}

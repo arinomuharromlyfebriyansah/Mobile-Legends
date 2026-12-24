@@ -4,6 +4,7 @@ import { STATE } from '../core/state';
 import { getNextUserMatch, getUserMatchOnDay, playedToday } from './calendar';
 import { knockoutOn, nextKnockoutDay } from './knockout';
 import { getInternationalEventInfo } from './mdlLeague';
+import { listDay, listDue, listSent } from './mplList';
 import { getSeasonCalendar, phaseOn, type SeasonPhase } from './seasonCalendar';
 
 /** Where the career stands on the calendar. Read-only: season.ts changes things. */
@@ -85,6 +86,7 @@ export function nextEvent(): UpcomingEvent | null {
   if (today < 0) return { day: 0, label: L('Pramusim', 'Pre-season') };
   const cup = STATE.preSeasonCup;
   if (today < 6 && cup && cup.status !== 'COMPLETED') return { day: 6, label: 'Pre-Season Cup' };
+  if (STATE.config.gameType === 'CAREER_S18' && !listSent() && !listDue() && today < listDay()) return { day: listDay(), label: L('pendaftaran roster', 'roster registration') };
   if (STATE.intl) {
     const day = nextKnockoutDay();
     return day === null ? null : { day, label: `${STATE.intl.eventShort} ${INTL_ROUND_NAMES()[STATE.intl.round]}` };

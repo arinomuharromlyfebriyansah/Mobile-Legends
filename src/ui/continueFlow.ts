@@ -36,6 +36,10 @@ export function heldToday(): boolean {
   if (!tasks.length) return false;
   const only = tasks.length === 1 ? tasks[0] : null;
   // A single letter opens at once. Pressing again while reading it offers the way past it.
+  if (only?.kind === 'REGISTER' && STATE.hubTab !== 'REGISTER') {
+    openTask(only);
+    return true;
+  }
   if (only && (only.kind === 'PRESS' ? STATE.hubTab !== 'MEDIA' : only.msgId && !isReading(only.msgId))) {
     openTask(only);
     return true;
@@ -48,6 +52,10 @@ function openTask(t: TodayTask): void {
   // Reading the news of a rival bid is enough; the answer has its own deadline
   if (t.kind === 'RACE') passTask(t.id);
   closeModal();
+  if (t.kind === 'REGISTER') {
+    navigateToHubTab('REGISTER');
+    return;
+  }
   if (t.kind === 'PRESS') {
     if (t.msgId) markInboxRead(t.msgId);
     navigateToHubTab('MEDIA');
@@ -64,6 +72,8 @@ function taskButtons(t: TodayTask): string {
         <button type="button" class="btn-primary" data-action="today-fill">${L('Asisten carikan pemain', 'Let the assistant sign')}</button>`;
     case 'LINEUP':
       return `${pass}<button type="button" class="btn-primary" data-action="today-tactics">${L('Buka Taktik', 'Open Tactics')}</button>`;
+    case 'REGISTER':
+      return `<button type="button" class="btn-primary" data-action="today-open" data-task="${t.id}">${L('Pilih pemain', 'Pick players')}</button>`;
     case 'CUP':
       return `<button type="button" class="btn-sm" data-action="continue-cup-sim">${t.pass}</button>
         <button type="button" class="btn-primary" data-action="continue-cup-live">${L('Mainkan', 'Play')}</button>`;

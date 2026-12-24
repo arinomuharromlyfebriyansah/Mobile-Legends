@@ -1,4 +1,5 @@
 // Run: npx tsx scripts/analysis-check.mts   (factor breakdown, season analysis & assistant advice)
+import { register } from './lib/register.mts';
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
 g.document = mkEl(); g.window = g; g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; g.alert = () => {};
@@ -20,7 +21,7 @@ for (const oppId of ['NAVI', 'ONIC', 'GEEK', 'RRQ']) {
   STATE.match = null;
 }
 STATE.screen = "SEASON"; STATE.roster.forEach((p: any) => p && (p.stamina = 90));
-let guard = 0; while (STATE.calDay < 35 && guard++ < 60) season.quickSimRegular();
+let guard = 0; while (STATE.calDay < 35 && guard++ < 60) { register(); season.quickSimRegular(); }
 const a = ma.analyzeSeason();
 console.log(`games ${a.games} wins ${a.wins} live ${a.liveGames}`);
 console.log('factor wins  ', JSON.stringify(a.factorWins));

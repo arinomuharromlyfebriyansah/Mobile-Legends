@@ -1,5 +1,6 @@
 // Run: npx tsx scripts/assistant-check.mts
 // Matters handed to the assistant: never hold the day, are settled sensibly, and are reported.
+import { register } from './lib/register.mts';
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
 g.document = mkEl(); g.window = g; g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; g.alert = (m: string) => alerts.push(m); g.confirm = () => true; const alerts: string[] = [];
@@ -26,7 +27,7 @@ for (const club of ['ONIC', 'EVOS', 'NAVI', 'RRQ', 'GEEK']) {
   for (let i = 0; i < 2400 && STATE.seasonNum < 23; i++) {
     if (STATE.screen === 'SUMMARY') { if (STATE.summary.wasSacked) { n.sacked++; S.openManagerJobMarket('SACKED'); } else S.enterOffSeasonWindow(); continue; }
     if (STATE.screen === 'JOB_MARKET') { S.acceptManagerJob(STATE.jobMarket.offers[0].clubOrgId); ok(STATE.delegated.length, 'the choice moves along to a new club'); continue; }
-    const tasks = T.todayTasks(); ok(tasks.every((t: any) => t.kind === 'NOTICE'), `held by ${tasks.map((t: any) => t.kind)}`); if (tasks.length) n.held++; tasks.forEach((t: any) => T.passTask(t.id)); n.days++;
+    register(); const tasks = T.todayTasks(); ok(tasks.every((t: any) => t.kind === 'NOTICE'), `held by ${tasks.map((t: any) => t.kind)}`); if (tasks.length) n.held++; tasks.forEach((t: any) => T.passTask(t.id)); n.days++;
     if (STATE.offSeason && STATE.rng() < 0.08) { const list = STATE.worldPlayers.filter((p: any) => p.tier === 'MPL' && p.clubId !== STATE.config.franchiseId && !D.blockedReason(p) && !D.dealFor(p.id)); const p = list[Math.floor(STATE.rng() * list.length)]; if (p) D.sendOffer(p.id, V.cashTerms(D.askingRangeJt(p)[1])); }
     if (Fl.todayUserMatch()) S.quickSimMatchToday(true); else if (!S.advanceDay(true)) S.concludeSeason();
     for (const m of STATE.inbox) if (!seen.has(m.id)) { seen.add(m.id); if (/Press Conference/.test(m.titleEn)) n.press++; ok(!/^Talks Lapsed|Got No Answer/.test(m.titleEn), `nobody dealt with ${m.titleEn}`); if (m.titleEn === 'What I Settled Today') { n.reports++; n.renewed += (m.bodyId.match(/Memperpanjang/g) ?? []).length; n.letGo += (m.bodyId.match(/Tidak memperpanjang/g) ?? []).length; n.sold += (m.bodyId.match(/Menerima/g) ?? []).length; n.refused += (m.bodyId.match(/Menolak/g) ?? []).length; ok(!/undefined|NaN|[{}]/.test(m.bodyId), m.bodyId); } }

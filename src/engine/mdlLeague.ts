@@ -8,6 +8,7 @@ import type {
   MdlLeagueState,
   MdlPlayerStat,
   MdlTeamStanding,
+  Player,
   PreSeasonCupMatch,
   PreSeasonCupState,
   Role,
@@ -24,12 +25,6 @@ import { COACHES, ROLES } from '../data/rosters';
 import { adjustChemistry, pushInboxMessage } from './lockerRoom';
 import { startMatchExperience } from './liveMatch';
 import { addMorale, calcUserTeamStats, gameWinProb } from './team';
-
-const EXTRA_MDL_DEV_TEAMS = [
-  { id: 'MDL_MBR', name: 'MBR Delphyne', short: 'MBR', color: '#f97316', parentOrgId: null, basePower: 73.2 },
-  { id: 'MDL_PBZ', name: 'Pabz Esports', short: 'PBZ', color: '#06b6d4', parentOrgId: null, basePower: 72.5 },
-  { id: 'MDL_PDK', name: 'Pendekar Esports', short: 'PDK', color: '#ec4899', parentOrgId: null, basePower: 72.0 }
-];
 
 export interface InternationalEventInfo {
   eventName: string;
@@ -60,6 +55,28 @@ export function getInternationalEventInfo(seasonNum: number): InternationalEvent
   };
 }
 
+const blankStat = (p: Player): MdlPlayerStat => ({
+  playerId: p.id,
+  name: p.baseName,
+  role: p.role,
+  clubId: p.clubId || p.orgId,
+  clubShort: p.orgShort,
+  age: p.age ?? 18,
+  ovr: p.rating,
+  potential: p.potential ?? 84,
+  games: 0,
+  wins: 0,
+  mvps: 0,
+  avgRating: 7.0,
+  isWonderkid: Boolean(p.isWonderkid || (p.potential ?? 80) >= 90)
+});
+
+/** Average of the five who would play: the best of every lane. */
+function mdlPower(squad: Player[]): number {
+  const best = ROLES.map((r) => Math.max(0, ...squad.filter((p) => p.role === r).map((p) => p.rating))).filter(Boolean);
+  return best.reduce((a, b) => a + b, 0) / Math.max(1, best.length);
+}
+
 export function initMdlLeague(seasonNum: number): MdlLeagueState {
   const mdlPlayers = STATE.worldPlayers.filter((p) => p.tier === 'MDL');
   const rng = hashSeed(`MDL_INIT_S${seasonNum}_${STATE.seed}`);
@@ -67,7 +84,7 @@ export function initMdlLeague(seasonNum: number): MdlLeagueState {
   const teams: MdlTeamStanding[] = [
     ...MDL_CLUBS.map((mc) => {
       const roster = mdlPlayers.filter((p) => p.clubId === mc.id);
-      const avg = roster.length ? roster.reduce((a, p) => a + p.rating, 0) / roster.length : 72 + rng() * 3;
+      const avg = roster.length ? mdlPower(roster) : 72 + rng() * 3;
       return {
         id: mc.id,
         name: mc.name,
@@ -82,38 +99,10 @@ export function initMdlLeague(seasonNum: number): MdlLeagueState {
         eliminated: false,
         qualified: false
       };
-    }),
-    ...EXTRA_MDL_DEV_TEAMS.map((et) => ({
-      id: et.id,
-      name: et.name,
-      short: et.short,
-      color: et.color,
-      parentOrgId: null,
-      power: +(et.basePower + (rng() - 0.5) * 2).toFixed(1),
-      wins: 0,
-      losses: 0,
-      gameW: 0,
-      gameL: 0,
-      eliminated: false,
-      qualified: false
-    }))
+    })
   ];
 
-  const playerStats: MdlPlayerStat[] = mdlPlayers.map((p) => ({
-    playerId: p.id,
-    name: p.baseName,
-    role: p.role,
-    clubId: p.clubId || p.orgId,
-    clubShort: p.orgShort,
-    age: p.age ?? 18,
-    ovr: p.rating,
-    potential: p.potential ?? 84,
-    games: 0,
-    wins: 0,
-    mvps: 0,
-    avgRating: 7.0,
-    isWonderkid: Boolean(p.isWonderkid || (p.potential ?? 80) >= 90)
-  }));
+  const playerStats: MdlPlayerStat[] = mdlPlayers.map(blankStat);
 
   const state: MdlLeagueState = {
     seasonNum,
@@ -190,10 +179,13 @@ export function simMdlWeek(weekNum: number): void {
   // Refresh MDL club powers dynamically (in case user promoted an academy star!)
   mdl.teams.forEach((tm) => {
     const real = STATE.worldPlayers.filter((p) => p.tier === 'MDL' && p.clubId === tm.id);
-    if (real.length >= 3) {
-      tm.power = +(real.reduce((s, p) => s + p.rating, 0) / real.length).toFixed(1);
-    }
+    if (real.length >= 3) tm.power = +mdlPower(real).toFixed(1);
   });
+  // Players sent down since the start join the statistics; whoever moved up keeps his numbers but plays no more
+  const here = new Map(STATE.worldPlayers.filter((p) => p.tier === 'MDL').map((p) => [p.id, p]));
+  mdl.playerStats.forEach((ps) => (ps.clubId = here.get(ps.playerId)?.clubId ?? `UP_${ps.playerId}`));
+  const known = new Set(mdl.playerStats.map((ps) => ps.playerId));
+  mdl.playerStats.push(...[...here.values()].filter((p) => !known.has(p.id)).map(blankStat));
 
   if (weekNum <= 5 && mdl.phase === 'SWISS') {
     mdl.swissRound = weekNum;

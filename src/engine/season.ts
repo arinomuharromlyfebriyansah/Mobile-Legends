@@ -40,6 +40,7 @@ import {
 } from './calendar';
 import { knockoutOn, type KnockoutToday } from './knockout';
 import { formatDate, getSeasonCalendar, leagueWeek } from './seasonCalendar';
+import { listDay, listDue, moveDown, moveUp, registerAiClubs, submitList, suggestList } from './mplList';
 import { knockoutLabel, nextEvent, pendingScreen, registrationOpen, seasonOver } from './seasonFlow';
 import {
   clubTarget,
@@ -415,63 +416,21 @@ export function swapStarterWithSub(starterIdx: number, subIdx = 5): void {
   requestRender();
 }
 
+const tell = (reason?: string): void => {
+  if (reason && typeof alert !== 'undefined') alert(reason);
+};
+
 export function promoteFromAcademy(playerId: string): void {
-  const p = STATE.worldPlayers.find((x) => x.id === playerId);
-  if (!p) return;
-  const isRegSeasonLocked = STATE.screen === 'SEASON' && !registrationOpen();
-  const fin = STATE.config.gameType === 'CAREER_S18' ? ensureClubFinances() : null;
-  if (isRegSeasonLocked && fin && fin.academyCallUpsUsed >= 2) {
-    if (typeof alert !== 'undefined') {
-      alert(L('Jatah promosi akademi musim ini sudah habis (maksimal dua).', 'MDL Academy call-up limit reached during Regular Season (max 2 call-ups/season)!'));
-    }
-    return;
-  }
-  if (squadCount() >= 8) {
-    if (typeof alert !== 'undefined') {
-      alert(L('Roster tim utama penuh (maks 8 pemain). Turunkan 1 pemain cadangan ke Academy dulu.', 'First team roster full (max 8 players). Send a sub to Academy first.'));
-    }
-    return;
-  }
-  const check = validateRosterAddImportQuota(STATE.roster, p, null);
-  if (!check.ok) {
-    if (typeof alert !== 'undefined') alert(check.reason);
-    return;
-  }
-  if (isRegSeasonLocked && fin) fin.academyCallUpsUsed++;
-  p.clubId = STATE.config.franchiseId;
-  p.orgId = STATE.config.franchiseId;
-  p.orgName = STATE.config.teamName;
-  p.orgShort = STATE.config.franchiseId;
-  p.tier = 'MPL';
-  if (p.contract) {
-    p.contract.squadRole = 'SUB';
-    p.contract.seasonsLeft = Math.max(1, p.contract.seasonsLeft);
-  }
-  initPlayerDyn(p);
-  addToSquad(p);
+  const r = moveUp(playerId);
+  if (!r.ok) return tell(r.reason);
   adjustChemistry(-2);
-  addLog('info', () => L(`${p.baseName} (${p.role}, OVR ${p.rating}) naik dari akademi ke tim utama.`, `⬆️ Academy Promotion: ${p.baseName} (${p.role}, OVR ${p.rating}) promoted to First Team!`));
   void autoSaveCareer();
   requestRender();
 }
 
 export function demoteToAcademy(rosterIdx: number): void {
-  if (rosterIdx < 5 || squadCount() <= 5) {
-    if (typeof alert !== 'undefined') {
-      alert(L('Minimal 5 starter harus tetap ada di tim utama.', 'At least 5 starters must remain on the first team.'));
-    }
-    return;
-  }
-  const p = STATE.roster[rosterIdx];
-  if (!p) return;
-  const club = getS18ClubProfile(STATE.config.franchiseId);
-  removeFromSquad(p.id);
-  p.clubId = club.academyId;
-  p.orgId = club.academyId;
-  p.orgName = club.academyName;
-  p.tier = 'MDL';
-  if (p.contract) p.contract.squadRole = 'ACADEMY';
-  addLog('info', () => L(`⬇️ ${p.baseName} diturunkan ke ${club.academyName} untuk jam terbang MDL.`, `⬇️ ${p.baseName} assigned to ${club.academyName} for MDL playing time.`));
+  const r = moveDown(STATE.roster[rosterIdx]?.id ?? '');
+  if (!r.ok) return tell(r.reason);
   void autoSaveCareer();
   requestRender();
 }
@@ -487,8 +446,8 @@ export function signWorldPlayer(playerId: string): void {
       if (typeof alert !== 'undefined') {
         alert(
           L(
-            'Bursa transfer sudah ditutup. Promosikan pemain akademi (maksimal 2 per musim) atau tunggu bursa berikutnya setelah musim berakhir.',
-            'The transfer window is closed. Call up academy players (max 2 per season) or wait for the next window after the season.'
+            'Bursa transfer sudah ditutup. Naikkan pemain dari tim MDL atau tunggu bursa berikutnya setelah musim berakhir.',
+            'The transfer window is closed. Move players up from the MDL team or wait for the next window after the season.'
           )
         );
       }
@@ -503,12 +462,6 @@ export function signWorldPlayer(playerId: string): void {
   }
   if (p.tier === 'LFT' && !STATE.offSeason && p.movedFor === STATE.seasonNum) {
     if (typeof alert !== 'undefined') alert(L(`${p.baseName} baru saja meninggalkan klub ini dan tidak mau kembali musim ini.`, `${p.baseName} has just left this club and will not return this season.`));
-    return;
-  }
-  if (squadCount() >= 8) {
-    if (typeof alert !== 'undefined') {
-      alert(L('Slot roster utama penuh (maks 8 pemain). Turunkan 1 cadangan ke Academy dulu.', 'First team roster full (max 8 players). Demote a sub to Academy first.'));
-    }
     return;
   }
   const check = validateRosterAddImportQuota(STATE.roster, p, null);
@@ -622,6 +575,7 @@ function nextDay(): void {
   tickSquadQuestions();
   const season = STATE.seasonNum || 18;
   const cal = getSeasonCalendar(season);
+  if (STATE.calDay === listDay(season)) registerAiClubs();
   if (STATE.calDay === 7 && STATE.preSeasonCup && STATE.preSeasonCup.status !== 'COMPLETED') simPreSeasonCup(true);
   const calWeek = getWeekOfDay(STATE.calDay);
   if (calWeek >= 1 && calWeek <= 8 && STATE.calDay % 7 === 0) simMdlWeek(calWeek);
@@ -669,6 +623,8 @@ function refreshRivals(): void {
 export function advanceDay(silent = false): boolean {
   if (STATE.screen !== 'SEASON' || pendingScreen() || seasonOver()) return false;
   if (STATE.offSeason) return advanceWindow(silent);
+  // The screens stop here (engine/todayTasks.ts); a run without a manager takes the assistant's list
+  if (listDue()) submitList(suggestList());
   if (playedToday()) {
     endMatchDay();
     if (!silent) {

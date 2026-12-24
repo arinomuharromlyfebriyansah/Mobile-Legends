@@ -1,5 +1,6 @@
 // Run: npx tsx scripts/contract-check.mts
 // A contract that runs out means something: warnings, renewal, leaving for free, and a squad that survives it.
+import { register } from './lib/register.mts';
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
 g.document = mkEl(); g.window = g; g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; g.alert = () => {}; g.confirm = () => true;
@@ -42,7 +43,7 @@ const run = (club: string, careful: boolean): void => {
     if (STATE.screen === 'JOB_MARKET') { S.acceptManagerJob(STATE.jobMarket.offers[0].clubOrgId); continue; }
     if (STATE.offSeason && STATE.offSeason !== w) { w = STATE.offSeason; n.windows++; n.over += K.expiredPlayers().length; }
     if (careful && STATE.offSeason) renewExpired(STATE, F);
-    for (const t of T.todayTasks()) { if (t.kind === 'CONTRACT') n.stops++; if (t.kind === 'SHORT_SQUAD') T.fillSquad(); else if (t.kind === 'CUP') M.simPreSeasonCup(false); else T.passTask(t.id); }
+    register(); for (const t of T.todayTasks()) { if (t.kind === 'CONTRACT') n.stops++; if (t.kind === 'SHORT_SQUAD') T.fillSquad(); else if (t.kind === 'CUP') M.simPreSeasonCup(false); else T.passTask(t.id); }
     for (let k = 0; k < 3; k++) T.todayTasks().filter((t: any) => t.kind === 'COMPLAINT').forEach((t: any) => T.passTask(t.id));
     ok(!T.todayTasks().some((t: any) => t.kind !== 'CUP'), 'nothing keeps blocking');
     if (Fl.todayUserMatch()) S.quickSimMatchToday(true); else if (!S.advanceDay(true)) S.concludeSeason();
@@ -50,7 +51,7 @@ const run = (club: string, careful: boolean): void => {
     if (!STATE.offSeason && STATE.screen === 'SEASON') { ok(!K.expiredPlayers().length || STATE.calDay > 0, 'nobody plays without a contract'); sum += STATE.roster.slice(0, 5).filter(Boolean).reduce((s: number, p: any) => s + p.rating, 0) / 5; days++; }
   }
   ok(STATE.seasonNum >= start + 5, `${club} reached S${STATE.seasonNum}`);
-  ok(STATE.worldPlayers.every((p: any) => p.tier !== 'MPL' || !p.clubId || STATE.worldPlayers.filter((x: any) => x.clubId === p.clubId && x.tier === 'MPL').length <= 10), `no club overflows ${JSON.stringify(Object.entries(STATE.worldPlayers.filter((x: any) => x.tier === 'MPL').reduce((m: any, x: any) => ((m[x.clubId] ??= []).push(`${x.baseName}/${x.movedFor ?? '-'}/${x.contract?.squadRole}/${x.contract?.isLoan ? 'loan' : ''}/${STATE.roster.includes(x) ? 'R' : ''}`), m), {})).filter(([, v]: any) => v.length > 10))} user ${STATE.config.franchiseId}`);
+  ok(STATE.worldPlayers.every((p: any) => p.tier !== 'MPL' || !p.clubId || STATE.worldPlayers.filter((x: any) => x.clubId === p.clubId && x.tier === 'MPL').length <= 14), `no club overflows ${JSON.stringify(Object.entries(STATE.worldPlayers.filter((x: any) => x.tier === 'MPL').reduce((m: any, x: any) => ((m[x.clubId] ??= []).push(`${x.baseName}/${x.movedFor ?? '-'}/${x.contract?.squadRole}/${x.contract?.isLoan ? 'loan' : ''}/${STATE.roster.includes(x) ? 'R' : ''}`), m), {})).filter(([, v]: any) => v.length > 10))} user ${STATE.config.franchiseId}`);
   console.log(club, careful ? 'careful ' : 'careless', JSON.stringify(n), 'average starter', (sum / days).toFixed(1));
 };
 for (const c of ['ONIC', 'EVOS', 'NAVI']) { run(c, false); run(c, true); }

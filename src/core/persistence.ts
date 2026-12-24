@@ -11,6 +11,7 @@ import { ensureBoardState, ensureManagerCareer } from '../engine/boardEngine';
 import { ensureClubFinances } from '../engine/financeEngine';
 import { getS18ClubProfile } from '../data/clubs';
 import { tidyLineup } from '../engine/lineup';
+import { listDay } from '../engine/mplList';
 import { ensureSeasonalPatch } from '../engine/heroDraft';
 
 const DB_NAME = 'mpl_id_fm_manager_v1';
@@ -219,6 +220,8 @@ function applyLoadedState(rec: SaveRecord): void {
   if (!s.settlingReady) settleEverybody();
   migrateCalendar();
   migrateWindow();
+  // Seasons that were already past the day had no list to hand in
+  if (s.listSeason === undefined) STATE.listSeason = !STATE.offSeason && STATE.calDay > listDay() ? STATE.seasonNum : null;
   ensureManagerCareer();
   ensureSeasonalPatch();
   STATE.livePaused = true;

@@ -1,5 +1,6 @@
 // Run: npx tsx scripts/world-dynamics.mts   (RUNS=3 SEASONS=6, VERBOSE=1 prints each season)
 // Multi-season world dynamics: champions, AI ranking churn, roster churn, OVR trajectories (user vs AI starters).
+import { register } from './lib/register.mts';
 import { playOut } from './lib/play-out.mts';
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
@@ -36,7 +37,7 @@ for (let run = 0; run < RUNS; run++) {
     push(`S+${sn} user starters OVR`, userStart); push(`S+${sn} AI starters OVR`, aiStart);
     const midSnap: Record<string, string[]> = {};
     let guard = 0; const midSeason = getSeasonCalendar(STATE.seasonNum).matchDays[4][0] - 4;
-    while (!STATE.playoffs && guard++ < 100) { season.quickSimRegular(); if (STATE.calDay === midSeason) aiIds.forEach((id: string) => { midSnap[id] = getClubRosterFromWorld(STATE.worldPlayers, id).slice(0, 5).map((p: any) => p.id); }); }
+    while (!STATE.playoffs && guard++ < 100) { register(); season.quickSimRegular(); if (STATE.calDay === midSeason) aiIds.forEach((id: string) => { midSnap[id] = getClubRosterFromWorld(STATE.worldPlayers, id).slice(0, 5).map((p: any) => p.id); }); }
     push('AI in-season lineup changes per club', aiIds.reduce((a: number, id: string) => a + getClubRosterFromWorld(STATE.worldPlayers, id).slice(0, 5).filter((p: any) => !lineups[id].includes(p.id)).length, 0) / aiIds.length);
     const order = season.getSortedStandings().filter((t: any) => !t.isUser).map((t: any) => t.id);
     if (prevOrder) push('AI rank correlation vs last season (1=frozen)', spearman(order, prevOrder));

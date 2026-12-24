@@ -1,4 +1,5 @@
 import type { AttrKey, GamePhase, Player } from '../types';
+import { aboutPlayer, alsoKnownAs, traitText } from '../engine/playerAbout';
 import { futureLevel, hasFutureTopic, isCalmed, levelLabel, promisedWageJt, promiseOf } from '../engine/playerFuture';
 import { squadCount } from '../engine/lineup';
 import { getS18ClubProfile, NEUTRAL_CLUB_COLOR } from '../data/clubs';
@@ -139,7 +140,7 @@ function header(s: Seen, acts: string): string {
         <span class="pf-portrait">${playerPhoto(p.baseName, 76) || clubEmblem(club, 60)}</span>
         <div class="pf-names">
           <h2 class="pf-name">${p.baseName}</h2>
-          <p class="pf-sub">${natFlag(p.nationality)}<span>${stripEmoji(own ? p.trait : visibleTrait(p))}</span>${nature ? `<span>${nature}</span>` : ''}${flags.map((f) => `<span class="pf-flag">${f}</span>`).join('')}</p>
+          <p class="pf-sub">${natFlag(p.nationality)}<span>${stripEmoji(own ? traitText(p) : visibleTrait(p))}</span>${nature ? `<span>${nature}</span>` : ''}${flags.map((f) => `<span class="pf-flag">${f}</span>`).join('')}</p>
         </div>
         <div class="pf-scores">
           ${score('OVR', own ? `${Math.round(ovr)}` : fmtScoutRange(view.ovr), own || view.known ? '' : 'pf-guess')}
@@ -472,9 +473,26 @@ function clubColumn(s: Seen): string {
        </div>`
     : scoutFirst;
   const nature = section(L('Kepribadian', 'Personality'), personality);
+  const about = aboutPlayer(p);
+  const names = alsoKnownAs(p);
+  const life = about || names.length || (p.fullName && p.fullName !== p.baseName);
+  const origin = life
+    ? section(
+        L('Latar belakang', 'Background'),
+        `${about?.story ? `<p class="pf-story">${about.story}</p>` : ''}${about?.effect && s.persona ? `<p class="pf-story">${about.effect}</p>` : ''}
+        <div class="kv-list">
+          ${p.fullName && p.fullName !== p.baseName ? row(L('Nama lengkap', 'Full name'), p.fullName) : ''}
+          ${names.length ? row(L('Juga dikenal sebagai', 'Also known as'), names.join(', ')) : ''}
+          ${about ? row(L('Asal', 'From'), about.city) : ''}
+          ${about?.team ? row(L('Tim terakhir', 'Last team'), about.team) : ''}
+        </div>
+        ${about ? `<p class="pf-story pf-under-bar">${about.habit}</p>` : ''}`
+      )
+    : '';
   const open = slot !== null && (futureLevel(p) !== 'CALM' || promiseOf(p.id) || hasFutureTopic(p));
   return column('pf-c-club', [
     open ? section(L('Masa depan', 'His future'), futureStatus(p)) : '',
+    origin,
     nature,
     own && slot !== null ? section(L('Kebugaran', 'Fitness'), fitnessBlock(p)) + settlingBlock(p, true) + section(L('Fokus latihan', 'Training focus'), focusBlock(p, slot)) : '',
     !own && s.persona && STATE.config.gameType === 'CAREER_S18' ? section(L('Kebugaran', 'Fitness'), `<div class="kv-list">${row(L('Ketahanan tubuh', 'Durability'), L(...BODY_TEXT[durabilityLevel(p)]))}</div>`) + settlingBlock(p, false) : ''

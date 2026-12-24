@@ -58,7 +58,7 @@ ok(!rec.OPEN && rec.TRUE > 3 && rec.FALSE > 2, 'rumours are settled'); ok(Math.m
 // --- An old player with a grudge
 S.startCareerS18('EVOS'); const opp = STATE.teams.find((t: any) => t.id === 'RRQ'); ok(X.exPlayerEdge(opp) === 0, 'no edge without a grudge'); const me = STATE.teams.find((t: any) => t.isUser);
 const rate = (): number => { let w = 0; for (let i = 0; i < 6000; i++) w += T.simulateSeries(me, opp, 1).winner.isUser ? 1 : 0; return w / 60; }; const r0 = rate();
-const old = STATE.worldPlayers.filter((p: any) => p.clubId === 'RRQ' && p.tier === 'MPL').sort((x: any, y: any) => y.rating - x.rating)[0]; old.grudge = { clubId: 'EVOS', untilSeason: 20 }; const r1 = rate();
+const rrq = STATE.worldPlayers.filter((p: any) => p.clubId === 'RRQ' && p.tier === 'MPL'); /* a certain starter: no reserve comes close */ const old = rrq.filter((p: any) => !rrq.some((x: any) => x !== p && x.role === p.role && x.rating >= p.rating - 6)).sort((x: any, y: any) => y.rating - x.rating)[0]; old.grudge = { clubId: 'EVOS', untilSeason: 20 }; const r1 = rate();
 console.log(`win rate against a club with a hurt old player: ${r0.toFixed(1)}% -> ${r1.toFixed(1)}%`); ok(X.exPlayerEdge(opp) > 0 && r1 < r0 && r0 - r1 < 9, 'he makes it a little harder'); STATE.seasonNum = 20; ok(X.exPlayerEdge(opp) === 0, 'the grudge passes'); STATE.seasonNum = 18;
 for (let i = 0; i < 260 && !STATE.playoffs; i++) { if (Fl.todayUserMatch()) S.quickSimMatchToday(true); else S.advanceDay(true); }
 ok(STATE.media.headlines.length && (STATE.narrative?.events ?? []).some((e: any) => e.type === 'letter:ex_meeting'), 'the analyst warns before we meet him'); void A;

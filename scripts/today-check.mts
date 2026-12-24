@@ -1,5 +1,6 @@
 // Run: npx tsx scripts/today-check.mts
 // What holds "Lanjut": nothing important may lapse unseen, and no task may ever block for good.
+import { register } from './lib/register.mts';
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
 g.document = mkEl(); g.window = g; g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; g.alert = () => {}; g.confirm = () => true;
@@ -55,7 +56,7 @@ for (const club of ['ONIC', 'EVOS', 'NAVI', 'RRQ', 'GEEK']) {
     const tasks = T.todayTasks(); const inWindow = Boolean(STATE.offSeason); if (inWindow) windowDays++; else seasonDays++;
     if (tasks.length) { if (inWindow) heldW++; else heldS++; } maxList = Math.max(maxList, tasks.length);
     ok(new Set(tasks.map((t: any) => t.id)).size === tasks.length, 'task ids are unique');
-    for (const t of tasks) { n[t.kind] = (n[t.kind] ?? 0) + 1; ok(!/undefined|NaN|[{}]/.test(t.title + t.detail), `text ${t.title} ${t.detail}`); if (t.kind === 'SHORT_SQUAD') T.fillSquad(); else if (t.kind === 'CUP') M.simPreSeasonCup(false); else T.passTask(t.id); }
+    register(); for (const t of tasks) { n[t.kind] = (n[t.kind] ?? 0) + 1; ok(!/undefined|NaN|[{}]/.test(t.title + t.detail), `text ${t.title} ${t.detail}`); if (t.kind === 'SHORT_SQUAD') T.fillSquad(); else if (t.kind === 'CUP') M.simPreSeasonCup(false); else T.passTask(t.id); }
     // Refusing a bid can upset the player at once: that is a matter of its own
     for (let k = 0; k < 3; k++) T.todayTasks().filter((t: any) => t.kind === 'COMPLAINT').forEach((t: any) => { n.COMPLAINT = (n.COMPLAINT ?? 0) + 1; T.passTask(t.id); });
     const rest = T.todayTasks().filter((t: any) => t.kind !== 'CUP'); ok(!rest.length, `everything can be passed (${rest.map((t: any) => t.id)})`);

@@ -1,5 +1,6 @@
 // Run: npx tsx scripts/development-audit.mts   (SEASONS=4)
 // Player development audit: OVR change per season by age bucket (in-season vs off-season), PA overshoot, peak ages.
+import { register } from './lib/register.mts';
 import { playOut } from './lib/play-out.mts';
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
@@ -24,7 +25,7 @@ for (let sn = 0; sn < SEASONS; sn++) {
   const start = new Map<string, { o: number; age: number; pa: number; tier: string; user: boolean }>();
   const uid = userIds();
   STATE.worldPlayers.forEach((p: any) => start.set(p.id, { o: ovr(p), age: p.age ?? 20, pa: p.potential ?? 80, tier: p.tier, user: uid.has(p.id) }));
-  let guard = 0; while (!STATE.playoffs && guard++ < 100) season.quickSimRegular();
+  let guard = 0; while (!STATE.playoffs && guard++ < 100) { register(); season.quickSimRegular(); }
   const mid = new Map<string, number>(); STATE.worldPlayers.forEach((p: any) => mid.set(p.id, ovr(p)));
   playOut(STATE, season);
   season.enterOffSeasonWindow();

@@ -9,6 +9,7 @@ import { canonicalPlayer, ROLES } from '../data/rosters';
 import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio } from './ovr';
 import { offSeasonDevelopment } from './development';
 import { initPlayerDyn } from './team';
+import { recallAll } from './mplList';
 
 const ID_NEWGEN_PREFIX = [
   'Kenz', 'Raka', 'Zey', 'Nyx', 'Vex', 'Arka', 'Saka', 'Bimo', 'Rexo', 'Lumi',
@@ -183,6 +184,8 @@ export function runOffSeasonEvolution(): OffSeasonReport {
   const rng = STATE.rng;
   const fromSeason = STATE.seasonNum || 18;
   const toSeason = fromSeason + 1;
+  // The market opens: the first team is complete again
+  recallAll();
   const userIds = new Set(STATE.roster.filter((p): p is Player => p !== null).map((p) => p.id));
   const userGrowth: OffSeasonReport['userGrowth'] = [];
   const retired: OffSeasonReport['retired'] = [];

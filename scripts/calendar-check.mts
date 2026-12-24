@@ -1,5 +1,6 @@
 // Run: npx tsx scripts/calendar-check.mts
 // Plays whole careers one click at a time and checks that every event falls on its date and that no page is a dead end.
+import { register } from './lib/register.mts';
 const g: any = globalThis;
 const mkEl = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : mkEl()), apply: () => mkEl(), set: () => true });
 g.document = mkEl(); g.window = g; g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; g.alert = () => {}; g.confirm = () => true;
@@ -47,7 +48,7 @@ for (const [club, seasons, live] of [['EVOS', 4, false], ['ONIC', 4, false], ['G
       } else if (STATE.calDay === 6 && STATE.preSeasonCup.status !== 'COMPLETED') S.advanceDay(true);
       else {
         const b = STATE.calDay, sn = STATE.seasonNum, pend = F.pendingScreen() || F.seasonOver();
-        const T = await import('../src/engine/todayTasks.ts'); if (!F.pendingScreen() && T.todayTasks().length) { flow.continueCareer(); ok(STATE.calDay === b, 'a held day does not move'); T.fillSquad(); for (let k = 0; k < 4; k++) T.todayTasks().forEach((t: any) => T.passTask(t.id)); ok(!T.todayTasks().length, 'every task can be passed'); }
+        const T = await import('../src/engine/todayTasks.ts'); if (!F.pendingScreen() && T.todayTasks().length) { flow.continueCareer(); ok(STATE.calDay === b, 'a held day does not move'); T.fillSquad(); register(); for (let k = 0; k < 4; k++) T.todayTasks().forEach((t: any) => T.passTask(t.id)); ok(!T.todayTasks().length, 'every task can be passed'); }
         if (F.seasonOver() && !F.pendingScreen()) { outcomes[STATE.intl ? 'finalist' : STATE.playoffs.seeds.some((x: any) => x.isUser) ? 'playoffs' : 'missed'] = (outcomes[STATE.intl ? 'finalist' : STATE.playoffs.seeds.some((x: any) => x.isUser) ? 'playoffs' : 'missed'] ?? 0) + 1; ok(played === 16, `league matches played ${played}`); ok(STATE.teams.every((x: any) => x.wins + x.losses === 16), 'every club plays 16'); played = 0; }
         flow.continueCareer(); n++;
         ok(pend || (STATE.seasonNum === sn && STATE.calDay === b + 1), `Lanjut moved ${STATE.calDay - b} days`);
@@ -68,7 +69,7 @@ for (const [club, seasons, live] of [['EVOS', 4, false], ['ONIC', 4, false], ['G
 
 // Shortcut stops exactly on the next date
 S.startCareerS18('NAVI'); const stops: string[] = [];
-for (let i = 0; i < 80 && !F.seasonOver(); i++) { if (F.todayUserMatch()) { S.quickSimMatchToday(true); continue; } if (STATE.media?.press) STATE.media.press.done = true; const e = F.nextEvent(); S.skipToNextEvent(); ok(STATE.calDay <= e.day, `skipped past ${e.label}`); if (STATE.calDay === e.day) stops.push(`${C.formatDate(18, e.day)} ${e.label}`); else STATE.inbox.forEach((m: any) => (m.read = true)); if (e.day === STATE.calDay && !F.todayUserMatch()) (await import('../src/engine/todayTasks.ts')).todayTasks().length || flow.continueCareer(), STATE.preSeasonCup.status !== 'COMPLETED' && S.advanceDay(true); }
+for (let i = 0; i < 80 && !F.seasonOver(); i++) { if (F.todayUserMatch()) { S.quickSimMatchToday(true); continue; } if (STATE.media?.press) STATE.media.press.done = true; register(); const e = F.nextEvent(); S.skipToNextEvent(); ok(STATE.calDay <= e.day, `skipped past ${e.label}`); if (STATE.calDay === e.day) stops.push(`${C.formatDate(18, e.day)} ${e.label}`); else STATE.inbox.forEach((m: any) => (m.read = true)); if (e.day === STATE.calDay && !F.todayUserMatch()) (await import('../src/engine/todayTasks.ts')).todayTasks().length || flow.continueCareer(), STATE.preSeasonCup.status !== 'COMPLETED' && S.advanceDay(true); }
 console.log('stops:', stops.join(' | '));
 console.log('outcomes', JSON.stringify(outcomes), 'clicks per season', clicks.join(','));
 console.log(errors ? `FAILED (${errors})` : 'PASS'); process.exit(errors ? 1 : 0);

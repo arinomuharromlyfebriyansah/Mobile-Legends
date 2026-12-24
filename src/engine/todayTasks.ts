@@ -1,5 +1,6 @@
 import type { Player, TaskArea, TransferDeal } from '../types';
 import { emptyLanes, fillEmptyLanes, LANES, slotOf, squadCount } from './lineup';
+import { LIST_SIZE, listDue } from './mplList';
 import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
@@ -25,7 +26,7 @@ import { returnLoanPlayer } from './transferEngine';
  * always works (fillSquad).
  */
 
-export type TaskKind = 'SHORT_SQUAD' | 'LINEUP' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'COMPLAINT' | 'NOTICE';
+export type TaskKind = 'SHORT_SQUAD' | 'REGISTER' | 'LINEUP' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'COMPLAINT' | 'NOTICE';
 
 export interface TodayTask {
   id: string;
@@ -104,7 +105,7 @@ function dealTask(d: TransferDeal): TodayTask | null {
 /** The assistant takes care of it. Rare warnings always come to the manager. */
 function delegated(t: TodayTask): boolean {
   const deal = t.playerId ? activeDeals().find((d) => d.playerId === t.playerId) : null;
-  const area: Record<Exclude<TaskKind, 'NOTICE'>, TaskArea> = {
+  const area: Record<Exclude<TaskKind, 'NOTICE' | 'REGISTER'>, TaskArea> = {
     SHORT_SQUAD: 'SHORT_SQUAD',
     LINEUP: 'SHORT_SQUAD',
     RACE: 'TALKS',
@@ -117,7 +118,7 @@ function delegated(t: TodayTask): boolean {
     COMPLAINT: 'COMPLAINTS',
     CUP: 'CUP'
   };
-  return t.kind !== 'NOTICE' && isDelegated(area[t.kind]);
+  return t.kind !== 'NOTICE' && t.kind !== 'REGISTER' && isDelegated(area[t.kind]);
 }
 
 /** Everything that holds the button today, the most serious first. */
@@ -139,6 +140,15 @@ export function todayTasks(): TodayTask[] {
       title: L(`Lane ${lanes} belum ada pemainnya`, `Nobody plays ${lanes}`),
       detail: L('Hari ini ada laga. Pilih pemain di Taktik, atau biarkan asisten memasang cadangan terbaik.', 'There is a match today. Pick someone in Tactics, or let the assistant field the best reserve.'),
       pass: L('Asisten yang isi', 'Assistant fills it')
+    });
+  }
+  // The league does not start without our list, and nobody hands it in for the manager
+  if (listDue() && !squadShort()) {
+    out.push({
+      id: 'register',
+      kind: 'REGISTER',
+      title: L('Daftarkan roster MPL', 'Register your MPL roster'),
+      detail: L(`Hari ini batas pendaftaran. Pilih maksimal ${LIST_SIZE} pemain, sisanya bermain di MDL.`, `Lists are due today. Pick up to ${LIST_SIZE} players, the others play in the MDL.`)
     });
   }
   const deals = activeDeals().map(dealTask).filter((t): t is TodayTask => Boolean(t));

@@ -43,6 +43,11 @@ export function getPlayerMonthlyWageJt(p: Player): number {
   return Math.max(5, raw);
 }
 
+/** Everyone we pay: the first team and players with a first-team contract who are in the MDL team. */
+export function payroll(): (Player | null)[] {
+  return [...STATE.roster, ...STATE.worldPlayers.filter((p) => p.sentDown === STATE.config.franchiseId)];
+}
+
 export function calcCurrentMonthlyWageBillJt(roster: (Player | null)[]): number {
   return roster.reduce((sum, p) => (p ? sum + getPlayerMonthlyWageJt(p) : sum), 0);
 }
@@ -237,7 +242,7 @@ export function settleEndOfSeasonFinances(regularRank: number): {
   }
 
   // Expenses: 6 months player wages + Staff Upkeep + Gaming House / Bootcamp Maintenance
-  const monthlyWageJt = calcCurrentMonthlyWageBillJt(STATE.roster);
+  const monthlyWageJt = calcCurrentMonthlyWageBillJt(payroll());
   const wages6MoJt = monthlyWageJt * 6;
   // Backroom staff wages (6 months) + facility upkeep per level (staff.ts)
   const costs = seasonStaffAndFacilityCostJt();

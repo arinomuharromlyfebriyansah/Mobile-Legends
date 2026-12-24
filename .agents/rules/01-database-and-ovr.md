@@ -1,5 +1,7 @@
 # RULE 01 — Active Roster Database (MPL ID S18), OVR Formula & Regen System
 
+> The rosters below are superseded by AGENTS.md section 35 (database files and check script), and squad limits by section 36.
+
 ## 1. Strict Active-Only Roster Policy (Season 18 Baseline — Late 2026)
 - Start Date: **Pre-Season / Week 1 of MPL Indonesia Season 18 (August 2026)**.
 - **ONLY active 2026 players** are included. Every player has:

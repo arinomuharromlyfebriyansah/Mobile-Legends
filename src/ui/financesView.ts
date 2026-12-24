@@ -1,3 +1,5 @@
+import { squadCount } from '../engine/lineup';
+import { LIST_SIZE } from '../engine/mplList';
 import { promiseDeadline, promiseOf } from '../engine/playerFuture';
 import { autoSaveCareer } from '../core/persistence';
 import type { Player, SquadRoleType } from '../types';
@@ -6,7 +8,7 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
 import {
-  calcCurrentMonthlyWageBillJt,
+  calcCurrentMonthlyWageBillJt, payroll,
   bonusCreditJt,
   calcExpectedWageJt, renewalAskJt,
   calcMarketValueJt,
@@ -93,7 +95,7 @@ export function renderFinancesTab(): string {
   }
 
   const fin = ensureClubFinances();
-  const wageBill = calcCurrentMonthlyWageBillJt(STATE.roster);
+  const wageBill = calcCurrentMonthlyWageBillJt(payroll());
   const wagePct = clamp(Math.round((wageBill / Math.max(1, fin.wageBudgetMonthlyJt)) * 100), 0, 100);
   const wageOver = wageBill > fin.wageBudgetMonthlyJt;
   const selectedId = getSelectedPlayerId();
@@ -225,8 +227,8 @@ export function renderFinancesTab(): string {
           <span class="kv-val">${fin.prestige} / ${fin.fanbase}</span>
         </div>
         <div class="kv-row">
-          <span class="kv-lbl">${L('Promosi MDL', 'MDL Call-Ups')}</span>
-          <span class="kv-val">${fin.academyCallUpsUsed}/2</span>
+          <span class="kv-lbl">${L('Terdaftar di MPL', 'MPL list')}</span>
+          <span class="kv-val">${squadCount()}/${LIST_SIZE}</span>
         </div>
       </div>
     `

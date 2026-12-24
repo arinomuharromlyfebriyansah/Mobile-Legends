@@ -464,7 +464,7 @@ export function advanceOffSeasonDay(silent = false): void {
     sendLetter('window_last', {
       category: 'TRANSFER',
       facts: { talks: activeDeals().length > 0 },
-      chips: [activeDeals().length > 0 && `${activeDeals().length} negosiasi belum selesai`, `Skuad ${squadCount()} dari 8`],
+      chips: [activeDeals().length > 0 && `${activeDeals().length} negosiasi belum selesai`, `Skuad ${squadCount()} pemain`],
       titleEn: 'Deadline Day',
       bodyEn: `The window closes tonight. Open talks: ${activeDeals().length}.`
     });
