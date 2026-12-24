@@ -12,15 +12,13 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
 import { talkQuote } from '../engine/teamTalk';
-import { GAMEPLAN_OPTS, INDIV_TALKS, INTER_TALKS, optLabel, PRE_TALKS, SHOUTS } from '../data/tactics';
+import { GAMEPLAN_OPTS, INDIV_TALKS, INTER_TALKS, optLabel, SHOUTS } from '../data/tactics';
 import { openClubInfo } from '../engine/clubInfoEngine';
 import { applyStaffAdvice, counterOption, getStaffAdvice, VOD_REVEAL_LEVEL, type AdviceChange } from '../engine/gameplanAdvice';
-import { ensureSeasonalPatch } from '../engine/heroDraft';
 import {
   callTacticalTimeout,
   deliverIndivTalk,
   deliverInterTalk,
-  deliverPreTalk,
   enterHeroDraft,
   finishMatchSeries,
   fmtClock,
@@ -46,7 +44,7 @@ import { renderHeroDraftView } from './draftView';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
 import { renderGameplanEditor } from './seasonHub';
-import { exPlayerNote } from './dramaView';
+import { renderPreMatch } from './prematchView';
 import { renderFactorList } from './analysisView';
 
 let matchBindingsReady = false;
@@ -61,10 +59,6 @@ export function initMatchBindings(): void {
       const subTab = el.dataset.subtab as ClubInfoSubTab | undefined;
       if (clubId) openClubInfo(clubId, subTab);
     },
-    'match-pre-talk': (el) => {
-      const talkId = el.dataset.talkId;
-      if (talkId) deliverPreTalk(talkId);
-    },
     'match-inter-talk': (el) => {
       const talkId = el.dataset.talkId;
       if (talkId) deliverInterTalk(talkId);
@@ -73,7 +67,7 @@ export function initMatchBindings(): void {
       const talkId = el.dataset.talkId;
       const isInter = el.dataset.isInter === '1';
       if (!talkId || typeof document === 'undefined') return;
-      const sel = document.getElementById(isInter ? 'interIndivSlot' : 'preIndivSlot') as HTMLSelectElement | null;
+      const sel = document.getElementById('interIndivSlot') as HTMLSelectElement | null;
       const slot = sel ? parseInt(sel.value, 10) : 0;
       if (!Number.isNaN(slot)) {
         deliverIndivTalk(slot, talkId, isInter);
@@ -147,7 +141,7 @@ export function initMatchBindings(): void {
   });
 }
 
-type DetailKey = 'plan' | 'indiv';
+type DetailKey = 'plan';
 
 /** Which optional sections are expanded; reset for every new series. */
 const openDetails = new Set<DetailKey>();
@@ -380,214 +374,6 @@ function renderLiveTimelineSvg(live: LiveGameState, maxClock: number): string {
           })
           .join('')}
       </svg>
-    </div>
-  `;
-}
-
-function renderPreMatch(m: ActiveMatchState): string {
-  const uStats = calcUserTeamStats();
-  const ep = m.enemyPlan;
-  const tac = getTacticalMatchup(STATE.stance, ep.stance);
-  const scoutOk = m.scoutLevel >= 40;
-  const patch = ensureSeasonalPatch();
-  const subs = STATE.roster.slice(5).filter((p): p is Player => p !== null);
-  const quota = checkImportQuota(STATE.roster);
-
-  const heroTile = renderTile({
-    title: `${L('Persiapan laga', 'PRE-MATCH BRIEFING')} · ${m.label} (Bo${m.bestOf})`,
-    iconName: 'megaphone',
-    size: 'full',
-    accent: 'club',
-    action: `<span class="txt-sec match-coach-meta">Coach: <span class="txt-bold">${STATE.coach?.name ?? '–'}</span>${STATE.coach?.tag ? ` (${STATE.coach.tag})` : ''}</span>`,
-    body: `
-      <div class="po-meta-strip">
-        <span>${icon('map', 12)} <span class="txt-bold">${L(m.mapMechanic.nameId, m.mapMechanic.nameEn)}</span></span>
-        <span class="txt-muted">·</span>
-        <span>${icon('flask', 12)} ${patch.version}</span>
-        <span class="txt-muted">·</span>
-        <span class="tag ${tac.bonus > 0 ? 'green' : tac.bonus < 0 ? 'red' : ''}">${stripEmoji(tac.note)}</span>
-      </div>
-
-      <div class="scoreboard-big match-pre-scoreboard">
-        <div class="sb-side">
-          ${teamPlate({ teamId: 'USER', nameHtml: m.uTeam.name, side: 'u' })}
-          <div class="sb-sub num">${t('power')} ${ratingValue(uStats.total)} · ${t('styles')[STATE.stance].name}</div>
-        </div>
-        <div class="score-num sb-vs">VS</div>
-        <div class="sb-side sb-side-right">
-          ${teamPlate({
-            teamId: m.opp.id,
-            nameHtml: `<button type="button" class="link-btn match-opp-link" data-action="match-open-club" data-club="${m.opp.id}" data-subtab="TACTICS">${m.opp.name}</button>`,
-            side: 'o'
-          })}
-          <div class="sb-sub num">${t('power')} ${ratingValue(m.opp.power)} · ${t('styles')[ep.stance].name}</div>
-        </div>
-      </div>
-
-      <div class="match-vod-strip ${scoutOk ? 'vod-open' : ''}">
-        ${icon('eye', 13)}
-        ${
-          scoutOk
-            ? `<span><span class="txt-win txt-bold">${L('VOD Terbuka:', 'VOD Revealed:')}</span> ${L('Awal', 'Early')}: ${stripEmoji(optLabel('early', ep.early))} · ${L('Tengah', 'Mid')}: ${stripEmoji(optLabel('mid', ep.mid))} · ${L('Akhir', 'Late')}: ${stripEmoji(optLabel('late', ep.late))} · Lord: ${stripEmoji(optLabel('lord', ep.lord))}</span>`
-            : `<span class="txt-sec">Scouting <span class="num txt-bold">${m.scoutLevel}%</span> — ${L('Pola lawan masih samar (butuh ≥40% untuk membuka VOD)', 'Enemy calls hidden (requires ≥40% to reveal VOD)')}</span>`
-        }
-      </div>
-      ${exPlayerNote(m.opp)}
-    `
-  });
-
-  const talkTile = renderTile({
-    title: L('Arahan sebelum laga (opsional)', 'Team talk (optional)'),
-    iconName: 'message',
-    body: `
-      ${
-        !m.preTalkDone
-          ? `
-        <div class="talk-grid prematch-talks">
-          ${PRE_TALKS.map(
-            (tk) => `
-            <button type="button" class="opt-btn" data-action="match-pre-talk" data-talk-id="${tk.id}">
-              <b>${L(tk.idName, tk.enName)}</b>
-              <small>${talkQuote(m, tk)}</small>
-            </button>
-          `
-          ).join('')}
-        </div>
-      `
-          : `
-        <div class="match-callout callout-win">
-          <span class="txt-bold">${L('Arahan tersampaikan', 'Team Talk Delivered')}</span>
-          <span class="txt-sec">${L('Yang terlihat di ruang ganti:', 'Locker room player reactions:')}</span>
-        </div>
-        <div class="match-react-list">
-          ${m.preTalkReactions
-            .map(
-              (r) => `
-            <div class="react react-note">
-              <span class="match-row-identity">${roleTag(r.slot)} <span class="txt-bold">${r.name}</span></span>
-              ${r.moodTxt ? `<span class="react-text">${r.moodTxt}</span>` : ''}
-              <span class="num match-react-val ${moraleTextClass(r.cls)}">Morale ${r.delta >= 0 ? '+' : ''}${r.delta}${r.extra ? ` · ${r.extra}` : ''}</span>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
-      `
-      }
-
-      ${
-        !m.indivTalkUsed
-          ? `
-        <div class="prematch-indiv-toggle">${detailToggle('indiv', L('Bicara ke satu pemain', 'Talk to one player'), L('Tutup', 'Close'))}</div>
-      `
-          : ''
-      }
-      ${
-        !m.indivTalkUsed && openDetails.has('indiv')
-          ? `
-        <div class="indiv-talk-bar">
-          <select id="preIndivSlot" class="indiv-talk-select" aria-label="${L('Pilih pemain untuk bicara berdua', 'Select player for individual talk')}">
-            ${STATE.roster.map((p, i) => `<option value="${i}">${i < 5 ? ROLES[i] : 'SUB'}: ${p?.baseName ?? ''} (Morale ${p?.morale ?? 74})</option>`).join('')}
-          </select>
-          <div class="indiv-talk-btns">
-            ${INDIV_TALKS.map(
-              (tk) =>
-                `<button type="button" class="btn-sm" data-action="match-indiv-talk" data-talk-id="${tk.id}" data-is-inter="0">${stripEmoji(L(tk.idName, tk.enName))}</button>`
-            ).join('')}
-          </div>
-        </div>
-      `
-          : ''
-      }
-    `
-  });
-
-  const lineupTile = renderTile({
-    title: L('Susunan pemain', 'Starting Lineup & Bench'),
-    iconName: 'users',
-    action: `<span class="tag ${quota.ok ? 'cyan' : 'red'} num">${quota.starterForeign}/2 Imports</span>`,
-    body: `
-      <div class="match-bench-strip">
-        <span class="txt-muted">${L('Cadangan:', 'Bench:')}</span>
-        ${
-          subs.length
-            ? subs
-                .map(
-                  (s, si) =>
-                    `<span class="match-bench-item num"><span class="txt-bold">S${si + 1}:</span> ${natFlag(s.nationality)} <span class="txt-bold">${s.baseName}</span> <span class="txt-sec">(${s.role} · ${L('Kondisi', 'Form')} ${Math.round(effRating(s))} · <span class="${stamTextClass(s.stamina ?? 92)}">${s.stamina ?? 92}%</span>)</span></span>`
-                )
-                .join('')
-            : `<span class="txt-sec">${L('Kosong (promosikan dari MDL Academy di halaman Taktik)', 'None (promote from MDL Academy on the Tactics page)')}</span>`
-        }
-      </div>
-
-      <div class="match-lineup-list">
-        ${STATE.roster
-          .slice(0, 5)
-          .map((p, i) => {
-            if (!p) return '';
-            const stam = p.stamina ?? 92;
-            const mb = moraleBadge(p.morale ?? 74);
-            return `
-              <div class="match-lineup-row">
-                <div class="match-row-identity">
-                  ${roleTag(ROLES[i])}
-                  ${natFlag(p.nationality)}
-                  ${playerPhoto(p.baseName)}
-                  <span class="txt-bold">${p.baseName}</span>
-                </div>
-                <div class="match-lineup-stats num">
-                  <span>${L('Kondisi', 'Form')} ${ratingValue(effRating(p))}</span>
-                  <span class="match-stam-cell">
-                    ${statBar(stam, 'auto', `Stamina ${p.baseName}`)}
-                    <span class="${stamTextClass(stam)}">${stam}%</span>
-                  </span>
-                  <span class="match-morale-txt ${moraleTextClass(mb.cls)}">${mb.txt}</span>
-                </div>
-                <div class="match-sub-actions">
-                  ${subs
-                    .map(
-                      (s, si) => `
-                    <button
-                      type="button"
-                      class="btn-sm match-sub-btn ${s.role === ROLES[i] ? 'match-sub-fit' : ''}"
-                      data-action="match-swap-starter"
-                      data-starter="${i}"
-                      data-sub="${5 + si}"
-                      title="${L(`Tukar ${p.baseName} dengan ${s.baseName}`, `Swap ${p.baseName} with ${s.baseName}`)}"
-                    >${icon('swap', 11)} S${si + 1}</button>
-                  `
-                    )
-                    .join('')}
-                </div>
-              </div>
-            `;
-          })
-          .join('')}
-      </div>
-    `
-  });
-
-  const planTile = renderPlanTile(L('Rencana main', 'Gameplan'), getStaffAdvice(m));
-
-  return `
-    <div class="match-stack has-sticky-cta">
-      <div class="tile-grid">
-        ${heroTile}
-      </div>
-      <div class="grid-prematch">
-        <div class="match-col-stack">
-          ${planTile}
-        </div>
-        <div class="match-col-stack">
-          ${talkTile}
-          ${lineupTile}
-        </div>
-      </div>
-      ${renderStickyCta(
-        `<button type="button" class="btn-primary match-cta-main" data-action="match-enter-draft">${icon('target', 15)} ${L('Lanjut ke draft hero', 'Go to hero draft')}</button>`,
-        `<button type="button" class="btn-sm match-cta-sec" data-action="match-quick-draft">${icon('zap', 14)} ${L('Draft otomatis & main', 'Auto-draft & play')}</button>`
-      )}
     </div>
   `;
 }

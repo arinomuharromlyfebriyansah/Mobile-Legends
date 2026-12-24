@@ -299,7 +299,8 @@ export function deliverTalk(talkObj: TalkDef, isIntermission: boolean): void {
   if (!isIntermission) {
     m.preTalkDone = true;
     m.preTalkId = talkObj.id;
-    m.preTalkReactions = reactions;
+    // A private word before the team talk stays on the list
+    m.preTalkReactions = [...m.preTalkReactions, ...reactions];
   } else {
     m.interTalkDone = true;
     m.interTalkId = talkObj.id;

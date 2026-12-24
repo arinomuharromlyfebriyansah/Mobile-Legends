@@ -95,6 +95,7 @@ import {
 import { initBoardBindings } from './ui/boardView';
 import { initStaffBindings } from './ui/staffView';
 import { initSeasonStatsBindings } from './ui/seasonStatsView';
+import { initPrematchBindings } from './ui/prematchView';
 import { initTacticsBindings } from './ui/tacticsView';
 import { initInstructionBindings } from './ui/instructionsView';
 import { initMediaBindings } from './ui/mediaView';
@@ -241,6 +242,7 @@ initFinancesBindings();
 initStaffBindings();
 initInstructionBindings();
 initTacticsBindings();
+initPrematchBindings();
 initSeasonStatsBindings();
 initMediaBindings();
 initBoardBindings();
