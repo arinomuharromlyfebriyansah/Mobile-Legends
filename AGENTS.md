@@ -290,3 +290,11 @@ src/
 - Move players only with `moveUp`, `moveDown` and `submitList`. Do not bring back a limit on the size of the squad or on call-ups.
 - UI: `ui/registerView.ts`, page "Roster MPL".
 - **Check**: `npx tsx scripts/register-check.mts` must print PASS. Scripts that play a season call `register()` from `scripts/lib/register.mts`.
+
+## 37. Draft, Game, Break and Result (added Dec 2026, owner request)
+- Every step of a match uses the frame of section 34 (`.pm`, shared helpers in `ui/matchLayout.ts`): both clubs on top, columns below, the way on at the bottom. From 1000px wide the page never scrolls; only the inside of a column may. Check 1534x690, 1280x720, 1440x900, 1000x700 and a phone (390x844).
+- **Draft** (`ui/draftView.ts`): whose turn it is and all bans stay in the top tile. Only `.dr-pool` scrolls, and it returns to the top when the turn changes. After the last pick the pool makes room for the verdict and the start button.
+- **Game** (`ui/matchView.ts`): map, players with commentary, coach column. A question at an automatic pause takes the place of the coach column. Never insert it above other content, because that moves everything under the manager's mouse.
+- **Break**: report, then line-up or plan, then the talk. Line-up, plan and talk are the panels of `ui/prematchView.ts` (`lineup`, `plan`, `talk`); change them there for both screens.
+- Pictures of heroes and players are optional packs: rows must look right without them.
+- On a phone one column shows at a time; the draft keeps its turn and bans on screen.

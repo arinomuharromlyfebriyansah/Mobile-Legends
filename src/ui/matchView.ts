@@ -1,51 +1,35 @@
-import type {
-  PlanCategory,
-  ActiveMatchState,
-  ClubInfoSubTab,
-  GameResultRecord,
-  LiveGameState,
-  Player,
-  TalkCategory
-} from '../types';
-import { L, t } from '../core/i18n';
+import type { ActiveMatchState, ClubInfoSubTab, GameResultRecord, LiveGameState, PlanCategory } from '../types';
+import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
-import { ROLES } from '../data/rosters';
-import { talkQuote } from '../engine/teamTalk';
-import { GAMEPLAN_OPTS, INDIV_TALKS, INTER_TALKS, optLabel, SHOUTS } from '../data/tactics';
+import { GAMEPLAN_OPTS, SHOUTS } from '../data/tactics';
 import { openClubInfo } from '../engine/clubInfoEngine';
-import { applyStaffAdvice, counterOption, getStaffAdvice, VOD_REVEAL_LEVEL, type AdviceChange } from '../engine/gameplanAdvice';
+import { applyStaffAdvice, counterOption, getStaffAdvice, VOD_REVEAL_LEVEL } from '../engine/gameplanAdvice';
 import {
   callTacticalTimeout,
-  deliverIndivTalk,
-  deliverInterTalk,
   enterHeroDraft,
   finishMatchSeries,
   fmtClock,
-  getCurrentPhase,
   liveChangePlan,
   liveSkipToEnd,
   proceedToNextGame,
   proceedToNextGameAuto,
   quickDraftAndStartLive,
   setLiveSpeed,
-  swapStarterInMatch,
   toggleLivePause,
   triggerShout
 } from '../engine/liveMatch';
-import { checkImportQuota, natFlag } from '../engine/ovr';
-import { calcUserTeamStats, effRating, getTacticalMatchup, moraleBadge } from '../engine/team';
+import { renderFactorList } from './analysisView';
 import { renderGoldDiffChart } from './components/minimap2d';
-import { ratingValue, roleTag, statBar, type StatBarTone } from './components/primitives';
-import { heroImage, playerPhoto } from './components/packImage';
+import { heroImage } from './components/packImage';
+import { roleTag, statBar } from './components/primitives';
 import { teamPlate } from './components/scoreboard';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { renderHeroDraftView } from './draftView';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
-import { renderGameplanEditor } from './seasonHub';
-import { renderPreMatch } from './prematchView';
-import { renderFactorList } from './analysisView';
+import { clubName, paneCls, paneOf, paneTabs, seriesTitle, startPanes } from './matchLayout';
+import { lineup, plan, renderPreMatch, resetPanels, talk, type Panel } from './prematchView';
 
 let matchBindingsReady = false;
 
@@ -58,27 +42,6 @@ export function initMatchBindings(): void {
       const clubId = el.dataset.club;
       const subTab = el.dataset.subtab as ClubInfoSubTab | undefined;
       if (clubId) openClubInfo(clubId, subTab);
-    },
-    'match-inter-talk': (el) => {
-      const talkId = el.dataset.talkId;
-      if (talkId) deliverInterTalk(talkId);
-    },
-    'match-indiv-talk': (el) => {
-      const talkId = el.dataset.talkId;
-      const isInter = el.dataset.isInter === '1';
-      if (!talkId || typeof document === 'undefined') return;
-      const sel = document.getElementById('interIndivSlot') as HTMLSelectElement | null;
-      const slot = sel ? parseInt(sel.value, 10) : 0;
-      if (!Number.isNaN(slot)) {
-        deliverIndivTalk(slot, talkId, isInter);
-      }
-    },
-    'match-swap-starter': (el) => {
-      const starter = Number(el.dataset.starter);
-      const sub = Number(el.dataset.sub);
-      if (!Number.isNaN(starter) && !Number.isNaN(sub)) {
-        swapStarterInMatch(starter, sub);
-      }
     },
     'match-enter-draft': () => {
       enterHeroDraft();
@@ -95,14 +58,6 @@ export function initMatchBindings(): void {
       if (!cat || !opt || !STATE.livePaused) return;
       liveChangePlan(cat, opt);
       toggleLivePause();
-    },
-    'match-toggle-detail': (el) => {
-      const key = el.dataset.detail as DetailKey | undefined;
-      if (!key) return;
-      if (openDetails.has(key)) openDetails.delete(key);
-      else openDetails.add(key);
-      requestRender();
-      document.querySelector<HTMLElement>(`[data-action="match-toggle-detail"][data-detail="${key}"]`)?.focus({ preventScroll: true });
     },
     'match-apply-advice': () => {
       if (!STATE.match) return;
@@ -141,188 +96,30 @@ export function initMatchBindings(): void {
   });
 }
 
-type DetailKey = 'plan';
-
-/** Which optional sections are expanded; reset for every new series. */
-const openDetails = new Set<DetailKey>();
-let detailsFor: ActiveMatchState | null = null;
-let lastPauseKey = '';
 /** Kill score at the previous render, to animate only the side that just scored. */
 let lastKills = { key: '', u: 0, o: 0 };
 
-/** When the live game pauses for a decision, make sure the choices are on screen. */
-export function revealPausePrompt(): void {
-  const m = STATE.match;
-  const live = m?.phase === 'LIVE' ? m.live : null;
-  if (!m || !live?.pauseNotice) return;
-  const key = `${m.gameNum}:${live.sec}`;
-  if (key === lastPauseKey) return;
-  lastPauseKey = key;
-  const el = document.getElementById('livePausePrompt');
-  if (!el) return;
-  const box = el.getBoundingClientRect();
-  if (box.top < 60 || box.bottom > window.innerHeight) window.scrollBy({ top: box.top - 68 });
-}
-
-/** The plan category the current automatic pause is asking about, if any. */
-function pauseCategory(live: LiveGameState): PlanCategory | null {
-  if (!live.pauseNotice) return null;
-  if (live.pitState?.status === 'UPCOMING') return live.pitState.type === 'LORD' ? 'lord' : 'turtle';
-  return live.sec === 720 ? 'late' : null;
-}
-
-function renderPausePrompt(m: ActiveMatchState, live: LiveGameState): string {
-  if (!live.pauseNotice) return '';
-  const cat = pauseCategory(live);
-  if (!cat) {
-    return `
-      <div class="live-pause-banner" id="livePausePrompt">
-        <span class="txt-warn txt-bold">${icon('alert', 14)} ${stripEmoji(live.pauseNotice)}</span>
-        <button type="button" class="btn-primary btn-compact" data-action="match-toggle-pause">
-          ${icon('play', 13)} ${L('Lanjutkan Match', 'Resume Match')}
-        </button>
-      </div>
-    `;
-  }
-
-  const title =
-    cat === 'turtle'
-      ? L(`Turtle ke-${live.nextTurtleIdx + 1} muncul 30 detik lagi`, `Turtle ${live.nextTurtleIdx + 1} spawns in 30 seconds`)
-      : cat === 'lord'
-        ? L('Lord muncul 30 detik lagi', 'Lord spawns in 30 seconds')
-        : L('Masuk late game', 'Entering late game');
-  const counter = cat === 'late' && m.scoutLevel >= VOD_REVEAL_LEVEL && m.gameNum === 1 ? counterOption('late', m.enemyPlan.late) : null;
-
-  return `
-    <section class="live-decision" id="livePausePrompt" aria-labelledby="liveDecisionTitle">
-      <div class="live-decision-head">
-        <h3 id="liveDecisionTitle">${icon('alert', 16)} ${title}</h3>
-        <span class="txt-sec">${L('Pilih satu, match langsung lanjut.', 'Pick one and the match resumes.')}</span>
-      </div>
-      <div class="live-decision-opts">
-        ${GAMEPLAN_OPTS[cat]
-          .map((o) => {
-            const isCurrent = STATE.plan[cat] === o.id;
-            const note = isCurrent
-              ? L('Rencana sekarang', 'Current plan')
-              : o.id === counter
-                ? L('Unggul lawan rencana mereka', 'Beats their plan')
-                : '';
-            return `
-          <button type="button" class="opt-btn live-decision-btn ${isCurrent ? 'active' : ''}" data-action="match-decide" data-cat="${cat}" data-opt="${o.id}">
-            <b>${stripEmoji(L(o.idName, o.enName))}</b>
-            <small>${stripEmoji(L(o.idDesc, o.enDesc))}</small>
-            ${note ? `<span class="live-decision-note ${isCurrent ? 'txt-info' : 'txt-win'}">${note}</span>` : ''}
-          </button>`;
-          })
-          .join('')}
-      </div>
-    </section>
-  `;
-}
-
-function detailToggle(key: DetailKey, closedLabel: string, openLabel: string): string {
-  const open = openDetails.has(key);
-  return `<button type="button" class="btn-sm" data-action="match-toggle-detail" data-detail="${key}" aria-expanded="${open}">
-    ${open ? openLabel : closedLabel} ${icon(open ? 'x' : 'chevronDown', 13)}
-  </button>`;
-}
-
-function planName(cat: PlanCategory, id: string): string {
-  return stripEmoji(optLabel(cat, id));
-}
-
-function adviceText(c: AdviceChange): { label: string; change: string; why: string } {
-  if (c.kind === 'stance') {
-    return {
-      label: L('Gaya main', 'Stance'),
-      change: t('styles')[c.to].name,
-      why: L(`unggul lawan ${t('styles')[c.vs].name}`, `beats ${t('styles')[c.vs].name}`)
-    };
-  }
-  if (c.kind === 'focus') {
-    const pts = Math.abs(c.lead).toFixed(1);
-    return {
-      label: L('Fokus lane', 'Focus lane'),
-      change: c.to,
-      why:
-        c.lead >= 0
-          ? L(`lane ini unggul ${pts} poin dari lawan`, `we lead this lane by ${pts}`)
-          : L(`selisih terkecil dari lawan (${pts} poin)`, `smallest gap to them (${pts})`)
-    };
-  }
-  return {
-    label: c.kind === 'early' ? L('Fase awal', 'Early') : c.kind === 'mid' ? L('Fase tengah', 'Mid') : L('Fase akhir', 'Late'),
-    change: planName(c.kind, c.to),
-    why: L(`unggul lawan ${planName(c.kind, c.vs)}`, `beats ${planName(c.kind, c.vs)}`)
-  };
-}
-
-/** One-glance gameplan: current choices, optional staff suggestion, full editor on demand. */
-function renderPlanTile(title: string, advice: AdviceChange[] | null, helper = ''): string {
-  const rows: [string, string][] = [
-    [L('Gaya main', 'Stance'), t('styles')[STATE.stance].name],
-    [L('Fokus lane', 'Focus lane'), STATE.focusRole],
-    [L('Fase awal', 'Early'), planName('early', STATE.plan.early)],
-    [L('Fase tengah', 'Mid'), planName('mid', STATE.plan.mid)],
-    [L('Fase akhir', 'Late'), planName('late', STATE.plan.late)],
-    ['Turtle', planName('turtle', STATE.plan.turtle)],
-    ['Lord', planName('lord', STATE.plan.lord)]
-  ];
-  const adviceHtml =
-    advice === null
-      ? ''
-      : advice.length === 0
-        ? `<p class="plan-advice-ok">${icon('check', 14)} ${L('Staf setuju dengan rencana ini.', 'Your staff agree with this plan.')}</p>`
-        : `
-      <div class="plan-advice">
-        <div class="plan-advice-head">
-          <h3>${L('Saran staf', 'Staff suggestion')}</h3>
-          <button type="button" class="btn-sm" data-action="match-apply-advice">${icon('check', 13)} ${L('Pakai saran', 'Use suggestion')}</button>
-        </div>
-        <ul>
-          ${advice
-            .map((c) => {
-              const a = adviceText(c);
-              return `<li><span class="txt-sec">${a.label}:</span> <b>${a.change}</b>, ${a.why}</li>`;
-            })
-            .join('')}
-        </ul>
-      </div>`;
-
-  return renderTile({
-    title,
-    iconName: 'map',
-    action: detailToggle('plan', L('Ubah rencana', 'Change plan'), L('Tutup detail', 'Close details')),
-    body: `
-      ${helper ? `<p class="match-helper-text">${helper}</p>` : ''}
-      <dl class="plan-summary">
-        ${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
-      </dl>
-      ${adviceHtml}
-      ${openDetails.has('plan') ? `<div class="plan-detail">${renderGameplanEditor(false)}</div>` : ''}
-    `
-  });
-}
-
-function renderStickyCta(main: string, quick: string): string {
-  return `<div class="match-sticky-cta"><div class="match-cta-bar">${main}${quick}</div></div>`;
-}
+const gold = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${(Math.abs(v) / 1000).toFixed(1)}k`;
 
 export function renderMatch(): string {
   const m = STATE.match;
   if (!m) return '';
-  if (detailsFor !== m) {
-    detailsFor = m;
-    openDetails.clear();
-    lastPauseKey = '';
-  }
   if (m.phase === 'PREMATCH') return renderPreMatch(m);
   if (m.phase === 'HERO_DRAFT') return renderHeroDraftView(m);
+  resetPanels(m);
   if (m.phase === 'LIVE') return renderLiveMatch(m);
   if (m.phase === 'INTERMISSION') return renderIntermission(m);
   return renderSeriesEnd(m);
 }
+
+/** Small switch in a tile header between parts that share one place on a computer. */
+function headSwitch(group: string, active: string, label: string, parts: [string, string][]): string {
+  return `<div class="pm-segs mx-switch" role="group" data-tab-group="${group}" aria-label="${label}">${parts
+    .map(([id, name]) => `<button type="button" class="btn-sm pm-seg ${active === id ? 'active' : ''}" data-action="mx-pane" data-tab-id="${id}" aria-pressed="${active === id}">${name}</button>`)
+    .join('')}</div>`;
+}
+
+// ===== The game itself =====
 
 function markerCode(raw: string): string {
   if (raw.includes('\u{1F422}')) return 'T';
@@ -330,20 +127,6 @@ function markerCode(raw: string): string {
   if (raw.includes('\u{1F3F0}')) return 'TW';
   if (raw.includes('\u{1F480}')) return 'WP';
   return stripEmoji(raw).slice(0, 2) || 'EV';
-}
-
-function stamTextClass(stam: number): string {
-  if (stam >= 75) return 'txt-win';
-  if (stam >= 55) return 'txt-warn';
-  return 'txt-loss';
-}
-
-function moraleTextClass(cls: string): string {
-  if (cls === 'green') return 'txt-win';
-  if (cls === 'red') return 'txt-loss';
-  if (cls === 'gold') return 'txt-warn';
-  if (cls === 'cyan') return 'txt-info';
-  return 'txt-sec';
 }
 
 function liveRatingClass(rating: number): string {
@@ -360,17 +143,17 @@ function renderLiveTimelineSvg(live: LiveGameState, maxClock: number): string {
 
   return `
     <div class="live-timeline-wrap" aria-label="${L('Linimasa Pertandingan', 'Match Timeline')}">
-      <svg class="live-timeline-svg" width="100%" height="24" role="img" aria-label="${L(`Waktu pertandingan ${fmtClock(live.sec)}`, `Match time ${fmtClock(live.sec)}`)}">
-        <rect class="tl-bg" x="0" y="0" width="100%" height="24" rx="4" />
-        <rect class="tl-prog" x="0" y="0" width="${progPct.toFixed(2)}%" height="24" />
-        <line class="tl-div" x1="${div5Pct.toFixed(2)}%" y1="0" x2="${div5Pct.toFixed(2)}%" y2="24" />
-        <line class="tl-div" x1="${div12Pct.toFixed(2)}%" y1="0" x2="${div12Pct.toFixed(2)}%" y2="24" />
-        <line class="tl-playhead" x1="${progPct.toFixed(2)}%" y1="0" x2="${progPct.toFixed(2)}%" y2="24" />
+      <svg class="live-timeline-svg" width="100%" height="20" role="img" aria-label="${L(`Waktu pertandingan ${fmtClock(live.sec)}`, `Match time ${fmtClock(live.sec)}`)}">
+        <rect class="tl-bg" x="0" y="0" width="100%" height="20" rx="4" />
+        <rect class="tl-prog" x="0" y="0" width="${progPct.toFixed(2)}%" height="20" />
+        <line class="tl-div" x1="${div5Pct.toFixed(2)}%" y1="0" x2="${div5Pct.toFixed(2)}%" y2="20" />
+        <line class="tl-div" x1="${div12Pct.toFixed(2)}%" y1="0" x2="${div12Pct.toFixed(2)}%" y2="20" />
+        <line class="tl-playhead" x1="${progPct.toFixed(2)}%" y1="0" x2="${progPct.toFixed(2)}%" y2="20" />
         ${markers
           .map((mk) => {
             const xPct = clamp((mk.sec / maxClock) * 100, 3, 97).toFixed(2);
             const cls = mk.team === 'U' ? 'tl-mk-u' : 'tl-mk-o';
-            return `<text class="tl-mk ${cls}" x="${xPct}%" y="15.5" text-anchor="middle">${markerCode(mk.icon)}</text>`;
+            return `<text class="tl-mk ${cls}" x="${xPct}%" y="14" text-anchor="middle">${markerCode(mk.icon)}</text>`;
           })
           .join('')}
       </svg>
@@ -378,718 +161,370 @@ function renderLiveTimelineSvg(live: LiveGameState, maxClock: number): string {
   `;
 }
 
-function renderLiveMatch(m: ActiveMatchState): string {
-  const live = m.live!;
-  const phase = getCurrentPhase(live.sec);
+/** The plan category the current automatic pause is asking about, if any. */
+function pauseCategory(live: LiveGameState): PlanCategory | null {
+  if (!live.pauseNotice) return null;
+  if (live.pitState?.status === 'UPCOMING') return live.pitState.type === 'LORD' ? 'lord' : 'turtle';
+  return live.sec === 720 ? 'late' : null;
+}
+
+/** The question at an automatic pause. It takes the place of the coach column, so nothing on screen moves. */
+function decision(m: ActiveMatchState, live: LiveGameState, cat: PlanCategory): string {
+  const title =
+    cat === 'turtle'
+      ? L(`Turtle ke-${live.nextTurtleIdx + 1} muncul 30 detik lagi`, `Turtle ${live.nextTurtleIdx + 1} spawns in 30 seconds`)
+      : cat === 'lord'
+        ? L('Lord muncul 30 detik lagi', 'Lord spawns in 30 seconds')
+        : L('Masuk fase akhir', 'Entering the late game');
+  const counter = cat === 'late' && m.scoutLevel >= VOD_REVEAL_LEVEL && m.gameNum === 1 ? counterOption('late', m.enemyPlan.late) : null;
+  return renderTile({
+    title,
+    iconName: 'alert',
+    size: 'full',
+    accent: 'warn',
+    cls: 'pm-col lv-act lv-ask pm-shown',
+    body: `
+      <p class="pm-note">${L('Pilih satu, pertandingan langsung lanjut.', 'Pick one and the game goes on.')}</p>
+      <div class="pm-choices">
+        ${GAMEPLAN_OPTS[cat]
+          .map((o) => {
+            const now = STATE.plan[cat] === o.id;
+            const note = now ? `<em class="txt-info">${L('Rencana sekarang', 'Current plan')}</em>` : o.id === counter ? `<em class="txt-win">${L('Mengalahkan rencana mereka', 'Beats their plan')}</em>` : '';
+            return `
+          <button type="button" class="opt-btn pm-choice ${now ? 'active' : ''}" data-action="match-decide" data-cat="${cat}" data-opt="${o.id}">
+            <b>${stripEmoji(L(o.idName, o.enName))}${note}</b>
+            <small>${stripEmoji(L(o.idDesc, o.enDesc))}</small>
+          </button>`;
+          })
+          .join('')}
+      </div>`
+  });
+}
+
+/** What the objectives are doing right now, in a few words. */
+function nextObjective(m: ActiveMatchState, live: LiveGameState): string {
+  if (live.pitState) {
+    const ps = live.pitState;
+    const name = ps.type === 'LORD' ? 'Lord' : 'Turtle';
+    const what =
+      ps.status === 'UPCOMING'
+        ? L(`muncul ${ps.spawnSec - live.sec} detik lagi`, `spawns in ${ps.spawnSec - live.sec}s`)
+        : ps.status === 'DANCE1'
+          ? L('sedang diperebutkan', 'is contested')
+          : ps.status === 'DANCE2'
+            ? L('mundur, siapkan sergapan', 'reset, ambush set')
+            : L('sedang diserang', 'is under attack');
+    return `<b class="txt-warn num">${name} ${what}</b>`;
+  }
+  if (live.lordMarch) {
+    const ours = live.lordMarch.team === 'U';
+    return `<b class="${ours ? 'tU' : 'tO'}">${L(`Lord ${ours ? m.uTeam.short : m.opp.short} menyerbu`, `${ours ? m.uTeam.short : m.opp.short} Lord push`)}</b>`;
+  }
+  const turtle = live.nextTurtleIdx < 3 ? [120, 240, 360][live.nextTurtleIdx] : 0;
+  return turtle > live.sec
+    ? `<span class="num">${L('Turtle berikutnya', 'Next Turtle')} <b>${fmtClock(turtle)}</b></span>`
+    : `<span class="num">${L('Lord berikutnya', 'Next Lord')} <b>${fmtClock(live.nextLordSec)}</b></span>`;
+}
+
+function controls(m: ActiveMatchState): string {
+  return `
+    <div class="live-controls" role="toolbar" aria-label="${L('Kontrol pertandingan', 'Match controls')}">
+      <button type="button" class="btn-sm lv-pause ${STATE.livePaused ? 'speed-btn active' : ''}" aria-pressed="${STATE.livePaused}" data-action="match-toggle-pause">${STATE.livePaused ? `${icon('play', 13)} ${L('Lanjut', 'Resume')}` : `${icon('pause', 13)} ${L('Jeda', 'Pause')}`}</button>
+      <div class="live-speed-group" role="group" aria-label="${L('Kecepatan', 'Speed')}">
+        ${([1, 2, 4] as const).map((sp) => `<button type="button" class="btn-sm speed-btn num ${STATE.liveSpeed === sp ? 'active' : ''}" aria-pressed="${STATE.liveSpeed === sp}" data-action="match-speed" data-speed="${sp}">${sp}x</button>`).join('')}
+      </div>
+      <button type="button" class="btn-sm ${STATE.autoPause ? 'speed-btn active' : ''}" aria-pressed="${STATE.autoPause}" data-action="match-toggle-autopause" title="${L('Berhenti sendiri menjelang Turtle, Lord, dan fase akhir', 'Stops by itself before Turtle, Lord and the late game')}">${icon(STATE.autoPause ? 'bell' : 'bellOff', 13)} <span class="lv-lbl">${L('Jeda otomatis', 'Auto-pause')}</span></button>
+      <button type="button" class="btn-sm" data-action="match-timeout" title="${m.timeoutUsed ? L('Timeout sudah dipakai di seri ini', 'The timeout of this series is used') : L('Sekali per seri: morale +6, stamina +4, tunggu teriakan berkurang 60 detik', 'Once per series: morale +6, stamina +4, shouts ready 60s sooner')}" ${m.timeoutUsed ? 'disabled' : ''}>${icon('clock', 13)} ${m.timeoutUsed ? `Timeout<span class="lv-lbl">${L(' terpakai', ' used')}</span>` : 'Timeout'}</button>
+      <button type="button" class="btn-sm" data-action="match-skip">${icon('skipForward', 13)} <span class="lv-lbl">${L('Langsung ke hasil', 'Skip to result')}</span></button>
+    </div>`;
+}
+
+function liveTop(m: ActiveMatchState, live: LiveGameState): string {
   const killsKey = `${m.gameNum}`;
   const popU = lastKills.key === killsKey && live.killsU > lastKills.u;
   const popO = lastKills.key === killsKey && live.killsO > lastKills.o;
   lastKills = { key: killsKey, u: live.killsU, o: live.killsO };
-  const goldDiff = live.goldU - live.goldO;
-  const goldPct = clamp(50 + goldDiff / 240, 10, 90);
-  const maxClock = Math.max(1260, live.sec + 60);
-  const phaseLabel =
-    phase === 'early'
-      ? L('EARLY GAME', 'EARLY GAME')
-      : phase === 'mid'
-        ? L('MID GAME', 'MID GAME')
-        : L('LATE GAME', 'LATE GAME');
-
-  const pitBox = (() => {
-    if (live.pitState) {
-      const ps = live.pitState;
-      const isLord = ps.type === 'LORD';
-      const stTxt =
-        ps.status === 'UPCOMING'
-          ? L(`SPAWN ${ps.spawnSec - live.sec}s`, `SPAWNS IN ${ps.spawnSec - live.sec}s`)
-          : ps.status === 'DANCE1'
-            ? 'DANCE: ZONING'
-            : ps.status === 'DANCE2'
-              ? 'RESET & AMBUSH'
-              : 'ACTIVE IN PIT';
-      return `
-        <div class="obj-cell live-obj-cell obj-cell-warn">
-          <div class="lbl">${isLord ? 'LORD PIT' : 'TURTLE PIT'}</div>
-          <div class="val num txt-warn live-obj-single">${stTxt}</div>
-        </div>
-      `;
-    }
-    if (live.lordMarch) {
-      const marchCls = live.lordMarch.team === 'U' ? 'obj-cell-info' : 'obj-cell-loss';
-      const teamCls = live.lordMarch.team === 'U' ? 'tU' : 'tO';
-      return `
-        <div class="obj-cell live-obj-cell ${marchCls}">
-          <div class="lbl">LORD MARCH</div>
-          <div class="val live-obj-single ${teamCls}">${live.lordMarch.team === 'U' ? m.uTeam.short : m.opp.short} SIEGE</div>
-        </div>
-      `;
-    }
-    const nextT = live.nextTurtleIdx < 3 ? [120, 240, 360][live.nextTurtleIdx] : null;
-    const nextSec = nextT && nextT > live.sec ? nextT : live.nextLordSec;
-    const nextName = nextT && nextT > live.sec ? L('Turtle Berikutnya', 'Next Turtle') : L('Lord Berikutnya', 'Next Lord');
+  const diff = live.goldU - live.goldO;
+  const facts = (who: 'u' | 'o'): string => {
+    const u = who === 'u';
+    const hp = u ? live.baseHpU : live.baseHpO;
+    const f = (label: string, v: string | number): string => `<span>${label} <b>${v}</b></span>`;
     return `
-      <div class="obj-cell live-obj-cell">
-        <div class="lbl">${nextName}</div>
-        <div class="val num live-obj-single">${fmtClock(nextSec)}</div>
-      </div>
-    `;
-  })();
-
-  const timeoutTitle = m.timeoutUsed
-    ? L('Timeout sudah dipakai di seri ini', 'Tactical Timeout already used this series (max 1x per series)')
-    : L('Panggil timeout: morale +6, stamina +4, jeda teriakan berkurang 60 detik', 'Call Tactical Timeout (+6 Morale, +4% Stamina, Shout CD -60s)');
-
-  const liveControls = `
-    <div class="live-controls" role="toolbar" aria-label="${L('Kontrol Simulasi Match', 'Match Simulation Controls')}">
-      <button
-        type="button"
-        class="btn-sm ${STATE.livePaused ? 'speed-btn active' : ''}"
-        aria-pressed="${STATE.livePaused ? 'true' : 'false'}"
-        data-action="match-toggle-pause"
-      >
-        ${STATE.livePaused ? `${icon('play', 13)} ${L('Lanjut', 'Resume')}` : `${icon('pause', 13)} ${L('Jeda', 'Pause')}`}
-      </button>
-      <div class="live-speed-group" role="group" aria-label="${L('Kecepatan Simulasi', 'Simulation Speed')}">
-        ${([1, 2, 4] as const)
-          .map(
-            (sp) => `
-          <button
-            type="button"
-            class="btn-sm speed-btn num ${STATE.liveSpeed === sp ? 'active' : ''}"
-            aria-pressed="${STATE.liveSpeed === sp ? 'true' : 'false'}"
-            data-action="match-speed"
-            data-speed="${sp}"
-          >${sp}x</button>
-        `
-          )
-          .join('')}
-      </div>
-      <button
-        type="button"
-        class="btn-sm ${STATE.autoPause ? 'speed-btn active' : ''}"
-        aria-pressed="${STATE.autoPause ? 'true' : 'false'}"
-        data-action="match-toggle-autopause"
-        title="${L('Otomatis jeda saat momen objektif penting', 'Auto-pause on major objective moments')}"
-      >
-        ${STATE.autoPause ? icon('bell', 13) : icon('bellOff', 13)} Auto-Pause
-      </button>
-      <button
-        type="button"
-        class="btn-sm"
-        data-action="match-timeout"
-        title="${timeoutTitle}"
-        ${m.timeoutUsed ? 'disabled' : ''}
-      >
-        ${icon('clock', 13)} ${m.timeoutUsed ? L('Timeout Terpakai', 'Timeout Used') : L('Timeout (1x)', 'Timeout (1x)')}
-      </button>
-      <button type="button" class="btn-sm" data-action="match-skip">
-        ${icon('skipForward', 13)} ${L('Skip', 'Skip')}
-      </button>
-    </div>
-  `;
-
-  const hudTile = renderTile({
-    title: `LIVE · ${m.label} · G${m.gameNum} (Bo${m.bestOf})`,
+      <div class="lv-facts lv-facts-${who} num">
+        ${f('Gold', `${((u ? live.goldU : live.goldO) / 1000).toFixed(1)}k`)}
+        ${f('Turret', u ? live.turretsU : live.turretsO)}
+        ${f('Turtle', u ? live.turtlesU : live.turtlesO)}
+        ${f('Lord', u ? live.lordsU : live.lordsO)}
+        <span class="lv-base">Base ${statBar(hp, u ? 'info' : 'loss', `Base ${u ? m.uTeam.short : m.opp.short}`)}<b class="${hp <= 50 ? 'txt-warn' : ''}">${hp}%</b></span>
+      </div>`;
+  };
+  return renderTile({
+    title: `Game ${m.gameNum} · ${seriesTitle(m)}`,
     iconName: 'activity',
     size: 'full',
     accent: 'club',
-    cls: 'live-hud-tile',
-    action: liveControls,
+    cls: 'pm-top',
+    action: controls(m),
     body: `
-      <div class="live-meta-bar">
-        <span class="live-status-pill">
-          <span class="live-dot" aria-hidden="true"></span>
-          <span>${L(live.mapMechanic.nameId, live.mapMechanic.nameEn)}</span>
-        </span>
-        <span class="txt-muted">·</span>
-        <span class="num ${live.draftAdvantage >= 0.4 ? 'txt-win' : live.draftAdvantage <= -0.4 ? 'txt-loss' : 'txt-sec'}">
-          Draft ${live.draftAdvantage >= 0 ? '+' : ''}${live.draftAdvantage.toFixed(1)}
-        </span>
-        <span class="txt-muted">·</span>
-        <span class="txt-sec num">${L('Seri', 'Series')} ${m.uTeam.short} ${m.uScore} – ${m.oScore} ${m.opp.short}</span>
+      <div class="pm-board lv-board">
+        <div>${teamPlate({ teamId: 'USER', nameHtml: clubName(m.uTeam.name), side: 'u', series: { won: m.uScore, needed: m.winsNeeded } })}</div>
+        <div class="lv-score num" aria-label="${L('Skor kill', 'Kill score')}">
+          <b class="tU ${popU ? 'score-pop' : ''}">${live.killsU}</b><span class="lv-clock">${fmtClock(live.sec)}</span><b class="tO ${popO ? 'score-pop' : ''}">${live.killsO}</b>
+        </div>
+        <div>${teamPlate({ teamId: m.opp.id, nameHtml: clubName(m.opp.name), side: 'o', series: { won: m.oScore, needed: m.winsNeeded } })}</div>
+        ${facts('u')}
+        <div class="lv-lead num ${Math.abs(diff) < 100 ? 'txt-sec' : diff > 0 ? 'tU' : 'tO'}">${Math.abs(diff) < 100 ? L('Gold imbang', 'Gold level') : `${diff > 0 ? m.uTeam.short : m.opp.short} ${gold(Math.abs(diff))}`}</div>
+        ${facts('o')}
       </div>
-
-      ${renderPausePrompt(m, live)}
-
-      <div class="live-scoreboard">
-        <div class="live-sb-team">
-          ${teamPlate({ teamId: 'USER', nameHtml: m.uTeam.name, side: 'u', series: { won: m.uScore, needed: m.winsNeeded } })}
-          <div class="live-sb-metrics num">
-            <span class="live-metric-fixed">Base HP <span class="txt-bold ${live.baseHpU > 50 ? 'txt-win' : 'txt-loss'}">${live.baseHpU}%</span></span>
-            <span class="txt-muted">·</span>
-            <span class="live-metric-fixed">Gold <span class="txt-bold">${(live.goldU / 1000).toFixed(1)}k</span></span>
-          </div>
-          ${statBar(live.baseHpU, 'info', `${m.uTeam.short} base HP`)}
-        </div>
-
-        <div class="live-sb-center">
-          <div class="live-clock-box num">
-            <span class="live-phase-lbl">${phaseLabel}</span>
-            <span class="live-clock-val">${fmtClock(live.sec)}</span>
-          </div>
-          <div class="live-kills-row num" aria-label="${L('Skor Kill', 'Kill Score')}">
-            <span class="live-kill-num live-kill-u ${popU ? 'score-pop' : ''}">${live.killsU}</span>
-            <span class="live-kill-sep">–</span>
-            <span class="live-kill-num live-kill-o ${popO ? 'score-pop' : ''}">${live.killsO}</span>
-          </div>
-          <div class="live-gold-diff num ${goldDiff >= 0 ? 'tU' : 'tO'}">
-            Gold ${goldDiff >= 0 ? '+' : ''}${(goldDiff / 1000).toFixed(1)}k
-          </div>
-        </div>
-
-        <div class="live-sb-team live-sb-team-right">
-          ${teamPlate({ teamId: m.opp.id, nameHtml: m.opp.name, side: 'o', series: { won: m.oScore, needed: m.winsNeeded } })}
-          <div class="live-sb-metrics live-sb-metrics-right num">
-            <span class="live-metric-fixed">Base HP <span class="txt-bold ${live.baseHpO > 50 ? 'tO' : 'txt-win'}">${live.baseHpO}%</span></span>
-            <span class="txt-muted">·</span>
-            <span class="live-metric-fixed">Gold <span class="txt-bold">${(live.goldO / 1000).toFixed(1)}k</span></span>
-          </div>
-          ${statBar(live.baseHpO, 'loss', `${m.opp.short} base HP`)}
-        </div>
-      </div>
-
-      <div class="obj-grid live-obj-grid">
-        <div class="obj-cell live-obj-cell">
-          <div class="lbl num">${L('Turret', 'Turrets')} (${live.turretsU} – ${live.turretsO})</div>
-          <div class="tower-dots" aria-label="${m.uTeam.short} turrets ${live.turretsU}">
-            ${Array.from({ length: 9 }, (_, i) => `<span class="${i < live.turretsU ? 'u' : ''}"></span>`).join('')}
-          </div>
-          <div class="tower-dots tower-dots-second" aria-label="${m.opp.short} turrets ${live.turretsO}">
-            ${Array.from({ length: 9 }, (_, i) => `<span class="${i < live.turretsO ? 'o' : ''}"></span>`).join('')}
-          </div>
-        </div>
-        <div class="obj-cell live-obj-cell">
-          <div class="lbl">Turtle / Lord</div>
-          <div class="val num live-obj-single">
-            T <span class="tU">${live.turtlesU}</span>–<span class="tO">${live.turtlesO}</span>
-            <span class="txt-muted"> | </span>
-            L <span class="tU">${live.lordsU}</span>–<span class="tO">${live.lordsO}</span>
-          </div>
-        </div>
-        ${pitBox}
-        <div class="obj-cell live-obj-cell">
-          <div class="lbl">${L('Momentum & Gold', 'Momentum & Gold')}</div>
-          <div class="live-mom-bar">${statBar(goldPct, goldDiff >= 0 ? 'info' : 'loss', 'Gold share')}</div>
-          <div class="live-mom-sub num live-obj-single">
-            ${live.activeShout ? `Shout: ${stripEmoji(live.activeShout.name)}` : `Mom ${live.momentum >= 0 ? '+' : ''}${live.momentum.toFixed(1)}`}
-          </div>
-        </div>
-      </div>
-
-      ${renderLiveTimelineSvg(live, maxClock)}
-    `
+      ${renderLiveTimelineSvg(live, Math.max(1260, live.sec + 60))}`
   });
+}
 
-  const mapAndFeedTile = renderTile({
-    title: L('Peta dan jalannya game', 'Land of Dawn 2D & Telemetry'),
-    iconName: 'map',
-    action: `<span class="txt-sec live-map-legend"><span class="tU">■ ${m.uTeam.short}</span> · <span class="tO">■ ${m.opp.short}</span> · T Turtle · L Lord</span>`,
-    body: `
-      <div class="minimap-panel">
-        <div class="live-minimap-col">
-          <canvas id="liveMinimapCanvas" class="minimap-canvas" width="310" height="310"></canvas>
-        </div>
-        <div class="live-telemetry-col">
-          <div class="lbl-sm">${L('Grafik Gold Lead', 'Live Gold Lead')}</div>
-          <div class="live-gold-chart-wrap">
-            ${renderGoldDiffChart(live.goldHistory || [], m.uTeam.short, m.opp.short)}
-          </div>
-          <div class="lbl-sm live-feed-lbl">${L('Komentar pertandingan', 'Live commentary')}</div>
-          <div class="live-feed live-feed-compact">
-            ${
-              live.feed.length > 0
-                ? live.feed
-                    .map(
-                      (ev) => `
-                    <div class="ev ${ev.team} ${ev.big ? 'big' : ''}">
-                      <span class="ev-t">${fmtClock(ev.sec)}</span>${stripEmoji(ev.text)}${ev.chips?.length ? `<span class="ev-chips num">${ev.chips.map((c) => `<span>${c}</span>`).join('')}</span>` : ''}
-                    </div>
-                  `
-                    )
-                    .join('')
-                : renderTileEmpty(L('Menunggu aksi pertama', 'Waiting for opening action...'))
-            }
-          </div>
-        </div>
-      </div>
-    `
-  });
+function players(m: ActiveMatchState, live: LiveGameState): string {
+  return `
+    <ul class="lv-players">
+      <li class="lv-player lv-player-head" aria-hidden="true"><span></span><span>${m.uTeam.short}</span><span>K/D/A</span><span>Rating</span><span>Rating</span><span>K/D/A</span><span>${m.opp.short}</span></li>
+      ${live.pStats
+        .map((p, i) => {
+          const o = live.oppPStats?.[i];
+          return `
+        <li class="lv-player">
+          ${roleTag(p.role)}
+          <span class="lv-man">${heroImage(p.heroName ?? '', 30)}<span><b>${p.name}</b><small class="${p.isSig ? 'txt-warn' : ''}" ${p.isSig ? `title="${L('Hero andalan', 'Signature hero')}"` : ''}>${p.heroName || '–'}</small></span></span>
+          <span class="num">${p.k}/${p.d}/${p.a}</span>
+          <b class="num ${liveRatingClass(p.rating)}">${p.rating.toFixed(1)}</b>
+          <b class="num txt-sec">${o ? o.rating.toFixed(1) : '–'}</b>
+          <span class="num">${o ? `${o.k}/${o.d}/${o.a}` : '–'}</span>
+          <span class="lv-man lv-man-o"><span><b>${o?.name ?? '–'}</b><small>${o?.heroName || '–'}</small></span>${heroImage(o?.heroName ?? '', 30)}</span>
+        </li>`;
+        })
+        .join('')}
+    </ul>`;
+}
 
-  const ratingsTile = renderTile({
-    title: L('Performa Live & Hero Matchup', 'Live Player Ratings & Hero Matchups'),
-    iconName: 'barChart',
-    body: `
-      <div class="tile-table-wrap">
-        <table class="dt-table live-stats-table">
-          <thead>
-            <tr>
-              <th>Role</th>
-              <th>${m.uTeam.short} (${L('Hero', 'Hero')})</th>
-              <th class="num-col">K/D/A</th>
-              <th class="num-col">Rating</th>
-              <th>${m.opp.short} (${L('Hero', 'Hero')})</th>
-              <th class="num-col">${L('KDA Lawan', 'Opp KDA')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${live.pStats
-              .map((ps, i) => {
-                const ops = live.oppPStats?.[i];
-                return `
-                  <tr>
-                    <td>${roleTag(ps.role)}</td>
-                    <td class="live-hero-cell">
-                      ${heroImage(ps.heroName ?? '', 32)}
-                      <span class="txt-bold">${ps.name}</span>
-                      <span class="live-hero-sub ${ps.isSig ? 'txt-warn' : 'tU'}">${ps.heroName || '–'}${ps.isSig ? ' · SIG' : ''}</span>
-                    </td>
-                    <td class="num-col live-kda-col">${ps.k}/${ps.d}/${ps.a}</td>
-                    <td class="num-col live-rtg-col"><span class="txt-bold ${liveRatingClass(ps.rating)}">${ps.rating.toFixed(1)}</span></td>
-                    <td class="live-hero-cell">
-                      ${heroImage(ops?.heroName ?? '', 32)}
-                      <span class="txt-sec">${ops?.name ?? '–'}</span>
-                      <span class="live-hero-sub tO">${ops?.heroName || '–'}</span>
-                    </td>
-                    <td class="num-col txt-sec live-opp-kda-col">${ops ? `${ops.k}/${ops.d}/${ops.a} (${ops.rating.toFixed(1)})` : '–'}</td>
-                  </tr>
-                `;
-              })
-              .join('')}
-          </tbody>
-        </table>
-      </div>
-    `
-  });
+function feed(live: LiveGameState): string {
+  if (!live.feed.length) return renderTileEmpty(L('Menunggu aksi pertama.', 'Waiting for the first action.'));
+  return live.feed
+    .map((ev) => `<div class="ev ${ev.team} ${ev.big ? 'big' : ''}"><span class="ev-t">${fmtClock(ev.sec)}</span>${stripEmoji(ev.text)}${ev.chips?.length ? `<span class="ev-chips num">${ev.chips.map((c) => `<span>${c}</span>`).join('')}</span>` : ''}</div>`)
+    .join('');
+}
 
-  const shoutDisabled = live.shoutCd > 0 || live.shoutsLeft <= 0;
-  const shoutDisabledReason =
-    live.shoutsLeft <= 0
-      ? L('Jatah teriakan di game ini sudah habis', 'No Touchline Shouts remaining this game')
-      : live.shoutCd > 0
-        ? L(`Tunggu ${live.shoutCd} detik lagi`, `On cooldown (${live.shoutCd}s remaining)`)
-        : '';
-
-  const shoutsTile = renderTile({
+function shouts(live: LiveGameState): Panel {
+  const wait = live.shoutsLeft <= 0 ? L('Jatah teriakan di game ini sudah habis.', 'No shouts left in this game.') : live.shoutCd > 0 ? L(`Bisa berteriak lagi ${live.shoutCd} detik lagi.`, `Next shout in ${live.shoutCd}s.`) : L('Pengaruhnya langsung terasa, tetapi hanya sebentar.', 'Works at once, but not for long.');
+  return {
     title: L('Teriakan pelatih', 'Touchline shouts'),
     iconName: 'megaphone',
-    action: `<span class="num live-shout-status ${live.shoutCd > 0 ? 'txt-warn' : live.shoutsLeft > 0 ? 'txt-sec' : 'txt-muted'}">${
-      live.shoutCd > 0 ? `CD ${live.shoutCd}s · ` : ''
-    }${live.shoutsLeft} ${L('tersisa', 'left')}</span>`,
+    action: '',
     body: `
-      <div class="live-shouts-list">
-        ${SHOUTS.map(
-          (sh) => `
-          <button
-            type="button"
-            class="opt-btn mini shout-btn"
-            data-action="match-shout"
-            data-shout-id="${sh.id}"
-            ${shoutDisabled ? `disabled title="${shoutDisabledReason}"` : ''}
-          >
-            <b>${L(sh.idName, sh.enName)}</b>
-            <small>${L(sh.idDesc, sh.enDesc)}</small>
-          </button>
-        `
-        ).join('')}
-      </div>
-    `
-  });
-
-  const liveTacticsTile = renderTile({
-    title: L('Ubah rencana', 'Live Real-Time Tactics'),
-    iconName: 'sliders',
-    body: `
-      <p class="match-helper-text">${L('Semua perubahan langsung diterapkan pada tick berikutnya.', 'Every change takes effect immediately on the next tick.')}</p>
-      ${renderGameplanEditor(true, phase)}
-    `
-  });
-
-  return `
-    <div class="match-stack">
-      <div class="tile-grid">
-        ${hudTile}
-      </div>
-      <div class="live-grid">
-        <div class="match-col-stack">
-          ${mapAndFeedTile}
-          ${ratingsTile}
-        </div>
-        <div class="match-col-stack">
-          ${shoutsTile}
-          ${liveTacticsTile}
-        </div>
-      </div>
-    </div>
-  `;
+      <p class="pm-note num">${wait} ${live.shoutsLeft > 0 ? L(`Sisa ${live.shoutsLeft}.`, `${live.shoutsLeft} left.`) : ''}</p>
+      <div class="pm-choices">
+        ${SHOUTS.map((sh) => {
+          const on = live.activeShout?.id === sh.id && live.sec <= live.activeShout.untilSec;
+          return `<button type="button" class="opt-btn pm-choice ${on ? 'active' : ''}" data-action="match-shout" data-shout-id="${sh.id}" ${live.shoutCd > 0 || live.shoutsLeft <= 0 ? 'disabled' : ''}><b>${stripEmoji(L(sh.idName, sh.enName))}${on ? `<em class="txt-info">${L('Sedang berlaku', 'Working now')}</em>` : ''}</b><small>${stripEmoji(L(sh.idDesc, sh.enDesc))}</small></button>`;
+        }).join('')}
+      </div>`
+  };
 }
 
-function renderTacticalBreakdownPanel(g: GameResultRecord): string {
-  const items = g.tacticalBreakdown || [];
-  if (!items.length) return '';
-  const pw = g.phaseWinners;
-  const phText = (w: 'U' | 'O' | 'EVEN') =>
-    w === 'U'
-      ? `<span class="txt-win txt-bold">${L('KAMU', 'YOU')}</span>`
-      : w === 'O'
-        ? `<span class="txt-loss txt-bold">${L('LAWAN', 'OPP')}</span>`
-        : `<span class="txt-sec txt-bold">${L('SEIMBANG', 'EVEN')}</span>`;
-
-  const actionMeta = `
-    <div class="num tb-header-meta">
-      ${g.userCompGrade ? `<span class="txt-sec">Draft <span class="txt-bold">${g.userCompGrade}</span> vs <span class="txt-bold">${g.oppCompGrade ?? '–'}</span></span>` : ''}
-      ${
-        typeof g.draftAdvantage === 'number'
-          ? `<span class="${g.draftAdvantage >= 0 ? 'txt-win' : 'txt-loss'} txt-bold">Edge ${g.draftAdvantage >= 0 ? '+' : ''}${g.draftAdvantage.toFixed(1)}</span>`
-          : ''
-      }
-    </div>
-  `;
-
+function coachColumn(m: ActiveMatchState, live: LiveGameState): string {
+  const cat = pauseCategory(live);
+  if (cat) return decision(m, live, cat);
+  const pane = paneOf('live');
+  const asked = Boolean(live.pauseNotice);
+  const act = asked || pane === 'PLAN' ? 'PLAN' : 'SHOUT';
+  const x = act === 'PLAN' ? plan(m, true) : shouts(live);
   return renderTile({
-    title: L(`Laporan analis, Game ${g.g}`, `Post-Match Tactical Breakdown — Game ${g.g}`),
-    iconName: 'barChart',
-    action: actionMeta,
-    body: `
-      ${
-        pw
-          ? `
-        <div class="stat-row">
-          <div class="stat-pill">
-            <div class="lbl">${L('Awal (0–6m)', 'Early (0–6m)')}</div>
-            <div class="val">${phText(pw.early)}</div>
-          </div>
-          <div class="stat-pill">
-            <div class="lbl">${L('Tengah (6–12m)', 'Mid (6–12m)')}</div>
-            <div class="val">${phText(pw.mid)}</div>
-          </div>
-          <div class="stat-pill">
-            <div class="lbl">${L('Akhir (12m+)', 'Late (12m+)')}</div>
-            <div class="val">${phText(pw.late)}</div>
-          </div>
-        </div>
-      `
-          : ''
-      }
-
-      <div class="tb-list">
-        ${items
-          .map((it, idx) => {
-            const neutral = Math.abs(it.impact) < 0.4;
-            const pos = it.impact >= 0;
-            const barW = Math.min(100, Math.round((Math.abs(it.impact) / 14) * 100));
-            const tone: StatBarTone = neutral ? 'info' : pos ? 'win' : 'loss';
-            const cls = neutral ? 'tb-neutral' : pos ? 'tb-win' : 'tb-loss';
-            const txtCls = neutral ? 'txt-sec' : pos ? 'txt-win' : 'txt-loss';
-            return `
-              <div class="tb-item ${cls}">
-                <div class="tb-item-head">
-                  <span><span class="num txt-muted tb-rank">#${idx + 1}</span><span class="txt-bold">${L(it.labelId, it.labelEn)}</span></span>
-                  <span class="num txt-bold ${txtCls}">${it.impact >= 0 ? '+' : ''}${it.impact.toFixed(1)}</span>
-                </div>
-                <div class="tb-item-detail">${stripEmoji(L(it.detailId, it.detailEn))}</div>
-                ${statBar(barW, tone, L(it.labelId, it.labelEn))}
-              </div>
-            `;
-          })
-          .join('')}
-      </div>
-      ${
-        g.factors
-          ? `<div class="drawer-section"><div class="lbl-sm">${L('Faktor penentu (positif berarti menguntungkan kita)', 'Deciding-Factor Model (edge points, + = for us)')}</div>${renderFactorList(g.factors)}</div>`
-          : ''
-      }
-    `
+    ...x,
+    size: 'full',
+    cls: `pm-col lv-act ${asked ? 'lv-ask' : ''} ${asked || pane === act ? 'pm-shown' : ''}`,
+    // Inside one plan row the way back matters more than the switch
+    action: asked || x.action.includes('pm-edit') ? x.action : headSwitch('live', act, L('Arahan', 'Orders'), [['SHOUT', L('Teriakan', 'Shouts')], ['PLAN', L('Rencana', 'Plan')]]),
+    body: asked
+      ? `<div class="lv-notice"><span>${stripEmoji(live.pauseNotice!)}</span><button type="button" class="btn-primary btn-compact" data-action="match-toggle-pause">${icon('play', 13)} ${L('Lanjutkan', 'Resume')}</button></div>${x.body}`
+      : x.body
   });
 }
 
-function renderSeriesScore(m: ActiveMatchState, final = false): string {
+function renderLiveMatch(m: ActiveMatchState): string {
+  const live = m.live!;
+  startPanes('live', `${STATE.calDay}:${m.gameNum}`, 'MAP');
+  startPanes('story', `${STATE.calDay}:${m.gameNum}`, 'FEED');
+  const asked = Boolean(live.pauseNotice);
+  const at = (id: string): string => (asked ? '' : paneCls('live', id));
+  const story = paneOf('story');
+  return `
+    <div class="pm lv ${asked ? 'lv-asked' : ''}">
+      ${liveTop(m, live)}
+      <div class="pm-tabs">${paneTabs('live', L('Bagian pertandingan', 'Parts of the game'), [
+        { id: 'MAP', label: L('Peta', 'Map') },
+        { id: 'STATS', label: L('Pemain', 'Players') },
+        { id: 'SHOUT', label: L('Teriakan', 'Shouts') },
+        { id: 'PLAN', label: L('Rencana', 'Plan') }
+      ])}</div>
+      <div class="pm-cols lv-cols">
+        ${renderTile({
+          title: L('Peta', 'Map'),
+          iconName: 'map',
+          size: 'full',
+          cls: `pm-col lv-map ${at('MAP')}`,
+          action: `<span class="lv-next">${nextObjective(m, live)}</span>`,
+          body: `<canvas id="liveMinimapCanvas" class="minimap-canvas" width="640" height="640" role="img" aria-label="${L('Peta pertandingan', 'Map of the game')}"></canvas>`
+        })}
+        <div class="lv-middle">
+          ${renderTile({ title: L('Pemain', 'Players'), iconName: 'users', size: 'full', cls: `pm-col lv-stats ${at('STATS')}`, body: players(m, live) })}
+          ${renderTile({
+            title: story === 'GOLD' ? L('Selisih gold', 'Gold difference') : L('Jalannya game', 'Commentary'),
+            iconName: story === 'GOLD' ? 'barChart' : 'message',
+            size: 'full',
+            cls: `pm-col lv-story ${at('MAP')}`,
+            action: headSwitch('story', story, L('Jalannya game', 'Commentary'), [['FEED', L('Komentar', 'Feed')], ['GOLD', 'Gold']]),
+            body: story === 'GOLD' ? `<div class="lv-gold">${renderGoldDiffChart(live.goldHistory || [], m.uTeam.short, m.opp.short, 580)}</div>` : `<div class="lv-feed">${feed(live)}</div>`
+          })}
+        </div>
+        ${coachColumn(m, live)}
+      </div>
+    </div>`;
+}
+
+// ===== After a game =====
+
+/** Why the last game went the way it did: the three phases, the biggest reasons, then what the coach noticed. */
+function report(g: GameResultRecord, cls: string): string {
+  const part = paneOf('report');
+  const pw = g.phaseWinners;
+  const phase = (label: string, w: 'U' | 'O' | 'EVEN'): string =>
+    `<div class="rp-phase rp-${w.toLowerCase()}"><span>${label}</span><b>${w === 'U' ? L('Kita', 'Us') : w === 'O' ? L('Lawan', 'Them') : L('Seimbang', 'Even')}</b></div>`;
+  const items = [...(g.tacticalBreakdown ?? [])].sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact)).slice(0, 5);
+  const top = Math.max(1, ...items.map((x) => Math.abs(x.impact)));
+  const why = `
+    ${pw ? `<div class="rp-phases" aria-label="${L('Siapa unggul di tiap fase', 'Who led each phase')}">${phase(L('Awal', 'Early'), pw.early)}${phase(L('Tengah', 'Mid'), pw.mid)}${phase(L('Akhir', 'Late'), pw.late)}</div>` : ''}
+    ${
+      items.length
+        ? `<ul class="rp-list">${items
+            .map((it) => {
+              const tone = Math.abs(it.impact) < 0.4 ? 'info' : it.impact > 0 ? 'win' : 'loss';
+              return `<li title="${stripEmoji(L(it.detailId, it.detailEn)).replace(/"/g, '&quot;')}"><div><b>${stripEmoji(L(it.labelId, it.labelEn))}</b><span class="num ${tone === 'info' ? 'txt-sec' : `txt-${tone}`}">${it.impact > 0 ? '+' : it.impact < 0 ? '−' : ''}${Math.abs(it.impact).toFixed(1)}</span></div><small>${stripEmoji(L(it.detailId, it.detailEn))}</small>${statBar((Math.abs(it.impact) / top) * 100, tone, L(it.labelId, it.labelEn))}</li>`;
+            })
+            .join('')}</ul>`
+        : renderTileEmpty(L('Belum ada laporan untuk game ini.', 'No report for this game.'))
+    }`;
+  const tips = g.tips ?? [];
+  const notes = `
+    ${tips.length ? `<div class="match-tips-list">${tips.map((tp) => `<div class="tip ${tp.cls}">${stripEmoji(tp.txt)}</div>`).join('')}</div>` : renderTileEmpty(L('Tidak ada catatan khusus untuk game ini.', 'No special notes for this game.'))}
+    ${g.factors ? `<div class="lbl-sm rp-factors">${L('Semua faktor, plus berarti menguntungkan kita', 'All factors, plus means in our favour')}</div>${renderFactorList(g.factors)}` : ''}`;
+  return renderTile({
+    title: L(`Laporan Game ${g.g}`, `Game ${g.g} report`),
+    iconName: 'barChart',
+    size: 'full',
+    cls: `pm-col rp ${cls}`,
+    action: headSwitch('report', part, L('Isi laporan', 'Report'), [['WHY', L('Penyebab', 'Reasons')], ['NOTES', L('Catatan', 'Notes')]]),
+    body: part === 'NOTES' ? notes : why
+  });
+}
+
+function seriesBoard(m: ActiveMatchState, under: string, final = false): string {
   const won = m.uScore > m.oScore;
   return `
-    <div class="series-score ${final ? 'series-score-final' : ''}">
-      ${teamPlate({ teamId: 'USER', nameHtml: m.uTeam.name, side: 'u', muted: final && !won })}
-      <div class="series-score-num num"><span class="${m.uScore >= m.oScore ? '' : 'is-behind'}">${m.uScore}</span><span class="series-score-sep">–</span><span class="${m.oScore >= m.uScore ? '' : 'is-behind'}">${m.oScore}</span></div>
-      ${teamPlate({ teamId: m.opp.id, nameHtml: m.opp.name, side: 'o', muted: final && won })}
+    <div class="pm-board">
+      <div>${teamPlate({ teamId: 'USER', nameHtml: clubName(m.uTeam.name), side: 'u', muted: final && !won })}</div>
+      <div class="mx-score num"><b class="${m.uScore >= m.oScore ? '' : 'is-behind'}">${m.uScore}</b><span>–</span><b class="${m.oScore >= m.uScore ? '' : 'is-behind'}">${m.oScore}</b></div>
+      <div>${teamPlate({ teamId: m.opp.id, nameHtml: clubName(m.opp.name), side: 'o', muted: final && won })}</div>
     </div>
-  `;
+    <p class="mx-under num">${under}</p>`;
 }
+
+const gameFacts = (g: GameResultRecord): string =>
+  [
+    L(`${g.mins} menit`, `${g.mins} min`),
+    `kill ${g.killsU ?? g.killsA}–${g.killsO ?? g.killsB}`,
+    `gold ${gold(g.goldDiff ?? 0)}`,
+    `Turtle ${g.uTurtles ?? 0}–${g.oTurtles ?? 0}`,
+    `Lord ${g.uLords ?? 0}–${g.oLords ?? 0}`,
+    `MVP ${stripEmoji(g.mvp)}`
+  ].join(', ');
 
 function renderIntermission(m: ActiveMatchState): string {
   const g = m.lastGame!;
-  const cat: TalkCategory = m.uScore > m.oScore ? 'LEADING' : m.uScore < m.oScore ? 'TRAILING' : 'TIED';
-  const talks = INTER_TALKS[cat];
-  const isDecider = m.uScore === m.winsNeeded - 1 && m.oScore === m.winsNeeded - 1;
-  const sitBadge = isDecider
-    ? L('GAME PENENTUAN BERIKUTNYA', 'DECIDER GAME UP NEXT')
-    : cat === 'LEADING'
-      ? L('UNGGUL', 'SERIES LEAD — STAY SHARP')
-      : L('TERTINGGAL', 'TRAILING — ADAPT & REVERSE SWEEP');
-  const gd = g.goldDiff ?? 0;
-  const subs = STATE.roster.slice(5).filter((p): p is Player => p !== null);
-  const quota = checkImportQuota(STATE.roster);
-
-  const timeoutBtnLabel = m.timeoutUsed
-    ? m.timeoutActiveForGame
-      ? L('Timeout Aktif (+2.2)', 'Timeout Active (+2.2)')
-      : L('Timeout Terpakai', 'Timeout Used')
-    : L('Timeout (sekali per seri)', 'Tactical Timeout (1x)');
-
-  const heroTile = renderTile({
-    title: `${L('Jeda antar game', 'INTERMISSION REST BOOTH')} · ${m.label}`,
-    iconName: 'pause',
-    size: 'full',
-    accent: 'club',
-    action: `<span class="tag ${cat === 'LEADING' ? 'green' : cat === 'TRAILING' ? 'red' : 'cyan'}">${sitBadge}</span>`,
-    footer: `
-      <span class="match-rest-note">
-        ${L('Stamina pulih sedikit saat jeda: pemain inti +4, cadangan +6.', 'Brief rest between games (+4% Starter Stamina, +6% Bench). Use this break for Timeout, Team Talk, Subs & Strategy.')}
-      </span>
-      <button
-        type="button"
-        class="btn-sm"
-        data-action="match-timeout"
-        ${m.timeoutUsed ? `disabled title="${L('Kuota Timeout 1x per seri sudah digunakan', 'Series timeout (1x) already used')}"` : ''}
-      >
-        ${icon('clock', 13)} ${timeoutBtnLabel}
-      </button>
-    `,
-    body: `
-      ${renderSeriesScore(m)}
-
-      <div class="result-banner match-inter-banner ${g.winner === 'USER' ? 'win' : 'loss'} num">
-        Game ${g.g} (${g.mins}m): ${g.winner === 'USER' ? 'VICTORY' : 'DEFEAT'} · Kills ${g.killsU ?? g.killsA}–${g.killsO ?? g.killsB} · Gold ${gd >= 0 ? '+' : ''}${(gd / 1000).toFixed(1)}k · T ${g.uTurtles ?? 0}–${g.oTurtles ?? 0} · L ${g.uLords ?? 0}–${g.oLords ?? 0} · MVP: ${stripEmoji(g.mvp)}
-      </div>
-
-      ${
-        g.userHeroes || g.oppHeroes || g.enemyMvpHero
-          ? `
-        <div class="po-meta-strip match-recap-strip">
-          ${g.userHeroes ? `<span><span class="tU txt-bold">${m.uTeam.short}:</span> ${g.userHeroes.join(', ')}</span>` : ''}
-          ${g.oppHeroes ? `<span class="txt-muted">·</span><span><span class="tO txt-bold">${m.opp.short}:</span> ${g.oppHeroes.join(', ')}</span>` : ''}
-          ${g.enemyMvpHero ? `<span class="txt-muted">·</span><span class="txt-warn txt-bold">${L('Target Ban:', 'Target Ban:')} ${g.enemyMvpHero}</span>` : ''}
-        </div>
-      `
-          : ''
-      }
-    `
-  });
-
-  const coachTipsTile = renderTile({
-    title: L(`Catatan Evaluasi Coach (Game ${g.g})`, `Coach Analysis (Game ${g.g})`),
-    iconName: 'fileText',
-    body:
-      (g.tips || []).length > 0
-        ? `<div class="match-tips-list">${(g.tips || []).map((tp) => `<div class="tip ${tp.cls}">${stripEmoji(tp.txt)}</div>`).join('')}</div>`
-        : renderTileEmpty(L('Tidak ada catatan khusus untuk game ini.', 'No special notes for this game.'))
-  });
-
-  const interTalkTile = renderTile({
-    title: L('Arahan saat jeda (opsional)', 'Intermission talk (optional)'),
-    iconName: 'message',
-    body: `
-      ${
-        !m.interTalkDone
-          ? `
-        <p class="match-helper-text">${L(`Pilih apa yang ingin disampaikan sebelum Game ${m.gameNum + 1}.`, `Deliver your between-games talk before Game ${m.gameNum + 1}:`)}</p>
-        <div class="talk-grid">
-          ${talks
-            .map(
-              (tk) => `
-            <button type="button" class="opt-btn" data-action="match-inter-talk" data-talk-id="${tk.id}">
-              <b>${L(tk.idName, tk.enName)}</b>
-              <small>${talkQuote(m, tk)}</small>
-            </button>
-          `
-            )
-            .join('')}
-        </div>
-      `
-          : `
-        <div class="match-callout callout-win">
-          <span class="txt-bold">${L('Arahan tersampaikan', 'Intermission Talk Delivered')}</span>
-        </div>
-        <div class="match-react-list">
-          ${m.interTalkReactions
-            .map(
-              (r) => `
-            <div class="react react-note">
-              <span class="match-row-identity">${roleTag(r.slot)} <span class="txt-bold">${r.name}</span></span>
-              ${r.moodTxt ? `<span class="react-text">${r.moodTxt}</span>` : ''}
-              <span class="num match-react-val ${moraleTextClass(r.cls)}">Morale ${r.delta >= 0 ? '+' : ''}${r.delta}${r.extra ? ` · ${r.extra}` : ''}</span>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
-      `
-      }
-
-      ${
-        !m.interIndivUsed
-          ? `
-        <div class="tile-divider"></div>
-        <div class="lbl-sm">${L('Bicara ke satu pemain', '1-on-1 Individual Talk')}</div>
-        <div class="indiv-talk-bar">
-          <select id="interIndivSlot" class="indiv-talk-select" aria-label="${L('Pilih pemain untuk bicara berdua', 'Select player for 1-on-1 talk')}">
-            ${STATE.roster.map((p, i) => `<option value="${i}">${i < 5 ? ROLES[i] : 'SUB'}: ${p?.baseName ?? ''} (Morale ${p?.morale ?? 74}, ${p?.stamina ?? 92}%)</option>`).join('')}
-          </select>
-          <div class="indiv-talk-btns">
-            ${INDIV_TALKS.map(
-              (tk) =>
-                `<button type="button" class="btn-sm" data-action="match-indiv-talk" data-talk-id="${tk.id}" data-is-inter="1">${stripEmoji(L(tk.idName, tk.enName))}</button>`
-            ).join('')}
-          </div>
-        </div>
-      `
-          : ''
-      }
-    `
-  });
-
-  const subsTile = renderTile({
-    title: L('Pergantian pemain', 'Substitutions (Starter ↔ Bench)'),
-    iconName: 'swap',
-    action: `<span class="tag ${quota.ok ? 'cyan' : 'red'} num">${quota.starterForeign}/2 Imports</span>`,
-    body: `
-      <div class="match-bench-strip">
-        <span class="txt-muted">${L('Cadangan:', 'Bench:')}</span>
-        ${
-          subs.length
-            ? subs
-                .map(
-                  (s, si) =>
-                    `<span class="match-bench-item num"><span class="txt-bold">SUB ${si + 1}:</span> ${natFlag(s.nationality)} <span class="txt-bold">${s.baseName}</span> (${s.role}) · ${L('Kondisi', 'Form')} <span class="txt-bold">${Math.round(effRating(s))}</span> · <span class="${stamTextClass(s.stamina ?? 92)} txt-bold">${s.stamina ?? 92}%</span></span>`
-                )
-                .join('')
-            : `<span class="txt-sec">${L('Tidak ada cadangan di bangku saat ini.', 'No bench subs currently registered.')}</span>`
-        }
-      </div>
-
-      <div class="match-lineup-list">
-        ${STATE.roster
-          .slice(0, 5)
-          .map((p, i) => {
-            if (!p) return '';
-            const ps = g.pStats?.[i];
-            const stam = p.stamina ?? 92;
-            const mb = moraleBadge(p.morale ?? 74);
-            return `
-              <div class="match-lineup-row">
-                <div class="match-row-identity">
-                  ${roleTag(ROLES[i])}
-                  ${natFlag(p.nationality)}
-                  ${playerPhoto(p.baseName)}
-                  <span class="txt-bold">${p.baseName}</span>
-                </div>
-                <div class="match-lineup-stats num">
-                  <span class="txt-sec">G${g.g} ${ps ? `${ps.k}/${ps.d}/${ps.a} (${ps.rating})` : '–'}</span>
-                  <span class="match-stam-cell">
-                    ${statBar(stam, 'auto', `Stamina ${p.baseName}`)}
-                    <span class="${stamTextClass(stam)}">${stam}%</span>
-                  </span>
-                  <span class="match-morale-txt ${moraleTextClass(mb.cls)}">${mb.txt}</span>
-                </div>
-                <div class="match-sub-actions">
-                  ${subs
-                    .map(
-                      (s, si) => `
-                    <button
-                      type="button"
-                      class="btn-sm match-sub-btn ${s.role === ROLES[i] ? 'match-sub-fit' : ''}"
-                      data-action="match-swap-starter"
-                      data-starter="${i}"
-                      data-sub="${5 + si}"
-                      title="${L(`Tukar ${p.baseName} dengan ${s.baseName}`, `Swap ${p.baseName} with ${s.baseName}`)}"
-                    >${icon('swap', 11)} S${si + 1}</button>
-                  `
-                    )
-                    .join('')}
-                </div>
-              </div>
-            `;
-          })
-          .join('')}
-      </div>
-    `
-  });
-
-  const planTile = renderPlanTile(
-    L(`Rencana main Game ${m.gameNum + 1}`, `Gameplan for Game ${m.gameNum + 1}`),
-    null,
-    L('Rencana Game sebelumnya tetap dipakai. Lawan mungkin sudah beradaptasi.', 'Your last plan carries over. The opponent may have adapted.')
-  );
-
+  const key = `${STATE.calDay}:${m.gameNum}`;
+  startPanes('break', key, 'REPORT');
+  startPanes('report', `break:${key}`, 'WHY');
+  const next = m.gameNum + 1;
+  const decider = m.uScore === m.winsNeeded - 1 && m.oScore === m.winsNeeded - 1;
+  const state = decider ? L('Game berikutnya penentuan', 'The next game decides it') : m.uScore > m.oScore ? L('Kita unggul', 'We lead') : m.uScore < m.oScore ? L('Kita tertinggal', 'We trail') : L('Seri imbang', 'Series level');
+  const tone = decider ? 'gold' : m.uScore > m.oScore ? 'green' : m.uScore < m.oScore ? 'red' : 'cyan';
+  const won = g.winner === 'USER';
+  const mid = paneOf('break') === 'PLAN' ? 'PLAN' : 'LINEUP';
+  const x = mid === 'PLAN' ? plan(m, true) : lineup(m, true);
+  const switcher = headSwitch('break', mid, L('Persiapan game berikutnya', 'Preparing the next game'), [['LINEUP', L('Pemain', 'Players')], ['PLAN', L('Rencana', 'Plan')]]);
   return `
-    <div class="match-stack has-sticky-cta">
-      <div class="tile-grid">
-        ${heroTile}
+    <div class="pm br">
+      ${renderTile({
+        title: `${L('Jeda antar game', 'Between games')} · ${seriesTitle(m)}`,
+        iconName: 'pause',
+        size: 'full',
+        accent: 'club',
+        cls: 'pm-top',
+        action: `
+          <span class="pm-meta br-rest">${L('Stamina pulih: inti +4, cadangan +6', 'Stamina back: starters +4, bench +6')}</span>
+          <span class="tag ${tone}">${state}</span>
+          <button type="button" class="btn-sm" data-action="match-timeout" title="${L('Sekali per seri: morale +6, stamina +4', 'Once per series: morale +6, stamina +4')}" ${m.timeoutUsed ? 'disabled' : ''}>${icon('clock', 13)} ${m.timeoutUsed ? (m.timeoutActiveForGame ? L('Timeout berlaku', 'Timeout active') : L('Timeout terpakai', 'Timeout used')) : L('Pakai timeout', 'Use timeout')}</button>`,
+        body: seriesBoard(m, `<b class="${won ? 'txt-win' : 'txt-loss'}">Game ${g.g} ${won ? L('menang', 'won') : L('kalah', 'lost')}</b>: ${gameFacts(g)}${g.enemyMvpHero ? `. <span class="txt-warn">${L(`Hero terbaik mereka ${g.enemyMvpHero}, layak di-ban`, `Their best hero was ${g.enemyMvpHero}, worth a ban`)}</span>` : ''}`)
+      })}
+      <div class="pm-tabs">${paneTabs('break', L('Bagian jeda', 'Parts of the break'), [
+        { id: 'REPORT', label: L('Laporan', 'Report') },
+        { id: 'LINEUP', label: L('Pemain', 'Players') },
+        { id: 'PLAN', label: L('Rencana', 'Plan') },
+        { id: 'TALK', label: L('Arahan', 'Talk') }
+      ])}</div>
+      <div class="pm-cols br-cols">
+        ${report(g, paneCls('break', 'REPORT'))}
+        ${renderTile({ ...x, title: x.title, action: x.action.includes('pm-edit') ? x.action : `${mid === 'LINEUP' ? x.action : ''}${switcher}`, size: 'full', cls: `pm-col ${paneCls('break', mid)}` })}
+        ${renderTile({ ...talk(m, true), size: 'full', cls: `pm-col ${paneCls('break', 'TALK')}` })}
       </div>
-      <div class="grid-season">
-        <div class="match-col-stack">
-          ${renderTacticalBreakdownPanel(g)}
-          ${coachTipsTile}
-        </div>
-        <div class="match-col-stack">
-          ${planTile}
-          ${interTalkTile}
-          ${subsTile}
-        </div>
+      <div class="pm-go">
+        <button type="button" class="btn-sm" data-action="match-next-game-auto">${icon('zap', 14)} ${L('Draft otomatis & main', 'Auto-draft & play')}</button>
+        <button type="button" class="btn-primary" data-action="match-next-game">${icon('target', 15)} ${L(`Lanjut ke draft Game ${next}`, `Go to Game ${next} draft`)}</button>
       </div>
-      ${renderStickyCta(
-        `<button type="button" class="btn-primary match-cta-main" data-action="match-next-game">${icon('target', 15)} ${L(`Lanjut ke draft Game ${m.gameNum + 1}`, `Go to Game ${m.gameNum + 1} draft`)}</button>`,
-        `<button type="button" class="btn-sm match-cta-sec" data-action="match-next-game-auto">${icon('zap', 14)} ${L('Draft otomatis & main', 'Auto-draft & play')}</button>`
-      )}
-    </div>
-  `;
+    </div>`;
 }
 
 function renderSeriesEnd(m: ActiveMatchState): string {
   const won = m.uScore > m.oScore;
-
-  const summaryTile = renderTile({
-    title: `${L('HASIL AKHIR SERI', 'SERIES FULL TIME')} · ${m.label}`,
-    iconName: 'trophy',
-    accent: won ? 'club' : 'loss',
-    action: `<span class="tag ${won ? 'green' : 'red'}">${won ? L('MENANG SERI', 'SERIES VICTORY') : L('KALAH SERI', 'SERIES DEFEAT')}</span>`,
-    footer: `
-      <button type="button" class="btn-primary btn-full" data-action="match-finish-series">
-        ${icon('check', 15)} ${L('Simpan Hasil & Kembali ke Hub', 'Confirm Result & Continue')}
-      </button>
-    `,
-    body: `
-      ${renderSeriesScore(m, true)}
-
-      <div class="result-banner ${won ? 'win' : 'loss'}">
-        ${won ? `${m.uTeam.name} ${L('MEMENANGKAN SERI', 'WINS THE SERIES')}` : `${m.opp.name} ${L('MEMENANGKAN SERI', 'TAKES THE SERIES')}`}
-      </div>
-
-      <div class="series-games-list">
-        ${m.games
-          .map(
-            (g) => `
-          <div class="log-entry ${g.winner === 'USER' ? 'win' : 'loss'} series-game-entry">
-            <div class="series-game-head num">
-              <span><b>Game ${g.g}</b> (${g.mins}m) — <b>${g.winnerName} WIN</b></span>
-              <span class="txt-sec">Kills ${g.killsU ?? g.killsA}–${g.killsO ?? g.killsB} · T ${g.uTurtles ?? 0}–${g.oTurtles ?? 0} · L ${g.uLords ?? 0}–${g.oLords ?? 0} · MVP: <span class="txt-warn txt-bold">${stripEmoji(g.mvp)}</span></span>
-            </div>
-            ${
-              g.userHeroes
-                ? `<div class="series-game-sub">${g.userHeroes.join(', ')} vs ${(g.oppHeroes || []).join(', ')}${g.mapMechanic ? ` · ${stripEmoji(g.mapMechanic)}` : ''}${g.userCompGrade ? ` · Grade ${g.userCompGrade} vs ${g.oppCompGrade ?? '–'}` : ''}</div>`
-                : ''
-            }
-            <div class="series-game-moment">${stripEmoji(g.moment)}</div>
-            ${g.triggers.length ? `<div class="series-game-triggers">${g.triggers.map(stripEmoji).join(' · ')}</div>` : ''}
-          </div>
-        `
-          )
-          .join('')}
-      </div>
-    `
-  });
-
+  startPanes('end', `${STATE.calDay}`, 'GAMES');
+  startPanes('report', `end:${STATE.calDay}`, 'WHY');
+  const heroes = (list: string[] | undefined): string => (list ?? []).map((h) => `<span>${heroImage(h, 26)}${h}</span>`).join('');
+  const games = m.games
+    .map((g) => {
+      const ours = g.winner === 'USER';
+      return `
+      <li class="se-game ${ours ? 'se-won' : 'se-lost'}">
+        <div class="se-head"><b>Game ${g.g}</b><span class="tag ${ours ? 'green' : 'red'}">${ours ? L('Menang', 'Won') : L('Kalah', 'Lost')}</span><span class="num se-facts">${gameFacts(g)}</span></div>
+        ${g.userHeroes?.length ? `<div class="se-heroes"><b class="tU">${m.uTeam.short}</b>${heroes(g.userHeroes)}</div><div class="se-heroes"><b class="tO">${m.opp.short}</b>${heroes(g.oppHeroes)}</div>` : ''}
+        <p>${stripEmoji(g.moment)}</p>
+      </li>`;
+    })
+    .join('');
   return `
-    <div class="series-summary-shell match-stack">
-      ${summaryTile}
-      ${m.lastGame ? renderTacticalBreakdownPanel(m.lastGame) : ''}
-    </div>
-  `;
+    <div class="pm se">
+      ${renderTile({
+        title: `${L('Hasil akhir', 'Final result')} · ${seriesTitle(m)}`,
+        iconName: 'trophy',
+        size: 'full',
+        accent: won ? 'club' : 'loss',
+        cls: 'pm-top',
+        action: `<span class="tag ${won ? 'green' : 'red'}">${won ? L('Menang', 'Won') : L('Kalah', 'Lost')}</span>`,
+        body: seriesBoard(m, `<b class="${won ? 'txt-win' : 'txt-loss'}">${won ? L(`${clubName(m.uTeam.name)} memenangkan seri ini`, `${clubName(m.uTeam.name)} win the series`) : L(`${clubName(m.opp.name)} memenangkan seri ini`, `${clubName(m.opp.name)} win the series`)}</b>`, true)
+      })}
+      <div class="pm-tabs">${paneTabs('end', L('Bagian hasil', 'Parts of the result'), [
+        { id: 'GAMES', label: L('Tiap game', 'Games') },
+        { id: 'REPORT', label: L('Laporan', 'Report') }
+      ])}</div>
+      <div class="pm-cols se-cols">
+        ${renderTile({ title: L('Tiap game', 'Game by game'), iconName: 'layers', size: 'full', cls: `pm-col ${paneCls('end', 'GAMES')}`, body: `<ul class="se-games">${games}</ul>` })}
+        ${m.lastGame ? report(m.lastGame, paneCls('end', 'REPORT')) : ''}
+      </div>
+      <div class="pm-go">
+        <button type="button" class="btn-primary" data-action="match-finish-series">${icon('check', 15)} ${L('Simpan hasil dan kembali', 'Save the result and go back')}</button>
+      </div>
+    </div>`;
 }

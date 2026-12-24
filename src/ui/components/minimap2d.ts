@@ -41,6 +41,8 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
 
   const size = canvas.width || 310;
   const p = (v: number): number => v * size;
+  /** Smallest lettering that stays readable at the size the map is shown. */
+  const least = size * 0.029;
 
   const colCanvas = cssToken('--bg-canvas', 'rgb(9, 10, 12)');
   const colSidebar = cssToken('--bg-sidebar', 'rgb(14, 16, 20)');
@@ -106,7 +108,7 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
 
   // Lane Labels
   ctx.fillStyle = colMuted;
-  ctx.font = `700 ${Math.max(11, Math.round(size * 0.03))}px Inter, sans-serif`;
+  ctx.font = `700 ${Math.max(least, Math.round(size * 0.03))}px Inter, sans-serif`;
   ctx.textAlign = 'center';
   ctx.fillText('EXP', p(0.18), p(0.065));
   ctx.fillText('GOLD', p(0.82), p(0.955));
@@ -124,12 +126,12 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.stroke();
 
     ctx.fillStyle = isActive ? colWarnText : colSec;
-    ctx.font = `800 ${Math.max(11, Math.round(size * 0.032))}px Consolas, monospace`;
+    ctx.font = `800 ${Math.max(least, Math.round(size * 0.032))}px Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(code, cx, cy + 0.5);
     if (label) {
-      ctx.font = `700 ${Math.max(11, Math.round(size * 0.026))}px Inter, sans-serif`;
+      ctx.font = `700 ${Math.max(least, Math.round(size * 0.026))}px Inter, sans-serif`;
       ctx.fillStyle = colWarn;
       ctx.fillText(label, cx, cy - size * 0.078);
     }
@@ -202,12 +204,12 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.stroke();
 
     ctx.fillStyle = colText;
-    ctx.font = `800 ${Math.max(11, Math.round(size * 0.029))}px Inter, sans-serif`;
+    ctx.font = `800 ${Math.max(least, Math.round(size * 0.029))}px Inter, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(short.slice(0, 4), cx, cy - size * 0.012);
     ctx.fillStyle = color;
-    ctx.font = `700 ${Math.max(11, Math.round(size * 0.025))}px Consolas, monospace`;
+    ctx.font = `700 ${Math.max(least, Math.round(size * 0.025))}px Consolas, monospace`;
     ctx.fillText(`${hp}%`, cx, cy + size * 0.022);
   };
 
@@ -234,7 +236,7 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = colWarnText;
-    ctx.font = `800 ${Math.max(11, Math.round(size * 0.028))}px Consolas, monospace`;
+    ctx.font = `800 ${Math.max(least, Math.round(size * 0.028))}px Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('LRD', cx, cy + 0.5);
@@ -263,7 +265,7 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.stroke();
 
     ctx.fillStyle = colCanvas;
-    ctx.font = `800 ${Math.max(11, Math.round(size * 0.026))}px Inter, sans-serif`;
+    ctx.font = `800 ${Math.max(least, Math.round(size * 0.026))}px Inter, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const abbr = heroName.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'H';
@@ -305,7 +307,7 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
     ctx.lineWidth = 1.2;
     ctx.strokeRect(px, py, pillW, pillH);
     ctx.fillStyle = colText;
-    ctx.font = `700 ${Math.max(11, Math.round(size * 0.028))}px Consolas, monospace`;
+    ctx.font = `700 ${Math.max(least, Math.round(size * 0.028))}px Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(cleanLabel.slice(0, 8), px + pillW / 2, py + pillH / 2);
@@ -313,9 +315,8 @@ export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchS
   }
 }
 
-export function renderGoldDiffChart(goldHistory: GoldPoint[], uShort: string, oShort: string): string {
+export function renderGoldDiffChart(goldHistory: GoldPoint[], uShort: string, oShort: string, W = 320): string {
   const pts = goldHistory.length ? goldHistory : [{ sec: 0, diff: 0 }];
-  const W = 320;
   const H = 110;
   const padL = 46;
   const padR = 10;

@@ -1,11 +1,11 @@
-import type { ActiveMatchState, PlanCategory, Player, Role, TacticalStyle } from '../types';
+import type { ActiveMatchState, Familiarity, PlanCategory, Player, Role, TacticalStyle } from '../types';
 import { L, t } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { ROLES, STYLES_ARR } from '../data/rosters';
-import { GAMEPLAN_OPTS, INDIV_TALKS, optLabel, PRE_TALKS } from '../data/tactics';
+import { GAMEPLAN_OPTS, INDIV_TALKS, INTER_TALKS, optLabel, PRE_TALKS } from '../data/tactics';
 import { counterOption, getStaffAdvice, VOD_REVEAL_LEVEL, type AdviceChange } from '../engine/gameplanAdvice';
 import { ensureSeasonalPatch } from '../engine/heroDraft';
-import { deliverIndivTalk, deliverPreTalk, liveChangeFocus, liveChangePlan, liveChangeStance, swapStarterInMatch } from '../engine/liveMatch';
+import { deliverIndivTalk, deliverInterTalk, deliverPreTalk, liveChangeFocus, liveChangePlan, liveChangeStance, swapStarterInMatch } from '../engine/liveMatch';
 import { checkImportQuota, natFlag, validateSwapImportQuota } from '../engine/ovr';
 import { getMatchStarters } from '../engine/playerPerformance';
 import { estOvr } from '../engine/scouting';
@@ -35,7 +35,19 @@ let swapping: number | null = null;
 let editing: PlanRow | null = null;
 let talkTo: 'TEAM' | 'ONE' = 'TEAM';
 let talkSlot = 0;
-let openFor: ActiveMatchState | null = null;
+let openFor = '';
+
+/** A new match, game or break starts with every panel closed. */
+export function resetPanels(m: ActiveMatchState): void {
+  const key = `${STATE.calDay}:${m.label}:${m.phase}:${m.gameNum}`;
+  if (openFor === key) return;
+  openFor = key;
+  pane = 'LINEUP';
+  swapping = null;
+  editing = null;
+  talkTo = 'TEAM';
+  talkSlot = 0;
+}
 
 const PANES: [Pane, string, string][] = [
   ['LINEUP', 'Susunan', 'Line-up'],
@@ -43,7 +55,7 @@ const PANES: [Pane, string, string][] = [
   ['TALK', 'Arahan', 'Team talk']
 ];
 
-interface Panel {
+export interface Panel {
   title: string;
   iconName: IconName;
   action: string;
@@ -85,7 +97,8 @@ function matchTile(m: ActiveMatchState, power: number): string {
 
 // ===== Who plays =====
 
-function lineup(m: ActiveMatchState): Panel {
+/** Between games the last game of our players says more than the men opposite. */
+export function lineup(m: ActiveMatchState, between = false): Panel {
   const mine = calcUserTeamStats().roleRatings;
   const their = getMatchStarters(m.opp);
   const subs = STATE.roster.map((p, i) => ({ p, i })).filter((x): x is { p: Player; i: number } => Boolean(x.p && x.i >= 5));
@@ -101,16 +114,20 @@ function lineup(m: ActiveMatchState): Panel {
     const mood = moraleBadge(p?.morale ?? 74);
     const moodCls = { green: 'txt-win', cyan: 'txt-info', gold: 'txt-warn', red: 'txt-loss' }[mood.cls] ?? 'txt-sec';
     const can = Boolean(p && subs.length);
+    const last = between ? m.lastGame?.pStats?.find((x) => x.name === p?.baseName) : null;
+    const right = between
+      ? `<span class="pm-last num">${last ? `${last.k}/${last.d}/${last.a}` : '–'}</span><span class="pm-num">${last ? `<b class="${last.rating >= 7.8 ? 'txt-win' : last.rating < 6.4 ? 'txt-loss' : ''}">${last.rating.toFixed(1)}</b>` : '–'}</span>`
+      : `<span class="pm-num">${a ? ratingValue(a) : '–'}</span>
+          <span class="pm-vs">vs</span>
+          <span class="pm-num">${ratingValue(b)}</span>
+          <span class="pm-foe">${name}</span>`;
     return `
       <li>
-        <button type="button" class="pm-duel ${swapping === i ? 'active' : ''}" data-action="pm-swap" data-slot="${i}" aria-pressed="${swapping === i}" ${can ? '' : 'disabled'} title="${can ? L(`Ganti ${p!.baseName}`, `Replace ${p!.baseName}`) : ''}">
+        <button type="button" class="pm-duel ${between ? 'pm-duel-between' : ''} ${swapping === i ? 'active' : ''}" data-action="pm-swap" data-slot="${i}" aria-pressed="${swapping === i}" ${can ? '' : 'disabled'} title="${can ? L(`Ganti ${p!.baseName}`, `Replace ${p!.baseName}`) : ''}">
           ${roleTag(role)}
           <span class="pm-man">${p ? `${natFlag(p.nationality)}${playerPhoto(p.baseName, 26)}` : ''}<b>${p?.baseName ?? L('Kosong', 'Empty')}</b></span>
           <span class="pm-cond"><span class="pm-stam num">${statBar(stam, 'auto', `Stamina ${p?.baseName ?? ''}`)}${stam}%</span><span class="${moodCls}">${mood.txt}</span></span>
-          <span class="pm-num">${a ? ratingValue(a) : '–'}</span>
-          <span class="pm-vs">vs</span>
-          <span class="pm-num">${ratingValue(b)}</span>
-          <span class="pm-foe">${name}</span>
+          ${right}
         </button>
       </li>`;
   }).join('');
@@ -133,7 +150,7 @@ function lineup(m: ActiveMatchState): Panel {
       <p>${picked ? L(`Ganti ${picked.baseName} dengan`, `Replace ${picked.baseName} with`) : subs.length ? L('Cadangan. Klik pemain inti untuk menggantinya.', 'Bench. Click a starter to replace him.') : L('Tidak ada cadangan. Promosikan pemain akademi di Taktik.', 'No reserves. Promote an academy player in Tactics.')}</p>
       ${bench ? `<div class="pm-subs">${bench}${picked ? `<button type="button" class="btn-sm pm-cancel" data-action="pm-swap" data-slot="${swapping}">${L('Batal', 'Cancel')}</button>` : ''}</div>` : ''}
     </div>
-    ${exPlayerNote(m.opp)}`
+    ${between ? '' : exPlayerNote(m.opp)}`
   };
 }
 
@@ -159,10 +176,10 @@ interface PlanLine {
   why: string;
 }
 
-function planLines(m: ActiveMatchState, advice: AdviceChange[]): PlanLine[] {
+function planLines(m: ActiveMatchState, advice: AdviceChange[], blind = false): PlanLine[] {
   const ep = m.enemyPlan;
   const styles = t('styles');
-  const read = m.scoutLevel >= VOD_REVEAL_LEVEL;
+  const read = !blind && m.scoutLevel >= VOD_REVEAL_LEVEL;
   const mine = calcUserTeamStats().roleRatings;
   const theirs = m.opp.roleRatings;
   const lead = (r: Role): number => (mine[r] ?? 0) - (theirs?.[r] ?? m.opp.power);
@@ -174,7 +191,7 @@ function planLines(m: ActiveMatchState, advice: AdviceChange[]): PlanLine[] {
     const why = !c ? '' : c.kind === 'focus' ? gap(c.to) : L(`unggul lawan ${foe}`, `beats ${foe}`);
     out.push({ key, label, value: options.find((o) => o.id === current)?.name ?? current, foe, bonus, options, current, tip, why });
   };
-  line('stance', L('Gaya main', 'Style'), STATE.stance, STYLES_ARR.map((s) => ({ id: s, name: styles[s].name, desc: styles[s].desc })), styles[ep.stance].name, getTacticalMatchup(STATE.stance, ep.stance).bonus);
+  line('stance', L('Gaya main', 'Style'), STATE.stance, STYLES_ARR.map((s) => ({ id: s, name: styles[s].name, desc: styles[s].desc })), blind ? '' : styles[ep.stance].name, blind ? null : getTacticalMatchup(STATE.stance, ep.stance).bonus);
   line('focus', L('Fokus lane', 'Focus lane'), STATE.focusRole, ROLES.map((r) => ({ id: r, name: r, desc: gap(r) })), '', null);
   const phases: [PlanCategory, string, string][] = [
     ['early', 'Fase awal', 'Early'],
@@ -203,7 +220,7 @@ function planChoices(m: ActiveMatchState, x: PlanLine): Panel {
     iconName: 'map',
     action: `<button type="button" class="btn-sm" data-action="pm-edit" data-row="">${icon('chevronLeft', 13)} ${L('Semua rencana', 'Whole plan')}</button>`,
     body: `
-    <p class="pm-note">${x.foe ? L(`${club(m.opp.name)} memilih ${x.foe}.`, `${club(m.opp.name)} go for ${x.foe}.`) : x.key === 'focus' ? L('Roam dan Mid lebih sering membantu lane ini.', 'Roam and Mid help this lane more often.') : L('Pilihan mereka belum terbaca.', 'Their choice is unknown.')}</p>
+    <p class="pm-note">${x.foe ? L(`${club(m.opp.name)} memilih ${x.foe}.`, `${club(m.opp.name)} go for ${x.foe}.`) : x.key === 'focus' ? L('Roam dan Mid lebih sering membantu lane ini.', 'Roam and Mid help this lane more often.') : L('Pilihan mereka belum terbaca.', 'We do not know their choice.')}</p>
     <div class="pm-choices">
       ${x.options
         .map(
@@ -218,17 +235,26 @@ function planChoices(m: ActiveMatchState, x: PlanLine): Panel {
   };
 }
 
-function plan(m: ActiveMatchState): Panel {
-  const advice = getStaffAdvice(m);
-  const lines = planLines(m, advice);
+function drilled(key: PlanRow): string {
+  if (key === 'stance' || key === 'focus') return '';
+  const fam = Math.round(STATE.fam[(key === 'turtle' || key === 'lord' ? 'obj' : key) as keyof Familiarity]);
+  return `<span title="${L('Pemahaman tim', 'How well drilled')}" class="num ${fam >= 75 ? 'txt-win' : fam < 50 ? 'txt-warn' : ''}">${fam}%</span>`;
+}
+
+/** `blind`: once a game has been played nobody knows whether they keep their plan, so we show how well ours is drilled. */
+export function plan(m: ActiveMatchState, blind = false): Panel {
+  const advice = blind ? [] : getStaffAdvice(m);
+  const lines = planLines(m, advice, blind);
   const open = lines.find((x) => x.key === editing);
   if (open) return planChoices(m, open);
   return {
     title: L('Rencana main', 'Gameplan'),
     iconName: 'map',
-    action: advice.length
-      ? `<button type="button" class="btn-sm" data-action="match-apply-advice">${icon('check', 13)} ${L(`Pakai ${advice.length} saran staf`, `Use ${advice.length} staff ${advice.length === 1 ? 'tip' : 'tips'}`)}</button>`
-      : `<span class="tag green">${icon('check', 12)} ${L('Staf setuju', 'Staff agree')}</span>`,
+    action: blind
+      ? `<span class="txt-sec">${L('Pemahaman tim', 'How well drilled')}</span>`
+      : advice.length
+        ? `<button type="button" class="btn-sm" data-action="match-apply-advice">${icon('check', 13)} ${L(`Pakai ${advice.length} saran staf`, `Use ${advice.length} staff ${advice.length === 1 ? 'tip' : 'tips'}`)}</button>`
+        : `<span class="tag green">${icon('check', 12)} ${L('Staf setuju', 'Staff agree')}</span>`,
     body: `
     <ul class="pm-plan">
       ${lines
@@ -238,7 +264,7 @@ function plan(m: ActiveMatchState): Panel {
           <button type="button" class="pm-line" data-action="pm-edit" data-row="${x.key}" ${x.why ? `title="${L('Saran staf', 'Staff')}: ${x.tip?.name}, ${x.why}"` : ''}>
             <span class="pm-key">${x.label}</span>
             <span class="pm-our"><b>${x.value}</b>${x.tip ? `<small class="pm-tip">${L('Staf', 'Staff')}: ${x.tip.name}</small>` : ''}</span>
-            <span class="pm-their">${x.foe ? `<span>${L('lawan', 'v')} ${x.foe}</span>${x.bonus === null ? '' : verdict(x.bonus)}` : ''}</span>
+            <span class="pm-their">${blind ? drilled(x.key) : x.foe ? `<span>${L('lawan', 'v')} ${x.foe}</span>${x.bonus === null ? '' : verdict(x.bonus)}` : ''}</span>
             ${icon('chevronRight', 14)}
           </button>
         </li>`
@@ -250,10 +276,10 @@ function plan(m: ActiveMatchState): Panel {
 
 // ===== What to say =====
 
-function reactions(m: ActiveMatchState): string {
+function reactions(list: ActiveMatchState['preTalkReactions']): string {
   return `
     <ul class="pm-reacts">
-      ${m.preTalkReactions
+      ${list
         .map(
           (r) => `
         <li>
@@ -266,14 +292,18 @@ function reactions(m: ActiveMatchState): string {
     </ul>`;
 }
 
-function talk(m: ActiveMatchState): Panel {
-  const one = talkTo === 'ONE' && !m.indivTalkUsed;
+export function talk(m: ActiveMatchState, between = false): Panel {
+  const teamDone = between ? m.interTalkDone : m.preTalkDone;
+  const oneDone = between ? m.interIndivUsed : m.indivTalkUsed;
+  const said = between ? m.interTalkReactions : m.preTalkReactions;
+  const talks = between ? INTER_TALKS[m.uScore > m.oScore ? 'LEADING' : m.uScore < m.oScore ? 'TRAILING' : 'TIED'] : PRE_TALKS;
+  const one = talkTo === 'ONE' && !oneDone;
   const p = STATE.roster[talkSlot] ?? STATE.roster.find(Boolean);
   const slot = p ? STATE.roster.indexOf(p) : 0;
   const tab = (id: 'TEAM' | 'ONE', label: string): string => `<button type="button" class="btn-sm pm-seg ${(one ? 'ONE' : 'TEAM') === id ? 'active' : ''}" data-action="pm-talk-to" data-to="${id}" aria-pressed="${(one ? 'ONE' : 'TEAM') === id}">${label}</button>`;
   const body = one
     ? `
-      <p class="pm-note">${L('Satu pemain saja sebelum laga ini.', 'One player only before this match.')}</p>
+      <p class="pm-note">${L('Hanya satu pemain setiap kali.', 'One player at a time only.')}</p>
       <div class="pm-people">
         ${STATE.roster
           .map((x, i) => (x ? `<button type="button" class="opt-btn pm-person ${i === slot ? 'active' : ''}" data-action="pm-talk-slot" data-slot="${i}" aria-pressed="${i === slot}"><b>${x.baseName}</b><small>Morale <span class="num ${(x.morale ?? 74) < 45 ? 'txt-loss' : ''}">${Math.round(x.morale ?? 74)}</span></small></button>` : ''))
@@ -282,21 +312,21 @@ function talk(m: ActiveMatchState): Panel {
       <div class="pm-choices">
         ${INDIV_TALKS.map((tk) => {
           const note = tk.id === 'CHAL' ? L('Paling membakar, tetapi menjatuhkan pemain yang moralnya rendah.', 'The strongest push, but it crushes a player with low morale.') : tk.id === 'RELAX' ? L('Moralnya naik dan staminanya pulih sedikit.', 'Lifts his morale and gives back a little stamina.') : L('Aman untuk siapa pun.', 'Safe with anybody.');
-          return `<button type="button" class="opt-btn pm-choice" data-action="pm-talk-one" data-talk-id="${tk.id}" data-slot="${slot}"><b>${stripEmoji(L(tk.idName, tk.enName))} ${p?.baseName ?? ''}</b><small>${note}</small></button>`;
+          return `<button type="button" class="opt-btn pm-choice" data-action="pm-talk-one" data-between="${between ? 1 : 0}" data-talk-id="${tk.id}" data-slot="${slot}"><b>${stripEmoji(L(tk.idName, tk.enName))} ${p?.baseName ?? ''}</b><small>${note}</small></button>`;
         }).join('')}
       </div>`
-    : m.preTalkDone
-      ? reactions(m)
+    : teamDone
+      ? reactions(said)
       : `
       <div class="pm-choices">
-        ${PRE_TALKS.map((tk) => `<button type="button" class="opt-btn pm-choice" data-action="pm-talk-team" data-talk-id="${tk.id}"><b>${L(tk.idName, tk.enName)}</b><small>${talkQuote(m, tk)}</small></button>`).join('')}
+        ${talks.map((tk) => `<button type="button" class="opt-btn pm-choice" data-action="pm-talk-team" data-between="${between ? 1 : 0}" data-talk-id="${tk.id}"><b>${L(tk.idName, tk.enName)}</b><small>${talkQuote(m, tk)}</small></button>`).join('')}
       </div>
-      ${m.indivTalkUsed ? reactions(m) : ''}`;
+      ${oneDone ? reactions(said) : ''}`;
   return {
-    title: L('Arahan sebelum laga', 'Team talk'),
+    title: between ? L('Arahan saat jeda', 'Talk in the break') : L('Arahan sebelum laga', 'Team talk'),
     iconName: 'message',
-    action: m.indivTalkUsed
-      ? `<span class="txt-sec">${m.preTalkDone ? L('Perubahan morale', 'Morale change') : L('Opsional', 'Optional')}</span>`
+    action: oneDone
+      ? `<span class="txt-sec">${teamDone ? L('Perubahan morale', 'Morale change') : L('Opsional', 'Optional')}</span>`
       : `<div class="pm-segs" role="group" aria-label="${L('Bicara kepada', 'Talk to')}">${tab('TEAM', L('Satu tim', 'The team'))}${tab('ONE', L('Satu pemain', 'One player'))}</div>`,
     body
   };
@@ -305,14 +335,7 @@ function talk(m: ActiveMatchState): Panel {
 // ===== Page =====
 
 export function renderPreMatch(m: ActiveMatchState): string {
-  if (openFor !== m) {
-    openFor = m;
-    pane = 'LINEUP';
-    swapping = null;
-    editing = null;
-    talkTo = 'TEAM';
-    talkSlot = 0;
-  }
+  resetPanels(m);
   const col = (id: Pane, x: Panel): string => renderTile({ ...x, size: 'full', cls: `pm-col ${pane === id ? 'pm-shown' : ''}` });
   return `
     <div class="pm">
@@ -376,10 +399,10 @@ export function initPrematchBindings(): void {
       requestRender();
       focusOn(`.pm-person[data-slot="${talkSlot}"]`);
     },
-    'pm-talk-team': (el) => deliverPreTalk(el.dataset.talkId!),
+    'pm-talk-team': (el) => (el.dataset.between === '1' ? deliverInterTalk : deliverPreTalk)(el.dataset.talkId!),
     'pm-talk-one': (el) => {
       talkTo = 'TEAM';
-      deliverIndivTalk(Number(el.dataset.slot), el.dataset.talkId!, false);
+      deliverIndivTalk(Number(el.dataset.slot), el.dataset.talkId!, el.dataset.between === '1');
     }
   });
 }

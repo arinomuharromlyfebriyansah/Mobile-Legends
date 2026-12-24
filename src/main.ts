@@ -106,6 +106,7 @@ import { initClubInfoBindings } from './ui/clubInfoView';
 import { initDraftBindings } from './ui/draftView';
 import { confirmRenewContractForm, initFinancesBindings, openRenewContractModal } from './ui/financesView';
 import { initMatchBindings } from './ui/matchView';
+import { initMatchLayout } from './ui/matchLayout';
 import {
   closeDrawer,
   closeModal,
@@ -252,6 +253,7 @@ initPostseasonBindings();
 initKnockoutBindings();
 initDraftBindings();
 initMatchBindings();
+initMatchLayout();
 initTransferBindings();
 initSetupBindings();
 initClubInfoBindings();

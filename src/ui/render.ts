@@ -4,7 +4,7 @@ import { STATE, stopLiveTimer } from '../core/state';
 import { drawWheel } from '../engine/draft';
 import { renderJobMarketScreen } from './boardView';
 import { drawLandOfDawnMinimap } from './components/minimap2d';
-import { renderMatch, revealPausePrompt } from './matchView';
+import { renderMatch } from './matchView';
 import { closeDrawer } from './modals';
 import { renderSummary } from './postseason';
 import { renderSeason } from './seasonHub';
@@ -106,7 +106,6 @@ function renderScreen(): void {
     if (STATE.match?.phase === 'LIVE') {
       const cvs = document.getElementById('liveMinimapCanvas') as HTMLCanvasElement | null;
       if (cvs) drawLandOfDawnMinimap(cvs, STATE.match);
-      revealPausePrompt();
     }
   } else if (STATE.screen === 'SUMMARY') app.innerHTML = renderSummary();
   else if (STATE.screen === 'JOB_MARKET') app.innerHTML = renderJobMarketScreen();
