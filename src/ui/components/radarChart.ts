@@ -5,10 +5,11 @@ import { ATTR_META } from '../../engine/ovr';
  * Renders a crisp 6-axis SVG Radar Chart styled for Rule 04 Tactical Matte Esports Pro
  * (MEC, MAC, TF, HPL, CLU, CON) using design system CSS tokens only.
  */
-export function renderRadarChart(attrs: PlayerAttributes, size = 228, compare?: PlayerAttributes): string {
+/** `values`: write the number under every label. Leave them out where a list beside the chart has them. */
+export function renderRadarChart(attrs: PlayerAttributes, size = 228, compare?: PlayerAttributes, values = true): string {
   const cx = size / 2;
   const cy = size / 2;
-  const maxR = size * 0.34;
+  const maxR = size * (values ? 0.34 : 0.38);
   const n = ATTR_META.length;
 
   const pointAt = (idx: number, radius: number): [number, number] => {
@@ -42,12 +43,12 @@ export function renderRadarChart(attrs: PlayerAttributes, size = 228, compare?: 
   );
 
   const labels = ATTR_META.map((m, i) => {
-    const [lx, ly] = pointAt(i, maxR + 22);
+    const [lx, ly] = pointAt(i, maxR + (values ? 22 : 16));
     const val = Math.round(attrs[m.key]);
     const color = val >= 89 ? 'var(--rating-5)' : val >= 82 ? 'var(--rating-4)' : val >= 75 ? 'var(--rating-3)' : val >= 65 ? 'var(--rating-2)' : 'var(--rating-1)';
     return `
-      <text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}" text-anchor="middle" fill="var(--text-muted)" font-size="12" font-weight="700" letter-spacing="0.04em">${m.short}</text>
-      <text x="${lx.toFixed(1)}" y="${(ly + 12).toFixed(1)}" text-anchor="middle" fill="${color}" font-size="13" font-weight="700" font-family="var(--font-mono)">${val}</text>
+      <text x="${lx.toFixed(1)}" y="${(ly + (values ? -2 : 4)).toFixed(1)}" text-anchor="middle" fill="var(--text-muted)" font-size="12" font-weight="700" letter-spacing="0.04em">${m.short}</text>
+      ${values ? `<text x="${lx.toFixed(1)}" y="${(ly + 12).toFixed(1)}" text-anchor="middle" fill="${color}" font-size="13" font-weight="700" font-family="var(--font-mono)">${val}</text>` : ''}
     `;
   });
 

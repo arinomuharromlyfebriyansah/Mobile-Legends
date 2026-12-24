@@ -63,11 +63,18 @@ const signed = (v: number, digits = 1): string => {
   return r === 0 ? '0' : `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(digits)}`;
 };
 const tone = (v: number): string => (v > 0.04 ? 'txt-win' : v < -0.04 ? 'txt-loss' : 'txt-muted');
+/** One subject inside a zone. The note is a tooltip on a computer and a line of text on a phone. */
 const section = (title: string, body: string, cls = '', note = ''): string => `
   <section class="pf-block ${cls}">
-    <h3 class="pf-title" ${note ? `title="${note}"` : ''}>${title}</h3>
+    <h4 class="pf-title">${title}${note ? `<span class="pf-info" role="img" title="${note}" aria-label="${note}">${icon('info', 13)}</span>` : ''}</h4>
     ${note ? `<p class="pf-note pf-help">${note}</p>` : ''}
     ${body}
+  </section>`;
+/** A group of subjects under one heading, in one or two columns. */
+const zone = (cls: string, title: string, cols: string[]): string => `
+  <section class="pf-zone ${cls}" aria-label="${title}">
+    <h3 class="pf-zone-title">${title}</h3>
+    <div class="pf-cols">${cols.map((c) => `<div class="pf-col">${c}</div>`).join('')}</div>
   </section>`;
 const row = (label: string, value: string): string => `<div class="kv-row"><span class="kv-lbl">${label}</span><span class="kv-val">${value}</span></div>`;
 
@@ -160,7 +167,7 @@ function attributeRows(s: Seen, avg: Record<AttrKey, number> | null): string {
         const d = avg ? v - Math.round(avg[m.key]) : 0;
         return `
           <li title="${L(...ATTR_EFFECT[m.key])}">
-            <span class="pf-attr-name">${L(m.idName, m.enName)}${key.has(m.key) ? `<span class="pf-key">${L('Kunci', 'Key')}</span>` : ''}</span>
+            <span class="pf-attr-name">${L(m.idName, m.enName)}${key.has(m.key) ? `<span class="pf-key" title="${L(`Termasuk tiga atribut terpenting untuk ${s.p.role}`, `One of the three that matter most for a ${s.p.role}`)}">${L('kunci', 'key')}</span>` : ''}</span>
             <span class="pf-attr-val">${s.own ? ratingValue(v) : scoutRangeValue(s.view.attrs[m.key], s.view.knowledge)}</span>
             <span class="pf-attr-diff num ${tone(d)}">${avg ? signed(d, 0) : ''}</span>
             <span class="pf-attr-text">${L(...ATTR_EFFECT[m.key])}</span>
@@ -169,16 +176,8 @@ function attributeRows(s: Seen, avg: Record<AttrKey, number> | null): string {
     </ul>`;
 }
 
-function findings(title: string, list: Finding[], good: boolean): string {
-  return `
-    <div class="pf-find">
-      <h4 class="pf-find-title ${good ? 'txt-win' : 'txt-loss'}">${title}</h4>
-      ${
-        list.length
-          ? `<ul>${list.map((f) => `<li>${icon(good ? 'check' : 'alert', 14)}<span>${f.text}</span></li>`).join('')}</ul>`
-          : `<p class="pf-note">${good ? L('Belum ada yang menonjol.', 'Nothing stands out yet.') : L('Tidak ada catatan khusus.', 'Nothing to note.')}</p>`
-      }
-    </div>`;
+function findings(list: Finding[], good: boolean): string {
+  return list.map((f) => `<li class="${good ? 'pf-good' : 'pf-bad'}">${icon(good ? 'check' : 'alert', 14)}<span>${f.text}</span></li>`).join('');
 }
 
 /** Last five ratings around 6.5, the level of an ordinary game. */
@@ -199,33 +198,36 @@ function formChart(p: Player): string {
 
 function seasonBlock(p: Player): string {
   const r = p.seasonRatings ?? [];
-  const avg = r.length ? r.reduce((a, b) => a + b, 0) / r.length : null;
   if (!r.length) return `<p class="pf-note">${L('Belum bermain musim ini.', 'Has not played this season.')}</p>`;
+  const avg = r.reduce((a, b) => a + b, 0) / r.length;
+  const cell = (label: string, v: string): string => `<div><b class="num">${v}</b><span>${label}</span></div>`;
   return `
     <div class="pf-season">
       ${formChart(p)}
-      <div class="kv-list">
-        ${row('Game', `<span class="num">${Math.max(p.gamesPlayed ?? 0, r.length)}</span>`)}
-        ${row(L('Rata-rata', 'Average'), avg === null ? '–' : `<span class="num">${avg.toFixed(2)}</span>`)}
-        ${row(L('Tertinggi', 'Best'), `<span class="num">${Math.max(...r).toFixed(1)}</span>`)}
-      </div>
+      <div class="pf-season-nums">${cell('Game', `${Math.max(p.gamesPlayed ?? 0, r.length)}`)}${cell(L('Rata-rata', 'Average'), avg.toFixed(2))}${cell(L('Tertinggi', 'Best'), Math.max(...r).toFixed(1))}</div>
     </div>`;
 }
 
-function overviewBlocks(s: Seen): string {
+/** What he can do: attributes beside their shape, and what the staff make of them. */
+function skillZone(s: Seen): string {
   const cmp = laneComparison(s.p);
-  const verdict = assess(s.p, s.slot);
-  return `
-    ${section(L('Atribut', 'Attributes'), attributeRows(s, cmp?.avg ?? null), '', cmp ? L(`Angka kecil adalah selisih dengan rata-rata ${s.p.role} di MPL ID.`, `Small numbers compare him with the average ${s.p.role} in MPL ID.`) : '')}
-    <section class="pf-block pf-radar">
-      ${renderRadarChart(knownAttrs(s.p), 230, cmp?.avg)}
-      ${cmp ? `<p class="pf-legend"><span class="pf-line-him">${s.p.baseName}</span><span class="pf-line-avg">${L(`Rata-rata ${s.p.role}`, `Average ${s.p.role}`)}</span></p>` : ''}
-    </section>
-    ${section(
-      s.own ? L('Penilaian asisten', "Assistant's verdict") : L('Penilaian scout', "Scout's verdict"),
-      `${findings(L('Kelebihan', 'Strengths'), verdict.good, true)}${findings(L('Yang perlu diperhatikan', 'To watch'), verdict.bad, false)}`
-    )}
-    ${section(L('Performa musim ini', 'This season'), seasonBlock(s.p))}`;
+  const verdict = assess(s.p, s.slot, !s.persona);
+  const list = findings(verdict.good, true) + findings(verdict.bad, false);
+  return zone('pf-z-skill', L('Kemampuan', 'Ability'), [
+    section(
+      L('Atribut', 'Attributes'),
+      `<div class="pf-skill">
+        <div class="pf-radar">
+          ${renderRadarChart(knownAttrs(s.p), 200, cmp?.avg, false)}
+          ${cmp ? `<p class="pf-legend"><span class="pf-line-him">${s.p.baseName}</span><span class="pf-line-avg">${L(`Rata-rata ${s.p.role}`, `Average ${s.p.role}`)}</span></p>` : ''}
+        </div>
+        ${attributeRows(s, cmp?.avg ?? null)}
+      </div>`,
+      '',
+      cmp ? L(`Angka kecil adalah selisih dengan rata-rata ${s.p.role} di MPL ID.`, `Small numbers compare him with the average ${s.p.role} in MPL ID.`) : ''
+    ) +
+      section(s.own ? L('Penilaian asisten', "Assistant's verdict") : L('Penilaian scout', "Scout's verdict"), list ? `<ul class="pf-find">${list}</ul>` : `<p class="pf-note">${L('Belum ada yang menonjol.', 'Nothing stands out yet.')}</p>`)
+  ]);
 }
 
 // ===== IN MATCHES =====
@@ -254,17 +256,15 @@ function strengthTable(s: Seen): string {
     OFF_ROLE: slot !== null ? ROLES[slot] : ''
   };
   const shown = st.parts.filter((x) => x.id === 'BASE' || x.id === 'STAMINA' || x.id === 'MORALE' || x.id === 'SHARPNESS' || Math.abs(x.value) >= 0.05);
-  const w = (v: number): string => Math.min(50, Math.abs(v) * 7).toFixed(1);
   return `
     <div class="pf-ladder">
       ${shown
         .map((x) =>
           x.id === 'BASE'
-            ? `<div class="pf-step"><span>${L(...PART_NAMES.BASE)}</span><span></span><span></span><span class="num pf-step-val">${x.value.toFixed(1)}</span></div>`
+            ? `<div class="pf-step"><span>${L(...PART_NAMES.BASE)}</span><span></span><span class="num pf-step-val">${x.value.toFixed(1)}</span></div>`
             : `<div class="pf-step">
                 <span>${L(...PART_NAMES[x.id])}</span>
                 <span class="txt-sec num">${now[x.id] ?? ''}</span>
-                <svg class="pf-step-bar" width="100%" height="10" aria-hidden="true"><line x1="50%" x2="50%" y1="0" y2="10" class="pf-axis" /><rect x="${x.value < 0 ? 50 - Number(w(x.value)) : 50}%" y="2" width="${w(x.value)}%" height="6" class="${x.value < 0 ? 'pf-bar-bad' : 'pf-bar-good'}" /></svg>
                 <span class="num pf-step-val ${tone(x.value)}">${signed(x.value)}</span>
               </div>`
         )
@@ -280,10 +280,10 @@ const PHASES: [GamePhase, string, string][] = [
 ];
 
 function phaseChart(shape: Record<GamePhase, number>): string {
-  const mid = 52;
-  const h = (v: number): number => Math.min(32, Math.max(2, Math.abs(v) * 11));
+  const mid = 50;
+  const h = (v: number): number => Math.min(26, Math.max(2, Math.abs(v) * 11));
   return `
-    <svg class="pf-phase" viewBox="0 0 300 124" role="img" aria-label="${PHASES.map(([k, id, en]) => `${L(id, en)} ${signed(shape[k])}`).join(', ')}">
+    <svg class="pf-phase" viewBox="0 2 300 106" role="img" aria-label="${PHASES.map(([k, id, en]) => `${L(id, en)} ${signed(shape[k])}`).join(', ')}">
       <line x1="0" x2="300" y1="${mid}" y2="${mid}" class="pf-axis" />
       ${PHASES.map(([k, id, en], i) => {
         const v = shape[k];
@@ -291,7 +291,7 @@ function phaseChart(shape: Record<GamePhase, number>): string {
         return `
           <rect x="${x}" y="${v >= 0 ? mid - h(v) : mid}" width="56" height="${h(v)}" rx="2" class="${v >= 0 ? 'pf-bar-good' : 'pf-bar-bad'}" />
           <text x="${x + 28}" y="${v >= 0 ? mid - h(v) - 6 : mid + h(v) + 15}" text-anchor="middle" class="pf-svg-num">${signed(v)}</text>
-          <text x="${x + 28}" y="120" text-anchor="middle" class="pf-svg-lbl">${L(id, en)}</text>`;
+          <text x="${x + 28}" y="104" text-anchor="middle" class="pf-svg-lbl">${L(id, en)}</text>`;
       }).join('')}
     </svg>`;
 }
@@ -311,27 +311,33 @@ function rangeChart(level: number, sd: number): string {
     </svg>`;
 }
 
-function pressureBlock(s: Seen): string {
-  if (!s.persona) return `<p class="pf-note">${L('Belum diketahui. Pengetahuan scout perlu mencapai 60%.', 'Not known yet. Scout knowledge must reach 60%.')}</p>`;
-  const u = pressureUse(s.p, s.slot);
-  const pts = (v: number): string => `<span class="num ${tone(v)}">${signed(v)}</span>`;
-  return `
-    <p class="pf-note pf-help">${L('Bergantung pada kepribadiannya. Angkanya ditambahkan ke kekuatannya selama situasi itu berlangsung.', 'Depends on his personality. Added to his strength while the situation lasts.')}</p>
-    <div class="kv-list">
-      ${row(L('Saat tim tertinggal', 'When the team is behind'), pts(u.behind))}
-      ${row(L('Playoff dan game penentu', 'Playoffs and deciders'), pts(u.big))}
-    </div>
-    ${u.leader ? `<p class="pf-note pf-focus-note">${L(`${u.leader} menenangkannya, sehingga penurunannya tinggal separuh.`, `${u.leader} steadies him, so he loses only half as much.`)}</p>` : ''}
-    ${ensurePersonality(s.p) === 'LEADER' ? `<p class="pf-note pf-focus-note">${L('Selama dia bermain, penurunan rekan-rekannya tinggal separuh.', 'While he plays, his teammates lose only half as much.')}</p>` : ''}`;
+/** Duels and nerves: four numbers that say when he gains and when he drops. */
+function mateNote(s: Seen): string {
+  const u = s.persona ? pressureUse(s.p, s.slot) : null;
+  if (u?.leader) return ` ${L(`${u.leader} menenangkannya, sehingga penurunannya tinggal separuh.`, `${u.leader} steadies him, so he loses only half as much.`)}`;
+  return s.persona && ensurePersonality(s.p) === 'LEADER' ? ` ${L('Selama dia bermain, penurunan rekan-rekannya tinggal separuh.', 'While he plays, his teammates lose only half as much.')}` : '';
 }
 
-function matchBlocks(s: Seen): string {
+function edgeRows(s: Seen): string {
+  const duel = duelProfile(knownAttrs(s.p));
+  const pct = (v: number): string => `${signed((v - 1) * 100, 0)}%`;
+  const pts = (v: number): string => `<span class="num ${tone(v)}">${signed(v)}</span>`;
+  const u = s.persona ? pressureUse(s.p, s.slot) : null;
+  const unknown = `<span class="txt-muted">${L('Belum diketahui', 'Not known')}</span>`;
+  return `
+    <div class="kv-list">
+      ${row(L('Peluang kill', 'Landing kills'), `<span class="num ${tone(duel.kill - 1)}">${pct(duel.kill)}</span>`)}
+      ${row(L('Peluang tertangkap', 'Getting caught'), `<span class="num ${tone(1 - duel.death)}">${pct(duel.death)}</span>`)}
+      ${row(L('Saat tim tertinggal', 'When behind'), u ? pts(u.behind) : unknown)}
+      ${row(L('Playoff dan penentuan', 'Playoffs, deciders'), u ? pts(u.big) : unknown)}
+    </div>`;
+}
+
+function matchZone(s: Seen): string {
   const { p, slot, own } = s;
   const attrs = knownAttrs(p);
   const shape = phaseShape(attrs, p.role);
   const best = PHASES.reduce((a, b) => (shape[b[0]] > shape[a[0]] ? b : a));
-  const duel = duelProfile(attrs);
-  const pct = (v: number): string => `${signed((v - 1) * 100, 0)}%`;
   const draft = draftUse(p);
   const sd = formSd(attrs.consistency);
   const level = own && slot !== null ? strengthToday(p, slot).total : calcRoleOvr(attrs, p.role);
@@ -339,52 +345,19 @@ function matchBlocks(s: Seen): string {
   const steady = sd <= 2 ? L('Sangat stabil', 'Very steady') : sd <= 2.9 ? L('Cukup stabil', 'Fairly steady') : L('Naik turun', 'Up and down');
   const clutchWord = attrs.clutch >= 85 ? L('Tenang', 'Calm') : attrs.clutch >= 76 ? L('Biasa saja', 'Neutral') : L('Mudah goyah', 'Shaky');
 
-  return `
-    ${own ? '' : `<p class="pf-block pf-warn">${L(`Dihitung dari perkiraan scout (pengetahuan ${s.view.knowledge}%).`, `Based on scout estimates (${s.view.knowledge}% knowledge).`)}</p>`}
-      ${own ? section(L('Kekuatan hari ini', 'Strength today'), strengthTable(s)) : ''}
-      ${section(L('Fase terkuat', 'Strongest phase'), phaseChart(shape), '', L(`Paling berpengaruh di ${best[1].toLowerCase()} game. Angkanya dibandingkan dengan OVR-nya sendiri.`, `Most influential in the ${best[2].toLowerCase()} game. Compared with his own OVR.`))}
-      ${section(
+
+  const left = [
+    own ? section(L('Kekuatan hari ini', 'Strength today'), strengthTable(s), '', L('Yang menambah dan mengurangi kekuatannya di laga berikutnya.', 'What adds to and takes from his strength in the next match.')) : '',
+    section(L('Fase terkuat', 'Strongest phase'), phaseChart(shape), '', L(`Paling berpengaruh di ${best[1].toLowerCase()} game. Angkanya dibandingkan dengan OVR-nya sendiri.`, `Most influential in the ${best[2].toLowerCase()} game. Compared with his own OVR.`)),
+    section(
         L('Kestabilan', 'Steadiness'),
         `${rangeChart(level, sd)}<div class="kv-list">${row(L('Antar game', 'Game to game'), steady)}${row(L('Game penentu', 'In deciders'), clutchWord)}</div>`,
         '',
         L('Dua dari tiga game, permainannya berada dalam rentang ini.', 'Two games out of three, his level falls in this range.')
-      )}
-      ${section(
-        L('Duel', 'Duels'),
-        `<div class="kv-list">
-          ${row(L('Peluang kill', 'Landing kills'), `<span class="num ${tone(duel.kill - 1)}">${pct(duel.kill)}</span>`)}
-          ${row(L('Peluang tertangkap', 'Getting caught'), `<span class="num ${tone(1 - duel.death)}">${pct(duel.death)}</span>`)}
-        </div>`,
-        '',
-        L(`Dibandingkan ${p.role} dengan atribut 80.`, `Against a ${p.role} rated 80 in the attributes that matter.`)
-      )}
-    ${section(L('Di bawah tekanan', 'Under pressure'), pressureBlock(s))}
-    ${section(
-      L('Hero saat draft', 'Heroes in the draft'),
-      `${
-        draft.signatures.length
-          ? `<ul class="pf-heroes">${draft.signatures.map((h) => `<li>${heroImage(h.name, 32)}<span>${h.name}</span>${h.meta ? `<span class="pf-meta ${h.meta === 'S' ? 'txt-win' : 'txt-muted'}">Tier ${h.meta}</span>` : ''}</li>`).join('')}</ul>`
-          : `<p class="pf-note">${L('Belum punya hero andalan. Latihan hero pool bisa menambahnya.', 'No signature hero yet. Hero pool training can add one.')}</p>`
-      }
-      <div class="kv-list">
-        ${row(L('Hero andalan', 'Signature hero'), `<span class="num txt-win">${signed(draft.signaturePts)}</span> ${L('nilai draft', 'draft points')}`)}
-        ${row(L('Hero lain', 'Another hero'), `<span class="num ${tone(draft.otherPts)}">${signed(draft.otherPts)}</span> ${L('nilai draft', 'draft points')}`)}
-      </div>`
-    )}
-      ${section(
-        L('Instruksi yang cocok', 'Suited instructions'),
-        `<ul class="pf-uses">${uses
-          .map(
-            (u) => `
-          <li>
-            <span class="pf-use-name">${instructionName(u.def)} ${u.active ? `<span class="pf-key">${L('Dipakai', 'In use')}</span>` : ''}</span>
-            <span class="${u.fit >= 1 ? 'txt-win' : u.fit <= -1 ? 'txt-loss' : 'txt-sec'}">${u.fit >= 1 ? L('Cocok', 'Suits him') : u.fit <= -1 ? L('Kurang cocok', 'Poor fit') : L('Cukup', 'Fair')}</span>
-            <span class="pf-attr-text">${instructionDesc(u.def)}</span>
-          </li>`
-          )
-          .join('')}</ul>`
-      )}
-      ${section(
+      )
+  ];
+  const right = [
+    section(
         L('Posisi', 'Positions'),
         `<ul class="pf-roles">${ROLES.map((r) => {
           const pen = offRolePenalty(p, r);
@@ -392,7 +365,35 @@ function matchBlocks(s: Seen): string {
         }).join('')}</ul>`,
         '',
         L('Angka merah dikurangi dari kekuatannya bila dipasang di sana.', 'The number is taken off his strength when he plays there.')
-      )}`;
+      ),
+    section(
+        L('Instruksi', 'Instructions'),
+        `<ul class="pf-uses">${uses
+          .map(
+            (u) => `
+          <li title="${instructionDesc(u.def)}">
+            <span class="pf-use-name">${instructionName(u.def)} ${u.active ? `<span class="pf-key">${L('dipakai', 'in use')}</span>` : ''}</span>
+            <span class="${u.fit >= 1 ? 'txt-win' : u.fit <= -1 ? 'txt-loss' : 'txt-sec'}">${u.fit >= 1 ? L('Cocok', 'Suits him') : u.fit <= -1 ? L('Kurang cocok', 'Poor fit') : L('Cukup', 'Fair')}</span>
+            <span class="pf-attr-text">${instructionDesc(u.def)}</span>
+          </li>`
+          )
+          .join('')}</ul>`
+      ),
+    section(
+      L('Hero andalan', 'Signature heroes'),
+      `${
+        draft.signatures.length
+          ? `<ul class="pf-heroes">${draft.signatures.map((h) => `<li>${heroImage(h.name, 32)}<span>${h.name}</span>${h.meta ? `<span class="pf-meta ${h.meta === 'S' ? 'txt-win' : 'txt-muted'}" title="${L(`Tier ${h.meta} di patch ini`, `Tier ${h.meta} this patch`)}">${h.meta}</span>` : ''}</li>`).join('')}</ul>`
+          : `<p class="pf-note">${L('Belum punya hero andalan. Latihan hero pool bisa menambahnya.', 'No signature hero yet. Hero pool training can add one.')}</p>`
+      }
+      <div class="kv-list">
+        ${row(L('Nilai andalan / lain', 'Signature / other'), `<span class="num"><span class="txt-win">${signed(draft.signaturePts)}</span> / <span class="${tone(draft.otherPts)}">${signed(draft.otherPts)}</span></span>`)}
+      </div>`
+    )
+  ];
+  // Without the strength table the left column has the room
+  (own ? right : left).push(section(L('Duel dan tekanan', 'Duels and pressure'), edgeRows(s), '', L(`Duel dibandingkan ${p.role} dengan atribut 80. Tekanan bergantung pada kepribadiannya.`, `Duels against a ${p.role} rated 80. Pressure depends on his personality.`) + mateNote(s)));
+  return zone('pf-z-match', L('Di pertandingan', 'In matches'), [left.join(''), right.join('')]);
 }
 
 // ===== BETWEEN MATCHES =====
@@ -414,6 +415,7 @@ function growthBlock(p: Player): string {
     <p class="pf-headline"><span class="num">${signed(g.perSeason)}</span> ${L('OVR per musim', 'OVR a season')}</p>
     <ul class="pf-factors">
       ${g.factors
+        .filter((f) => f.mood !== 'even')
         .map(
           (f) => `
         <li title="${f.note.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}">
@@ -433,7 +435,7 @@ function focusBlock(p: Player, slot: number): string {
     <select class="form-input pf-focus" data-pf-focus="${slot}" aria-label="${L('Fokus latihan individu', 'Individual training focus')}">
       ${INDIV_FOCUSES.map((f) => `<option value="${f.id}" ${active === f.id ? 'selected' : ''}>${stripEmoji(L(f.idName, f.enName))}</option>`).join('')}
     </select>
-    <p class="pf-note pf-focus-note">${L(...FOCUS_EFFECT[active])}</p>`;
+    ${active === 'NONE' ? '' : `<p class="pf-note pf-focus-note">${L(...FOCUS_EFFECT[active])}</p>`}`;
 }
 
 function fitnessBlock(p: Player): string {
@@ -482,30 +484,31 @@ const tenth = (v: number | undefined, good: boolean): string => {
   return `<span class="${n >= 9 ? (good ? 'txt-win' : 'txt-warn') : ''}">${word}</span>`;
 };
 
-function clubBlocks(s: Seen): string {
+function clubZone(s: Seen): string {
   const { p, slot, own } = s;
   const persona = ensurePersonality(p);
   const rapport = getRapport(p);
   const info = PERSONALITY_INFO[persona];
   const scoutFirst = `<p class="pf-note">${L('Belum diketahui. Pengetahuan scout perlu mencapai 60%.', 'Not known yet. Scout knowledge must reach 60%.')}</p>`;
   const personality = s.persona
-    ? `<p class="pf-headline">${L(info.id, info.en)}</p>
-       <ul class="pf-notes">${TRAIT_NOTES[persona].map((n) => `<li class="${n.good ? 'txt-win' : 'txt-loss'}">${icon(n.good ? 'check' : 'alert', 14)}<span>${L(n.id, n.en)}</span></li>`).join('')}</ul>
+    ? `<ul class="pf-find">${TRAIT_NOTES[persona].map((n) => `<li class="${n.good ? 'pf-good' : 'pf-bad'}">${icon(n.good ? 'check' : 'alert', 14)}<span>${L(n.id, n.en)}</span></li>`).join('')}</ul>
        <div class="kv-list">
          ${row(L('Ambisi', 'Ambition'), tenth(p.ambition, false))}
          ${row(L('Loyalitas', 'Loyalty'), tenth(p.loyalty, true))}
-         ${own ? row(L('Hubungan denganmu', 'Relationship with you'), `<span class="${rapport >= 65 ? 'txt-win' : rapport < 40 ? 'txt-loss' : ''}">${rapport >= 80 ? L('Sangat dekat', 'Very close') : rapport >= 65 ? L('Baik', 'Good') : rapport >= 40 ? L('Biasa', 'Neutral') : L('Renggang', 'Strained')} <span class="num">(${Math.round(rapport)})</span></span>`) : ''}
+         ${own ? row(L('Hubungan', 'With you'), `<span class="${rapport >= 65 ? 'txt-win' : rapport < 40 ? 'txt-loss' : ''}">${rapport >= 80 ? L('Sangat dekat', 'Very close') : rapport >= 65 ? L('Baik', 'Good') : rapport >= 40 ? L('Biasa', 'Neutral') : L('Renggang', 'Strained')} <span class="num">(${Math.round(rapport)})</span></span>`) : ''}
        </div>`
     : scoutFirst;
-  const body = row(L('Ketahanan tubuh', 'Durability'), L(...BODY_TEXT[durabilityLevel(p)]));
-  if (!own) return section(L('Kepribadian', 'Personality'), personality) + (s.persona && STATE.config.gameType === 'CAREER_S18' ? section(L('Kebugaran', 'Fitness'), `<div class="kv-list">${body}</div>`) + settlingBlock(p, false) : '') + section(L('Perkembangan', 'Development'), `<p class="pf-note">${L('Perkembangannya bergantung pada klub yang memilikinya. Perkiraan muncul setelah dia bergabung.', 'His growth depends on the club that owns him. A forecast appears once he joins.')}</p>`);
-  return `
-    ${section(L('Perkembangan', 'Development'), growthBlock(p))}
-    ${section(L('Kepribadian', 'Personality'), personality)}
-    ${slot !== null ? settlingBlock(p, true) : ''}
-    ${slot !== null ? section(L('Kebugaran', 'Fitness'), fitnessBlock(p)) : ''}
-    ${slot !== null ? section(L('Fokus latihan', 'Training focus'), focusBlock(p, slot)) : ''}
-    ${slot !== null && futureStatus(p) ? section(L('Masa depan', 'His future'), futureStatus(p)) : ''}`;
+  const nature = section(s.persona ? L(`Kepribadian: ${info.id}`, `Personality: ${info.en}`) : L('Kepribadian', 'Personality'), personality);
+  const left = own
+    ? section(L('Perkembangan', 'Development'), growthBlock(p), '', L('Yang mempercepat dan memperlambat hasil latihannya. Hal lain sedang normal.', 'What speeds up and slows down his training. Everything else is normal.')) + nature
+    : nature + section(L('Perkembangan', 'Development'), `<p class="pf-note">${L('Perkembangannya bergantung pada klub yang memilikinya. Perkiraan muncul setelah dia bergabung.', 'His growth depends on the club that owns him. A forecast appears once he joins.')}</p>`);
+  const right = [
+    contractBlock(s),
+    own && slot !== null ? section(L('Kebugaran', 'Fitness'), fitnessBlock(p)) : '',
+    !own && s.persona && STATE.config.gameType === 'CAREER_S18' ? section(L('Kebugaran', 'Fitness'), `<div class="kv-list">${row(L('Ketahanan tubuh', 'Durability'), L(...BODY_TEXT[durabilityLevel(p)]))}</div>`) + settlingBlock(p, false) : '',
+    own && slot !== null ? section(L('Fokus latihan', 'Training focus'), focusBlock(p, slot)) + settlingBlock(p, true) : ''
+  ];
+  return zone('pf-z-club', L('Di luar pertandingan', 'Between matches'), [left, right.join('')]);
 }
 
 // ===== CONTRACT =====
@@ -514,20 +517,20 @@ function contractBlock(s: Seen): string {
   const { p, slot } = s;
   const c = p.contract;
   const mine = slot !== null;
-  return `
-      ${section(
+  return section(
         L('Kontrak dan nilai', 'Contract and value'),
         `<div class="kv-list">
           ${row(L('Gaji', 'Wage'), `<span class="num">${fmtJt(c ? c.wageMonthlyIDR / 1_000_000 : (p.salary ?? 50))}</span>/${L('bulan', 'month')}`)}
           ${row(L('Sisa kontrak', 'Contract left'), c ? contractLeft(c.seasonsLeft) : `S${p.contractEnd ?? 19}`)}
-          ${mine ? row(L('Peran yang dijanjikan', 'Promised role'), squadRoleName(c?.squadRole, slot)) : ''}
+          ${mine ? row(L('Peran', 'Role'), squadRoleName(c?.squadRole, slot)) : ''}
           ${c ? row(L('Klausul pelepasan', 'Release clause'), `<span class="num">${fmtJt(c.releaseClauseIDR / 1_000_000)}</span>`) : ''}
-          ${mine && c && !c.isLoan ? row(promisedWageJt(p) === null ? L('Permintaan gaji baru', 'New wage demand') : L('Gaji yang kamu janjikan', 'Wage you promised'), `<span class="num">${promisedWageJt(p) === null ? L('sekitar', 'about') : 'min.'} ${fmtJt(renewalAskJt(p))}</span>/${L('bulan', 'month')}`) : ''}
+          ${mine && c && !c.isLoan ? row(promisedWageJt(p) === null ? L('Minta gaji', 'Asks for') : L('Kamu janjikan', 'You promised'), `<span class="num">${promisedWageJt(p) === null ? '±' : 'min.'} ${fmtJt(renewalAskJt(p))}</span>/${L('bulan', 'month')}`) : ''}
           ${c?.isLoan ? row(L('Status', 'Status'), L('Pinjaman', 'On loan')) : ''}
           ${row(L('Nilai pasar', 'Market value'), `<span class="num">${s.own || s.view.known ? fmtJt(calcMarketValueJt(p)) : `${L('sekitar', 'about')} ${fmtJt(calcMarketValueJt(p))}`}</span>`)}
           ${mine && p.transferListed && p.askJt ? row(L('Harga yang kamu minta', 'Your asking price'), `<span class="num">${fmtJt(p.askJt)}</span>`) : ''}
-        </div>`
-      )}`;
+        </div>
+        ${mine ? futureStatus(p) : ''}`
+  );
 }
 
 // ===== SEASON BY SEASON =====
@@ -547,7 +550,8 @@ function seasonHistory(p: Player): string {
   ];
   return `
     <section class="pf-history">
-      <h3 class="pf-title">${L('Statistik tiap musim', 'Season by season')} <small>${L('Musim reguler MPL ID', 'MPL ID regular season')}</small></h3>
+      <div class="pf-now"><h3 class="pf-zone-title">${L('Performa musim ini', 'This season')}</h3>${seasonBlock(p)}</div>
+      <div class="pf-past"><h3 class="pf-zone-title">${L('Statistik tiap musim', 'Season by season')} <small>${L('Musim reguler MPL ID', 'MPL ID regular season')}</small></h3>
       ${
         rows.length
           ? `<div class="pf-history-scroll" tabindex="0" role="region" aria-label="${L('Statistik tiap musim', 'Season by season')}">
@@ -565,7 +569,7 @@ function seasonHistory(p: Player): string {
               </table>
             </div>`
           : `<p class="pf-note">${L('Belum ada laga MPL ID yang tercatat untuknya. Statistik terisi sejak laga musim reguler pertamanya.', 'No MPL ID match recorded for him yet. The table fills from his first regular season match.')}</p>`
-      }
+      }</div>
     </section>`;
 }
 
@@ -606,7 +610,7 @@ export function renderPlayerProfile(p: Player, slot: number | null): string {
     ${header(s, actions(p, slot))}
     ${scoutBar(s)}
     <div class="drawer-body">
-      <div class="pf-flow">${overviewBlocks(s)}${matchBlocks(s)}${clubBlocks(s)}${contractBlock(s)}</div>
+      <div class="pf-zones">${skillZone(s)}${matchZone(s)}${clubZone(s)}</div>
       ${seasonHistory(p)}
     </div>`;
 }
@@ -614,24 +618,16 @@ export function renderPlayerProfile(p: Player, slot: number | null): string {
 /** Narrower than this the profile is an ordinary scrolling page. */
 const ONE_SCREEN_MIN = 1100;
 
-/**
- * Find the widest columns with which the whole profile fits on the screen. First with every explanation;
- * if that does not fit, explanations move into tooltips.
- */
+/** From airy to tight: the most comfortable spacing with which everything fits on the screen. */
 export function fitProfile(drawer: HTMLElement): void {
   const body = drawer.querySelector<HTMLElement>('.drawer-body');
-  const flow = drawer.querySelector<HTMLElement>('.pf-flow');
-  if (!body || !flow) return;
-  const set = (cols: number, dense: boolean): boolean => {
-    flow.style.columnCount = cols ? String(cols) : '';
-    drawer.classList.toggle('pf-dense', dense);
-    return body.scrollHeight <= body.clientHeight + 1 && flow.scrollWidth <= flow.clientWidth + 1;
-  };
-  const w = body.clientWidth;
-  if (w < ONE_SCREEN_MIN) {
-    set(0, false);
+  if (!body) return;
+  if (body.clientWidth < ONE_SCREEN_MIN) {
+    delete drawer.dataset.fit;
     return;
   }
-  for (let n = 3; n <= Math.floor(w / 290); n++) if (set(n, false)) return;
-  for (let n = 4; n <= Math.floor(w / 208); n++) if (set(n, true)) return;
+  for (const level of ['4', '3', '2', '1']) {
+    drawer.dataset.fit = level;
+    if (body.scrollHeight <= body.clientHeight + 1) return;
+  }
 }

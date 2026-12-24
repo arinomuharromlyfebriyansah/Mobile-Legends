@@ -107,6 +107,17 @@ export function initDrawerBindings(): void {
     }
   });
 
+  // Left and right walk through the squad while a profile is open
+  onGlobalKeydown((event) => {
+    const dir = event.key === 'ArrowLeft' ? 'prev' : event.key === 'ArrowRight' ? 'next' : '';
+    const target = event.target as HTMLElement | null;
+    if (!dir || !activeDrawerPlayerId || event.altKey || event.ctrlKey || event.metaKey || target?.closest?.('select, input, .pf-history-scroll')) return;
+    const btn = document.querySelector<HTMLElement>(`#playerDrawer [data-action="profile-step"][data-dir="${dir}"]`);
+    if (!btn) return;
+    event.preventDefault();
+    btn.click();
+  });
+
   onGlobalKeydown((event) => {
     if (event.key !== 'Tab') return;
     const modalBackdrop = document.getElementById('modalBackdrop');

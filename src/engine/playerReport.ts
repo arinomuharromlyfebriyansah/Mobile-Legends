@@ -213,7 +213,8 @@ const ending = (seasons: number): [string, string] =>
   seasons <= 0 ? ['Kontraknya sudah habis', 'His contract has run out'] : ['Kontraknya tinggal satu musim', 'One season left on his contract'];
 
 /** The assistant's short verdict: what he brings and what to watch, most telling first. */
-export function assess(p: Player, slot: number | null): { good: Finding[]; bad: Finding[] } {
+/** `character` false: without the notes on his personality, for a page that lists them itself. */
+export function assess(p: Player, slot: number | null, character = true): { good: Finding[]; bad: Finding[] } {
   const out: Finding[] = [];
   const add = (good: boolean, area: Finding['area'], weight: number, id: string, en: string): void => void out.push({ good, area, weight, text: L(id, en) });
   const own = isOwnPlayer(p);
@@ -234,7 +235,7 @@ export function assess(p: Player, slot: number | null): { good: Finding[]; bad: 
   if (age >= 24) add(false, 'CLUB', age >= 26 ? 9 : 5, 'Refleksnya mulai turun tiap akhir musim', 'His reflexes fade after every season');
 
   if (own || view.showsPersonality) {
-    TRAIT_NOTES[ensurePersonality(p)].forEach((n, i) => add(n.good, 'CLUB', 4 - i, n.id, n.en));
+    if (character) TRAIT_NOTES[ensurePersonality(p)].forEach((n, i) => add(n.good, 'CLUB', 4 - i, n.id, n.en));
     const pr = PRESSURE[ensurePersonality(p)];
     if (pr.behind >= 2) add(true, 'MATCH', 5, ...PRESSURE_TEXT.behindGood);
     else if (pr.behind <= -2) add(false, 'MATCH', 6, ...PRESSURE_TEXT.behindBad);
