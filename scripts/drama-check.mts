@@ -9,7 +9,7 @@ const [S, D, V, W, Q, R, X, U, A, T, Fl, B] = await Promise.all(['/engine/season
 const { playOut } = await import('./lib/play-out.mts');
 let errors = 0;
 const ok = (c: unknown, msg: string): void => { if (!c) { errors++; if (errors < 30) console.log('FAIL', msg); } };
-const open = (club: string): void => { S.startCareerS18(club); playOut(STATE, S); if (STATE.summary.wasSacked) return open(club); S.enterOffSeasonWindow(); STATE.finances.transferBudgetJt = 30000; STATE.finances.balanceJt = 40000; STATE.roster.forEach((p: any) => { p.unrest = undefined; Object.assign(p, { loyalty: 6, ambition: 6, morale: 74, rapport: 50 }); }); STATE.promises = []; while (STATE.roster.length > 6) S.demoteToAcademy(STATE.roster.length - 1); };
+const open = (club: string): void => { S.startCareerS18(club); playOut(STATE, S); if (STATE.summary.wasSacked) return open(club); S.enterOffSeasonWindow(); STATE.finances.transferBudgetJt = 30000; STATE.finances.balanceJt = 40000; STATE.roster.forEach((p: any) => { p.unrest = undefined; Object.assign(p, { loyalty: 6, ambition: 6, morale: 74, rapport: 50 }); }); STATE.roster.forEach((p: any) => { if (p.contract && !p.contract.isLoan) p.contract.seasonsLeft = Math.max(2, p.contract.seasonsLeft); }); STATE.promises = []; while (STATE.roster.length > 6) S.demoteToAcademy(STATE.roster.length - 1); };
 const market = (): any[] => STATE.worldPlayers.filter((p: any) => p.tier === 'MPL' && p.clubId !== STATE.config.franchiseId && p.nationality === 'ID').sort((a: any, b: any) => b.rating - a.rating);
 const until = (d: any): void => { for (let i = 0; i < 6 && (d.stage === 'CLUB_WAIT' || d.stage === 'PLAYER_WAIT'); i++) W.advanceOffSeasonDay(true); };
 

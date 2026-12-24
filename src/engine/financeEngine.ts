@@ -6,7 +6,7 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
 import { pushInboxMessage } from './lockerRoom';
-import { futureLevel, onRenewed } from './playerFuture';
+import { futureLevel, onRenewed, wantsOut } from './playerFuture';
 import { addMorale } from './team';
 import { seasonStaffAndFacilityCostJt } from './staff';
 
@@ -280,6 +280,23 @@ facts: { profit: netJt >= 0 }, details: [`Hadiah MPL (posisi ${finalRank}): ${fm
   return { mplPrizeJt, intlPrizeJt: intl.amountJt, wages6MoJt, upkeepJt, netJt };
 }
 
+/** Everything except the wage that speaks for or against staying, as a share of the wage. */
+function renewalMood(p: Player, squadRole: SquadRoleType): number {
+  const roleOk = squadRole === 'STARTER' || p.rating < 82 || (p.ambition ?? 6) <= 7;
+  return (
+    ((p.loyalty ?? 6) - 5) * 0.03 +
+    (ensureClubFinances().prestige - 75) * 0.005 +
+    (roleOk ? 0.08 : -0.18) -
+    (p.unhappy ? 0.12 : p.unrest && futureLevel(p) === 'UPSET' ? 0.06 : 0) -
+    (p.wantedBy ? 0.1 : 0)
+  );
+}
+
+/** Monthly wage at which he signs, rounded up. */
+export function renewalAskJt(p: Player, squadRole: SquadRoleType = 'STARTER'): number {
+  return Math.max(10, Math.ceil(calcExpectedWageJt(p) * Math.max(0.6, 0.94 - renewalMood(p, squadRole))));
+}
+
 export function renewPlayerContract(
   rosterIdx: number,
   wageJt: number,
@@ -295,23 +312,24 @@ export function renewPlayerContract(
     };
   }
   const fin = ensureClubFinances();
-  const expected = calcExpectedWageJt(p);
   const signingBonusJt = Math.round(wageJt * 1.1);
   if (signingBonusJt > fin.balanceJt + 500) {
     return { ok: false, msg: L('Kas klub tidak mencukupi untuk bonus perpanjangan kontrak.', 'Insufficient club cash for renewal signing bonus.') };
   }
 
-  // Evaluate player acceptance
-  const wageRatio = wageJt / Math.max(1, expected);
-  const roleOk = squadRole === 'STARTER' || p.rating < 82 || (p.ambition ?? 6) <= 7;
-  const loyaltyBoost = ((p.loyalty ?? 6) - 5) * 0.03;
-  const prestigeBoost = (fin.prestige - 75) * 0.005;
-  const score = wageRatio + loyaltyBoost + prestigeBoost + (roleOk ? 0.08 : -0.18) - (p.unhappy ? 0.12 : p.unrest && futureLevel(p) === 'UPSET' ? 0.06 : 0);
+  p.renewalTalk = STATE.offSeason?.toSeason ?? STATE.seasonNum;
+  if (wantsOut(p)) {
+    return { ok: false, msg: L(`${p.baseName} ingin pindah dan belum mau membahas kontrak. Bicarakan masa depannya lebih dulu.`, `${p.baseName} wants to leave and will not discuss a contract yet. Talk to him about his future first.`) };
+  }
 
-  if (score < 0.94) {
+  // Evaluate player acceptance
+  const roleOk = squadRole === 'STARTER' || p.rating < 82 || (p.ambition ?? 6) <= 7;
+  const ask = renewalAskJt(p, squadRole);
+
+  if (wageJt < ask) {
     const msg = L(
-      `❌ ${p.baseName} menolak tawaran perpanjangan! Ia menginginkan minimal ~${fmtJt(Math.round(expected * 1.02))}/bln${!roleOk ? ' dan jaminan peran Starter' : ''}.`,
-      `❌ ${p.baseName} rejected the renewal! Expects at least ~${fmtJt(Math.round(expected * 1.02))}/mo${!roleOk ? ' and a Starter role promise' : ''}.`
+      `${p.baseName} menolak tawaran ini. Dia meminta minimal ${fmtJt(ask)}/bln${!roleOk ? ', atau jaminan tempat di tim inti' : ''}.`,
+      `${p.baseName} rejected the offer. He expects at least ${fmtJt(ask)}/mo${!roleOk ? ' and a Starter role promise' : ''}.`
     );
     return { ok: false, msg };
   }
@@ -333,6 +351,7 @@ export function renewPlayerContract(
   p.unhappy = false;
   p.unhappyReason = undefined;
   p.transferListed = false;
+  p.wantedBy = undefined;
   onRenewed(p, Math.round(wageJt));
 
   recordFinanceEntry(

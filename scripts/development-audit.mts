@@ -9,6 +9,8 @@ const SEASONS = Number(process.env.SEASONS || 4);
 const { STATE } = await import(SRC + '/core/state.ts');
 const season = await import(SRC + '/engine/season.ts');
 const transfer = await import(SRC + '/engine/transferEngine.ts');
+const finance = await import(SRC + '/engine/financeEngine.ts');
+const { renewExpired } = await import('./lib/renew.mts');
 const { calcRoleOvr } = await import(SRC + '/engine/ovr.ts');
 const ovr = (p: any) => (p.attrs ? calcRoleOvr(p.attrs, p.role) : p.rating);
 const buckets: Record<string, { ins: number[]; off: number[]; start: number[]; pa: number[]; overPA: number; n: number }> = {};
@@ -35,6 +37,7 @@ for (let sn = 0; sn < SEASONS; sn++) {
     (groups[grp] ||= []).push(ovr(p) - st.o);
   });
   transfer.skipOffSeasonTo(999);
+  renewExpired(STATE, finance);
   season.finishOffSeasonAndStartSeason(); STATE.screen = 'SEASON';
 }
 const avg = (a: number[]) => (a.reduce((x, y) => x + y, 0) / Math.max(1, a.length));

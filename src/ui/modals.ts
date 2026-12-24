@@ -4,6 +4,7 @@ import { scoutRangeValue } from './components/scoutDisplay';
 import type { IndivFocusId, MatchModalResult, OffSeasonReport, Player } from '../types';
 import { PERSONALITY_INFO } from '../data/chatLines';
 import { ensurePersonality } from '../engine/playerChat';
+import { contractLeft } from './contractView';
 import { futureStatus } from './futureView';
 import { profileDealActions } from './transferView';
 import { registrationOpen } from '../engine/seasonFlow';
@@ -596,7 +597,7 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
           </div>
           <div class="kv-row">
             <span class="kv-lbl">${L('Sisa Kontrak', 'Contract Left')}</span>
-            <span class="kv-val">${contract ? `${contract.seasonsLeft} ${L('musim', 'yr')}` : `S${p.contractEnd ?? 19}`}</span>
+            <span class="kv-val">${contract ? contractLeft(contract.seasonsLeft) : `S${p.contractEnd ?? 19}`}</span>
           </div>
           ${
             contract

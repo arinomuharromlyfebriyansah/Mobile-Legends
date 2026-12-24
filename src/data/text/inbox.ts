@@ -518,8 +518,25 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
   contracts_expiring: {
     sender: 'finance',
     lines: [
-      { title: 'Kontrak yang akan habis', body: 'Beberapa kontrak mendekati akhir. Tanpa perpanjangan, para pemain itu bisa pergi tanpa biaya. Pembicaraannya bisa dimulai dari menu Keuangan.' },
-      { when: 'free', title: 'Kontrak yang sudah habis', body: 'Ada kontrak yang tidak lagi tersisa satu musim pun. Bila tidak ditangani sekarang, klub kehilangan pemainnya tanpa menerima apa pun.' }
+      { title: 'Kontrak yang akan habis', body: 'Kontrak para pemain di bawah ini tinggal satu musim. Belum mendesak, tetapi memperpanjangnya sekarang lebih murah daripada menunggu klub lain datang.' },
+      { when: 'free', title: 'Kontrak yang sudah habis', body: 'Ada kontrak yang sudah berakhir. Pemain itu masih milik kita sampai bursa ditutup. Setelah itu dia pergi, dan klub tidak menerima apa pun.' }
+    ]
+  },
+  free_approach: {
+    sender: 'finance',
+    lines: [
+      { title: '{klub} sudah menghubungi {pemain}', body: 'Kontrak {pemain} sudah habis, jadi {klub} tidak perlu meminta izin kita. Agennya mengaku tertarik. Dia masih mau mendengar tawaran kita, tetapi sekarang dia punya pembanding.' },
+      { title: '{pemain} punya pilihan lain', body: 'Aku mendapat kabar bahwa {klub} mengajak {pemain} makan malam. Kita tidak akan menerima apa pun bila dia pergi. Sebaiknya kontrak barunya dibicarakan pekan ini.' }
+    ]
+  },
+  contract_ended: {
+    sender: 'player',
+    lines: [
+      { title: 'Saatnya berpisah', body: 'Kontrakku sudah selesai, dan kita tidak menemukan kesepakatan. Terima kasih untuk semuanya, Coach. Aku mengosongkan loker pagi ini.' },
+      { when: 'joined', title: 'Aku melanjutkan karier di {klub}', body: 'Kontrakku di sini sudah selesai, jadi aku menerima ajakan {klub}. Tidak ada yang perlu disesali. Sampai bertemu di pertandingan.' },
+      { when: 'hurt', title: 'Tidak ada yang meneleponku', body: 'Aku menunggu tawaran kontrak sampai malam terakhir, dan tidak ada satu pun yang datang. Aku ingin bertahan, Coach. Sekarang aku tahu keinginan itu hanya milikku.' },
+      { when: 'hurt', title: 'Aku berharap mendengar sesuatu', body: 'Bila klub tidak membutuhkanku lagi, aku bisa menerimanya. Yang sulit kuterima adalah mengetahuinya dari kalender. Aku pergi dengan perasaan yang belum selesai.' },
+      { when: 'trait=PROFESSIONAL', title: 'Kontrak selesai', body: 'Kontrakku berakhir dan tugasku di sini selesai. Aku sudah berpamitan kepada staf dan rekan setim. Semoga tim ini mendapat musim yang baik.' }
     ]
   },
   signing: {

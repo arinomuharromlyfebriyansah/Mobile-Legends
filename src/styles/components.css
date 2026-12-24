@@ -6382,3 +6382,11 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
     min-height: 44px;
   }
 }
+
+#modalContent .deal-warn {
+  margin-bottom: 10px;
+}
+
+.deal-card > .today-list {
+  border-top: 0;
+}

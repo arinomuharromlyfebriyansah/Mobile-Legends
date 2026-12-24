@@ -64,14 +64,15 @@ export function windowReport(): void {
     const p = STATE.worldPlayers.find((x) => x.id === id);
     if (p) p.transferListed = false;
   });
-  if (!done.length && !others.length) return;
+  const free = os.leftFree ?? [];
+  if (!done.length && !others.length && !free.length) return;
   const row = (d: (typeof done)[number]): string => `${d.playerName}, ${d.clubName}, ${d.mode === 'LOAN' ? 'pinjaman' : d.terms.feeJt ? fmtJt(d.terms.feeJt) : 'bebas transfer'}`;
   sendLetter('window_closed', {
     category: 'TRANSFER',
-    facts: { quiet: !done.length, sold: outs.length > ins.length, bought: ins.length > outs.length },
-    chips: [`Datang ${ins.length}`, `Pergi ${outs.length}`, `Belanja ${fmtJt(fees(ins))}`, `Penjualan ${fmtJt(fees(outs))}`],
-    details: [...(ins.length ? ['Datang:', ...ins.map(row)] : []), ...(outs.length ? ['Pergi:', ...outs.map(row)] : []), ...(others.length ? ['Klub lain:', ...others.map((n) => n.textId)] : [])],
+    facts: { quiet: !done.length && !free.length, sold: outs.length + free.length > ins.length, bought: ins.length > outs.length + free.length },
+    chips: [`Datang ${ins.length}`, `Pergi ${outs.length + free.length}`, `Belanja ${fmtJt(fees(ins))}`, `Penjualan ${fmtJt(fees(outs))}`],
+    details: [...(ins.length ? ['Datang:', ...ins.map(row)] : []), ...(outs.length ? ['Pergi:', ...outs.map(row)] : []), ...(free.length ? ['Kontrak habis:', ...free.map((x) => (x.clubName ? `${x.name}, ke ${x.clubName}` : `${x.name}, tanpa klub`))] : []), ...(others.length ? ['Klub lain:', ...others.map((n) => n.textId)] : [])],
     titleEn: 'The Transfer Window Has Closed',
-    bodyEn: `In: ${ins.map((d) => d.playerName).join(', ') || 'nobody'}. Out: ${outs.map((d) => d.playerName).join(', ') || 'nobody'}.`
+    bodyEn: `In: ${ins.map((d) => d.playerName).join(', ') || 'nobody'}. Out: ${[...outs.map((d) => d.playerName), ...free.map((x) => x.name)].join(', ') || 'nobody'}.`
   });
 }

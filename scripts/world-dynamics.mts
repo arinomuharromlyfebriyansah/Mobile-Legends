@@ -10,6 +10,8 @@ const SEASONS = Number(process.env.SEASONS || 6), RUNS = Number(process.env.RUNS
 const { STATE } = await import(SRC + '/core/state.ts');
 const season = await import(SRC + '/engine/season.ts');
 const transfer = await import(SRC + '/engine/transferEngine.ts');
+const finance = await import(SRC + '/engine/financeEngine.ts');
+const { renewExpired } = await import('./lib/renew.mts');
 const { calcRoleOvr } = await import(SRC + '/engine/ovr.ts');
 const { getClubRosterFromWorld } = await import(SRC + '/data/activeDatabase.ts');
 const { getSeasonCalendar } = await import(SRC + '/engine/seasonCalendar.ts');
@@ -45,6 +47,7 @@ for (let run = 0; run < RUNS; run++) {
     if (process.env.VERBOSE) console.log(`S${STATE.seasonNum}: champ ${ch?.isUser ? 'USER' : ch?.id} | top4 ${season.getSortedStandings().slice(0,4).map((t:any)=>t.isUser?'USER':t.id).join(',')} | user rank ${season.getSortedStandings().findIndex((t:any)=>t.isUser)+1}`); champs[ch?.isUser ? 'USER' : ch?.id] = (champs[ch?.isUser ? 'USER' : ch?.id] || 0) + 1;
       season.enterOffSeasonWindow();
     transfer.skipOffSeasonTo(999);
+    renewExpired(STATE, finance);
     season.finishOffSeasonAndStartSeason(); STATE.screen = 'SEASON';
   }
 }

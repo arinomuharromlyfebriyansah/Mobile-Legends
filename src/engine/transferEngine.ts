@@ -14,6 +14,7 @@ import { forgetFuture, onWindowClosed, tickFutures, windowAmbitions } from './pl
 import { runDeadlineDay, windowReport } from './deadlineDay';
 import { tickRumours } from './rumours';
 import { tickSquadQuestions } from './squadQuestions';
+import { releaseExpired, tickContracts } from './contracts';
 import { scoutTick } from './scouting';
 import { formatDate, getSeasonCalendar } from './seasonCalendar';
 import { staffDailyTick } from './staff';
@@ -234,7 +235,8 @@ export function initOffSeasonWindow(fromSeason: number, toSeason: number): OffSe
       category: 'TRANSFER',
       urgent: free,
       facts: { free },
-      details: expiring.map((p) => `${p.baseName}: sisa ${p.contract?.seasonsLeft ?? 0} musim`),
+      contractIds: expiring.map((p) => p.id),
+      chips: [free && `Pergi gratis setelah ${formatDate(STATE.seasonNum || 18, STATE.calDay + os.maxDays - os.day, true)}`],
       titleEn: `Contracts Running Out (${expiring.length} Players)`,
       bodyEn: `One season or less left: ${expiring.map((p) => `${p.baseName} (${p.contract?.seasonsLeft ?? 0})`).join(', ')}. Renew them in Finances.`
     });
@@ -339,6 +341,7 @@ export function movePlayerToAiClub(p: Player, clubId: string, wageJt: number, ro
   p.orgColor = club.color;
   p.tier = 'MPL';
   p.transferListed = false;
+  p.wantedBy = undefined;
   p.movedFor = STATE.offSeason?.toSeason;
   forgetFuture(p);
   if (p.contract) {
@@ -440,6 +443,7 @@ export function advanceOffSeasonDay(silent = false): void {
   tickFutures();
   tickSquadQuestions();
   tickDeals();
+  tickContracts();
   if (!os.seasonReady) {
     tickRumours();
     runAiMarketDay(os);
@@ -472,6 +476,7 @@ export function closeWindow(): void {
   if (!os) return;
   os.loanReviews.filter((r) => !r.resolved).forEach((r) => returnLoanPlayer(r.playerId));
   closeAllDeals();
+  releaseExpired();
   windowReport();
   onWindowClosed(os.toSeason);
   STATE.offSeason = null;

@@ -4,7 +4,7 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getClubRosterFromWorld } from '../data/activeDatabase';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
-import { clubAppeal, clubLastRank } from './aiWorld';
+import { clubAppeal, clubLastRank, MAX_SQUAD } from './aiWorld';
 import { canSign, rivalFor, rivalRaises, rivalSigns } from './biddingWar';
 import { recordTransferFeeInCareer } from './boardEngine';
 import {
@@ -833,6 +833,7 @@ export function interestedClub(p: Player): string | null {
   const options = S18_CLUBS.filter((c) => {
     if (c.orgId === userClub() || tried.has(c.orgId) || clubMoves(c.orgId).in >= moveLimits(c.orgId).in) return false;
     const squad = getClubRosterFromWorld(STATE.worldPlayers, c.orgId);
+    if (squad.length >= MAX_SQUAD) return false;
     if (foreign && squad.filter((x) => (x.nationality ?? 'ID') !== 'ID').length >= 3) return false;
     const best = Math.max(60, ...squad.filter((x) => x.role === p.role).map((x) => x.rating));
     return p.rating >= best + (p.transferListed ? -1 : 1) && c.budgetJt * 1.6 >= calcMarketValueJt(p) * 0.6;

@@ -8,6 +8,8 @@ const at = (p: string): Promise<any> => import(new URL('../src', import.meta.url
 const { STATE } = await at('/core/state.ts');
 const [S, D, V, P, C, F, W, Fin, Per] = await Promise.all(['/engine/season.ts', '/engine/deals.ts', '/engine/dealTerms.ts', '/engine/payments.ts', '/engine/seasonCalendar.ts', '/engine/seasonFlow.ts', '/engine/transferEngine.ts', '/engine/financeEngine.ts', '/core/persistence.ts'].map(at));
 const { playOut } = await import('./lib/play-out.mts');
+const { renewExpired } = await import('./lib/renew.mts');
+const T = await at('/engine/todayTasks.ts');
 let errors = 0;
 const ok = (c: unknown, msg: string): void => { if (!c) { errors++; if (errors < 30) console.log('FAIL', msg); } };
 const market = (): any[] => STATE.worldPlayers.filter((p: any) => p.tier === 'MPL' && p.clubId !== STATE.config.franchiseId);
@@ -110,9 +112,11 @@ for (const club of ['EVOS', 'ONIC', 'DEWA', 'NAVI']) {
       if (STATE.offSeason.day === STATE.offSeason.maxDays) { const os = STATE.offSeason; os.deals.forEach((x: any) => count(`${x.dir} ${x.stage}`)); const mv: any = Object.values(os.clubMoves); windows.push(`${os.maxDays}d:${mv.reduce((a: number, m: any) => a + m.in, 0)}`); ok(mv.every((m: any) => m.in <= 4 && m.out <= 5), 'AI clubs stay within their limits'); }
     }
     STATE.inbox.forEach((m: any) => { topics.add(m.titleEn.replace(/[A-Z]\w+/g, '').trim()); ok(m.titleId && m.bodyId && !/[{}]|undefined|NaN/.test(m.titleId + m.bodyId + (m.chips ?? []).join()), `letter text: ${m.titleId} ${m.chips}`); });
-    const ids = STATE.roster.map((p: any) => p.id); ok(new Set(ids).size === ids.length && ids.length >= 5 && (ids.length <= 8 || ids.length <= size), `squad size ${ids.length}`); size = ids.length;
+    const ids = STATE.roster.map((p: any) => p.id); ok(new Set(ids).size === ids.length && (ids.length >= 5 || T.squadShort()) && (ids.length <= 8 || ids.length <= size), `squad size ${ids.length}`); size = ids.length;
     ok(STATE.roster.every((p: any) => STATE.worldPlayers.includes(p) && p.clubId === STATE.config.franchiseId), 'our players belong to us');
     ok(STATE.roster.filter((p: any) => p.nationality !== 'ID').length <= 3, 'import quota'); ok(STATE.finances.transferBudgetJt >= 0, 'budget');
+    if (STATE.offSeason) renewExpired(STATE, Fin);
+    if (T.squadShort()) T.fillSquad();
     if (F.todayUserMatch()) S.quickSimMatchToday(true); else if (!S.advanceDay(true)) S.concludeSeason();
   }
   ok(STATE.seasonNum === 22, `${club} reached S${STATE.seasonNum}`); console.log(club, 'cash per season', cash.join(', '));

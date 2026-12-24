@@ -726,6 +726,8 @@ export interface OffSeasonState {
   bargains?: string[];
   /** Players other clubs won in a race against us. */
   racesLost?: number;
+  /** Our players whose contracts ran out. */
+  leftFree?: { name: string; clubName: string }[];
 }
 
 /** Backroom staff & facilities (engine/staff.ts) */
@@ -785,6 +787,8 @@ export interface InboxMessage {
   rumourId?: string;
   /** Player of another club on offer. */
   offerPlayerId?: string;
+  /** Players whose contracts can be renewed from the letter. */
+  contractIds?: string[];
   /** A rare warning that holds the day until it is read (engine/todayTasks.ts). */
   stop?: boolean;
 }
@@ -953,6 +957,10 @@ export interface Player {
   statsS18?: PlayerSeasonStats;
   transferListed?: boolean;
   unrest?: PlayerUnrest;
+  /** Club that talks to him because his contract is over. */
+  wantedBy?: string;
+  /** Season for which we last made him a contract offer. */
+  renewalTalk?: number;
   /** Season for which he last changed clubs in a window: one move per window. */
   movedFor?: number;
   /** Sold against his will: he does not come back to that club before the season given. */

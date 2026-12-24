@@ -432,7 +432,10 @@ export function promoteFromAcademy(playerId: string): void {
   p.orgName = STATE.config.teamName;
   p.orgShort = STATE.config.franchiseId;
   p.tier = 'MPL';
-  if (p.contract) p.contract.squadRole = 'SUB';
+  if (p.contract) {
+    p.contract.squadRole = 'SUB';
+    p.contract.seasonsLeft = Math.max(1, p.contract.seasonsLeft);
+  }
   initPlayerDyn(p);
   STATE.roster.push(p);
   adjustChemistry(-2);
@@ -491,6 +494,10 @@ export function signWorldPlayer(playerId: string): void {
     if (typeof alert !== 'undefined') {
       alert(L('Pemain ini masih terikat kontrak aktif dengan klub lain. Kamu bisa merekrut pemain Free Agent (LFT) atau Transfer-Listed.', 'This player is under active contract elsewhere. You can sign Free Agents (LFT) or Transfer-Listed players.'));
     }
+    return;
+  }
+  if (p.tier === 'LFT' && !STATE.offSeason && p.movedFor === STATE.seasonNum) {
+    if (typeof alert !== 'undefined') alert(L(`${p.baseName} baru saja meninggalkan klub ini dan tidak mau kembali musim ini.`, `${p.baseName} has just left this club and will not return this season.`));
     return;
   }
   if (STATE.roster.length >= 8) {

@@ -256,7 +256,10 @@ export function runOffSeasonEvolution(): OffSeasonReport {
     acadCand.orgId = STATE.config.franchiseId;
     acadCand.orgName = STATE.config.teamName;
     acadCand.tier = 'MPL';
-    if (acadCand.contract) acadCand.contract.squadRole = keptRoster.length < 5 ? 'STARTER' : 'SUB';
+    if (acadCand.contract) {
+      acadCand.contract.squadRole = keptRoster.length < 5 ? 'STARTER' : 'SUB';
+      acadCand.contract.seasonsLeft = Math.max(1, acadCand.contract.seasonsLeft);
+    }
     keptRoster.push(acadCand);
   }
   STATE.roster = keptRoster;

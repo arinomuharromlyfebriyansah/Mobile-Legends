@@ -1,3 +1,4 @@
+import { autoSaveCareer } from '../core/persistence';
 import type { Player, SquadRoleType } from '../types';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
@@ -5,7 +6,7 @@ import { requestRender, STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
 import {
   calcCurrentMonthlyWageBillJt,
-  calcExpectedWageJt,
+  calcExpectedWageJt, renewalAskJt,
   calcMarketValueJt,
   ensureClubFinances,
   fmtJt,
@@ -22,6 +23,7 @@ import {
 } from './components/dataTable';
 import { ratingValue, roleTag, statBar } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
+import { contractLeft, expiryNote } from './contractView';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
 import { renderPaymentsTile } from './transferView';
@@ -163,8 +165,7 @@ export function renderFinancesTab(): string {
       defaultSortDir: 'asc',
       sortValue: (r) => r.seasonsLeft,
       render: (r) => {
-        const cls = r.seasonsLeft <= 1 ? 'txt-loss txt-bold' : r.seasonsLeft === 2 ? 'txt-warn' : 'txt-win';
-        return `<span class="${cls} num">${r.seasonsLeft} ${L('musim', 'yr')}</span>`;
+        return contractLeft(r.seasonsLeft);
       }
     },
     {
@@ -252,7 +253,7 @@ export function renderFinancesTab(): string {
     title: L('Pelacak Kontrak & Perpanjangan Skuad', 'Squad Contracts & Renewal Tracker'),
     iconName: 'fileText',
     size: 'full',
-    action: `<span class="txt-muted num">${L('Pemain sisa 0 musim lepas bebas (Bosman)', '0-season contracts leave free (Bosman)')}</span>`,
+    action: `<span class="txt-muted num">${L('Kontrak habis: pergi gratis saat bursa ditutup', 'Expired: leaves for free when the window closes')}</span>`,
     body: renderDataTable<FinanceContractRow>({
       tableId: 'fin_contracts',
       columns: contractCols,
@@ -315,10 +316,11 @@ export function renderFinancesTab(): string {
 export function openRenewContractModal(rosterIdx: number, feedbackMsg = ''): void {
   const p = STATE.roster[rosterIdx];
   if (!p) return;
-  const expected = calcExpectedWageJt(p);
   const curWage = getPlayerMonthlyWageJt(p);
-  const suggestWage = Math.max(curWage, expected);
   const curRole: SquadRoleType = p.contract?.squadRole || (rosterIdx < 5 ? 'STARTER' : 'ROTATION');
+  const ask = renewalAskJt(p, curRole);
+  const suggestWage = Math.max(curWage, ask);
+  const note = expiryNote(p);
 
   const html = `
     <div class="modal-head">
@@ -327,14 +329,15 @@ export function openRenewContractModal(rosterIdx: number, feedbackMsg = ''): voi
     </div>
     <p class="modal-subline num">
       ${p.role} · OVR ${ratingValue(p.rating)} (PA ${p.potential ?? p.rating}) · ${L('Usia', 'Age')} ${p.age ?? 20} ·
-      ${L('Ekspektasi Gaji:', 'Expected Wage:')} <span class="txt-info txt-bold">~${fmtJt(expected)}/${L('bln', 'mo')}</span>
+      ${L('Meminta sekitar', 'Asks about')} <span class="txt-info txt-bold">${fmtJt(ask)}/${L('bln', 'mo')}</span>
     </p>
+    ${note ? `<p class="deal-warn">${icon('alert', 13)} ${note}</p>` : ''}
     ${feedbackMsg ? `<div class="modal-feedback">${stripEmoji(feedbackMsg)}</div>` : ''}
     <div class="modal-form-box">
       <div class="grid-2">
         <div class="form-field">
           <label class="lbl-sm" for="renewWageInput">${L('Tawaran Gaji Bulanan (Rp Jt)', 'Monthly Wage Offer (IDR Jt)')}</label>
-          <input id="renewWageInput" name="renewWage" type="number" min="10" max="250" value="${suggestWage}" class="form-input" />
+          <input id="renewWageInput" name="renewWage" type="number" min="10" max="999" value="${suggestWage}" class="form-input" />
         </div>
         <div class="form-field">
           <label class="lbl-sm" for="renewSeasonsSelect">${L('Durasi Kontrak (1–4 Musim)', 'Contract Length (1–4 Seasons)')}</label>
@@ -355,6 +358,7 @@ export function openRenewContractModal(rosterIdx: number, feedbackMsg = ''): voi
         </select>
       </div>
     </div>
+    <p class="deal-hint">${L('Bonus tanda tangan sebesar 1,1 kali gaji bulanan dibayar saat dia setuju.', 'A signing bonus of 1.1 monthly wages is paid when he agrees.')}${STATE.offSeason ? '' : ` ${L('Musim yang sedang berjalan ikut dihitung.', 'The current season counts as the first one.')}`}</p>
     <div class="modal-footer-actions">
       <button type="button" class="btn-sm" data-action="fin-modal-close">${L('Batal', 'Cancel')}</button>
       <button type="button" class="btn-primary" data-action="fin-renew-submit" data-slot="${rosterIdx}">${icon('check', 14)} ${L('Ajukan Kontrak Baru', 'Submit Renewal Offer')}</button>
@@ -373,8 +377,14 @@ export function confirmRenewContractForm(rosterIdx: number): void {
 
   const res = renewPlayerContract(rosterIdx, wage, seasons, role);
   if (res.ok) {
-    closeModal();
-    if (typeof alert !== 'undefined') alert(stripEmoji(res.msg));
+    void autoSaveCareer();
+    openModal(`
+      <div class="modal-head">
+        <h2 class="modal-title">${L('Kontrak ditandatangani', 'Contract signed')}</h2>
+        <button type="button" class="btn-icon" data-action="modal-close" aria-label="${L('Tutup', 'Close')}">${icon('x', 16)}</button>
+      </div>
+      <p class="cont-text">${stripEmoji(res.msg)}</p>
+      <div class="modal-footer-actions"><button type="button" class="btn-primary" data-action="modal-close">${L('Selesai', 'Done')}</button></div>`);
   } else {
     openRenewContractModal(rosterIdx, res.msg);
   }

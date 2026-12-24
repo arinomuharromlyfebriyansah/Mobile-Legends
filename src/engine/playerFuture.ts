@@ -311,6 +311,12 @@ export function sellPromiseBroken(playerId: string): void {
   if (x?.kind === 'SELL_IF') breakPromise(x);
 }
 
+/** He left before the promised contract came. The others notice. */
+export function promiseLostOnExit(p: Player): void {
+  if (promiseOf(p.id)?.kind === 'CONTRACT') trust().broken++;
+  forgetFuture(p);
+}
+
 /** Let go as agreed. Call before he leaves, while the promise still exists. */
 export function exitAsPromised(playerId: string): void {
   if (promiseOf(playerId)?.kind === 'SELL_IF') trust().kept++;

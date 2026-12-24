@@ -2,6 +2,7 @@ import type { Player, TransferDeal } from '../types';
 import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
+import { expiredPlayers } from './contracts';
 import { activeDeals, endTalks, getDeal, needsAnswer } from './deals';
 import { fmtJt } from './financeEngine';
 import { markInboxRead } from './lockerRoom';
@@ -20,7 +21,7 @@ import { returnLoanPlayer } from './transferEngine';
  * always works (fillSquad).
  */
 
-export type TaskKind = 'SHORT_SQUAD' | 'RACE' | 'DEAL' | 'LOAN' | 'CUP' | 'PROMISE' | 'SQUAD' | 'NOTICE';
+export type TaskKind = 'SHORT_SQUAD' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'NOTICE';
 
 export interface TodayTask {
   id: string;
@@ -126,6 +127,22 @@ export function todayTasks(): TodayTask[] {
     );
   }
 
+  if (os && os.day >= os.maxDays) {
+    const gone = expiredPlayers();
+    const left = squadSize() - gone.length - os.loanReviews.filter((r) => !r.resolved).length;
+    gone.forEach((p) =>
+      out.push({
+        id: `contract:${p.id}`,
+        kind: 'CONTRACT',
+        title: L(`Kontrak ${p.baseName} habis`, `${p.baseName}'s contract is over`),
+        detail: `${L(`${p.role}, OVR ${p.rating}. Dia pergi gratis malam ini.`, `${p.role}, OVR ${p.rating}. He leaves for free tonight.`)}${left < STARTERS ? L(` Skuad bisa tinggal ${left} pemain.`, ` The squad could be down to ${left} players.`) : ''}`,
+        slot: STATE.roster.findIndex((x) => x?.id === p.id),
+        playerId: p.id,
+        pass: L('Lepas', 'Let him go')
+      })
+    );
+  }
+
   promises().filter((x) => x.kind === 'CONTRACT' && x.dueOn === today()).forEach((x) => {
     const slot = STATE.roster.findIndex((p) => p?.id === x.playerId);
     if (slot < 0) return;
@@ -189,7 +206,7 @@ export function fillSquad(): Player[] {
   for (let guard = 0; squadSize() < STARTERS && guard < STARTERS * 2; guard++) {
     STATE.roster = STATE.roster.filter(Boolean);
     const roles = new Set(STATE.roster.map((p) => p!.role));
-    const usable = STATE.worldPlayers.filter((p) => !STATE.roster.some((r) => r?.id === p.id) && validateRosterAddImportQuota(STATE.roster, p, null).ok);
+    const usable = STATE.worldPlayers.filter((p) => !(p.tier === 'LFT' && p.movedFor === STATE.seasonNum) && !STATE.roster.some((r) => r?.id === p.id) && validateRosterAddImportQuota(STATE.roster, p, null).ok);
     // Fits a missing role first; then close to the level of a decent reserve, not a hidden star
     const best = (xs: Player[]): Player | undefined => [...xs].sort((a, b) => Number(roles.has(a.role)) - Number(roles.has(b.role)) || Math.abs(a.rating - 77) - Math.abs(b.rating - 77))[0];
     const young = best(usable.filter((p) => p.clubId === academy));

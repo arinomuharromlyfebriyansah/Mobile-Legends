@@ -21,6 +21,7 @@ import { payments } from '../engine/payments';
 import { absDay, dateParts, formatDate, fromAbsDay, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
 import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, betweenSeasons, todayUserMatch } from '../engine/seasonFlow';
 import { renderKnockoutTab, skipButton } from './knockoutView';
+import { contractLeft } from './contractView';
 import { heldToday } from './continueFlow';
 import { futureTag, promisesOn } from './futureView';
 import { futureLevel, levelLabel, talkBlocked, wantsOut } from '../engine/playerFuture';
@@ -1312,7 +1313,7 @@ export function renderSquadTab(): string {
         defaultSortDir: 'asc',
         sortValue: (r) => r.seasonsLeft,
         render: (r) =>
-          `<span class="${r.seasonsLeft <= 1 ? 'txt-loss txt-bold' : 'txt-sec'} num">${r.seasonsLeft} ${L('ms', 'yr')}</span>`
+          contractLeft(r.seasonsLeft)
       },
       {
         key: 'clause',

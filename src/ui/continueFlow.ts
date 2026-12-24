@@ -57,6 +57,7 @@ function taskButtons(t: TodayTask): string {
     case 'CUP':
       return `<button type="button" class="btn-sm" data-action="continue-cup-sim">${t.pass}</button>
         <button type="button" class="btn-primary" data-action="continue-cup-live">${L('Mainkan', 'Play')}</button>`;
+    case 'CONTRACT':
     case 'PROMISE':
       return `${pass}<button type="button" class="btn-primary" data-action="fin-renew" data-slot="${t.slot}">${L('Tawarkan kontrak', 'Offer a contract')}</button>`;
     default:
@@ -71,7 +72,8 @@ function taskButtons(t: TodayTask): string {
 }
 
 function showToday(tasks: TodayTask[]): void {
-  const canPassAll = tasks.length > 1 && tasks.every((t) => t.pass);
+  // Losing players for good is decided one by one
+  const canPassAll = tasks.length > 1 && tasks.every((t) => t.pass && t.kind !== 'CONTRACT');
   openModal(`
     <div class="modal-head">
       <h2 class="modal-title">${L('Selesaikan hari ini', 'To settle today')}</h2>

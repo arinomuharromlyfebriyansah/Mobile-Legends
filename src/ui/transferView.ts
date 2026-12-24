@@ -44,6 +44,7 @@ import { paymentDate, payments, pendingAddOns } from '../engine/payments';
 import { getPlayerReleaseClauseJt, returnLoanPlayer, triggerLoanBuyout } from '../engine/transferEngine';
 import { scoutOvrText } from './components/scoutDisplay';
 import { renderOfferLetter, renderRumourLetter, renderRumourList, renderSquadQuestion } from './dramaView';
+import { renderContractLetter, renderExpiredList } from './contractView';
 import { bidFeelings, renderFutureLetter, renderPromiseList } from './futureView';
 import { roleTag } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
@@ -210,6 +211,7 @@ function renderLoanCard(playerId: string): string {
 /** What belongs under a letter: a deal to answer or a loan to decide on. */
 export function renderLetterActions(m: InboxMessage): string {
   if (m.loanPlayerId) return renderLoanCard(m.loanPlayerId);
+  if (m.contractIds?.length) return renderContractLetter(m.contractIds);
   if (m.squadQuestionId) return renderSquadQuestion(m.squadQuestionId);
   if (m.rumourId) return renderRumourLetter(m.rumourId);
   if (m.offerPlayerId) return renderOfferLetter(m.offerPlayerId);
@@ -499,6 +501,7 @@ export function renderWindowTile(size: 'l' | 'full'): string {
       </div>
       ${fin.banSeason === os.toSeason ? `<p class="deal-warn">${icon('alert', 13)} ${L('Klub dilarang merekrut pemain pada bursa ini.', 'The club may not sign players in this window.')}</p>` : ''}
       ${renderTalksList(5) || `<p class="txt-sec">${L('Belum ada pembicaraan yang berjalan.', 'No talks are running.')}</p>`}
+      ${renderExpiredList()}
       ${renderPromiseList()}
       ${news.length ? `<h3 class="lbl-sm window-news-head">${L('Kabar terbaru', 'Latest news')}</h3>${newsList(news)}` : ''}
     `
