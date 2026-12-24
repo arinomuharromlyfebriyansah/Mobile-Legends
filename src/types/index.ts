@@ -70,8 +70,6 @@ export interface ClubProfile {
   fanbase: number;
   budgetJt: number;
   wageBudgetJt: number;
-  expectationId: string;
-  expectationEn: string;
   coachId: string;
   sub: RawPlayerTuple;
 }

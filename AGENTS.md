@@ -236,3 +236,8 @@ src/
 - **Wage cap** (`wageCapJt` in `financeEngine.ts`): at least 10% above the wages of the squad the manager takes over. It is a warning only and blocks nothing. After changing starting contracts or rosters, compare `wageBudgetJt` in `data/clubs.ts` with the real wage bill.
 - **Activity log**: write only with `addLog(type, () => text)` from `core/activityLog.ts` and show it with `logText`. It stores both languages; the function runs twice, so it must have no side effects.
 - **Draft verdict** uses the same steps up and down: 0.4, 2 and 6 (and -10 for a broken draft).
+
+## 29. Board Goals (added Dec 2026, owner request)
+- **One source**: `clubTarget(orgId)` in `engine/boardEngine.ts` holds what the board demands of a club. Club selection, job offers, the welcome letter, the Board page and the season review all read it. Never write a goal as separate text.
+- **Secondary goals count** in the season review: derbies (at least as many wins as defeats) or youth (someone aged 20 or younger in at least 2 games), +4 or -4 confidence each; finances +4 or -8. Only tier 1 clubs with an entry in `RIVALRY_PAIRS` get the derby goal, the others the youth goal.
+- **Check**: `npx tsx scripts/board-check.mts` must print PASS.

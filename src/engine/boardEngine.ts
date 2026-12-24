@@ -50,42 +50,46 @@ export function ensureManagerCareer(): ManagerCareerState {
   return STATE.managerCareer;
 }
 
+/** The board's demand of a club. Labels, live status and the season review all read it here. */
+export interface ClubTarget {
+  /** Worst regular season rank that meets it */
+  rank: number;
+  /** Worst playoff finish that meets it too, if the board accepts that way */
+  playoffRank: number | null;
+  textId: string;
+  textEn: string;
+}
+
+const TITLE_CONTENDERS = ['ONIC', 'BTR', 'TLID'];
+
+export function clubTarget(orgId: string): ClubTarget {
+  const { tier } = getS18ClubProfile(orgId);
+  if (TITLE_CONTENDERS.includes(orgId)) return { rank: 2, playoffRank: 2, textId: 'Top 2 musim reguler atau top 2 playoff', textEn: 'Top 2 in the regular season or the playoffs' };
+  if (tier === 1) return { rank: 4, playoffRank: 4, textId: 'Top 4 musim reguler atau top 4 playoff', textEn: 'Top 4 in the regular season or the playoffs' };
+  if (tier === 2) return { rank: 6, playoffRank: null, textId: 'Lolos playoff (top 6 musim reguler)', textEn: 'Reach the playoffs (top 6 in the regular season)' };
+  return { rank: 8, playoffRank: null, textId: 'Tidak finis di peringkat 9', textEn: 'Do not finish 9th' };
+}
+
+const hasDerbies = (orgId: string): boolean => RIVALRY_PAIRS.some((p) => p.a === orgId || p.b === orgId);
+
+/** Youth goal: someone aged 20 or younger with at least this many games this season */
+const YOUTH_AGE = 20;
+const YOUTH_GAMES = 2;
+const youthPlayed = (): boolean => STATE.roster.some((p) => p && (p.age ?? 21) <= YOUTH_AGE && (p.gamesPlayed ?? 0) >= YOUTH_GAMES);
+
+/** What a secondary goal adds to or takes from board confidence in the season review */
+const SECONDARY_WEIGHT = 4;
+
 function buildClubObjectives(orgId: string): BoardObjective[] {
   const club = getS18ClubProfile(orgId);
-  const isTitleContender = ['ONIC', 'BTR', 'TLID'].includes(orgId);
-  const isUpperTier1 = club.tier === 1 && !isTitleContender;
-
-  const mandatory: BoardObjective = isTitleContender
-    ? {
-        id: 'MANDATORY_RANK',
-        mandatory: true,
-        labelId: 'Wajib: Top 2 Regular Season atau Lolos Turnamen Global (Top 2 Playoff)',
-        labelEn: 'Mandatory: Top 2 Regular Season or International Qualification (Top 2 Playoffs)',
-        status: 'PENDING'
-      }
-    : isUpperTier1
-      ? {
-          id: 'MANDATORY_RANK',
-          mandatory: true,
-          labelId: 'Wajib: Tembus Top 4 Regular Season atau Semifinal Playoff',
-          labelEn: 'Mandatory: Finish Top 4 Regular Season or Reach Playoff Semifinals',
-          status: 'PENDING'
-        }
-      : club.tier === 2
-        ? {
-            id: 'MANDATORY_RANK',
-            mandatory: true,
-            labelId: 'Wajib: Lolos Babak Playoff MPL ID (Top 6 Regular Season)',
-            labelEn: 'Mandatory: Qualify for MPL ID Playoffs (Top 6 Regular Season)',
-            status: 'PENDING'
-          }
-        : {
-            id: 'MANDATORY_RANK',
-            mandatory: true,
-            labelId: 'Wajib: Hindari Peringkat 9 (Juru Kunci) & Bangun Fondasi Muda',
-            labelEn: 'Mandatory: Avoid 9th Place & Build Youth Core',
-            status: 'PENDING'
-          };
+  const target = clubTarget(orgId);
+  const mandatory: BoardObjective = {
+    id: 'MANDATORY_RANK',
+    mandatory: true,
+    labelId: `Wajib: ${target.textId}`,
+    labelEn: `Mandatory: ${target.textEn}`,
+    status: 'PENDING'
+  };
 
   const secondaryFin: BoardObjective = {
     id: 'FINANCE_HEALTH',
@@ -96,20 +100,20 @@ function buildClubObjectives(orgId: string): BoardObjective[] {
   };
 
   const secondaryExtra: BoardObjective =
-    club.tier === 1
+    club.tier === 1 && hasDerbies(orgId)
       ? {
           id: 'RIVALRY_PRIDE',
           mandatory: false,
-          labelId: 'Sekunder: Menangkan Laga Derby / Rivalitas Besar',
-          labelEn: 'Secondary: Win Major Rivalry / Derby Matches',
+          labelId: 'Sekunder: Menang derby minimal sebanyak kalah',
+          labelEn: 'Secondary: Win at least as many derbies as you lose',
           status: 'PENDING'
         }
       : {
           id: 'YOUTH_DEV',
           mandatory: false,
-          labelId: 'Sekunder: Beri Jam Terbang Pemain Muda (Usia ≤ 20)',
-          labelEn: 'Secondary: Give Playing Time to Young Talent (Age ≤ 20)',
-          status: 'ON_TRACK'
+          labelId: `Sekunder: Mainkan pemain berusia ${YOUTH_AGE} tahun atau lebih muda, minimal ${YOUTH_GAMES} game`,
+          labelEn: `Secondary: Play someone aged ${YOUTH_AGE} or younger in at least ${YOUTH_GAMES} games`,
+          status: 'PENDING'
         };
 
   return [mandatory, secondaryFin, secondaryExtra];
@@ -180,8 +184,7 @@ export function refreshLiveBoardObjectives(userRank: number): void {
   const b = ensureBoardState();
   const fin = ensureClubFinances();
   const orgId = b.clubOrgId;
-  const club = getS18ClubProfile(orgId);
-  const targetRank = ['ONIC', 'BTR', 'TLID'].includes(orgId) ? 2 : club.tier === 1 ? 4 : club.tier === 2 ? 6 : 8;
+  const targetRank = clubTarget(orgId).rank;
 
   const mand = b.objectives.find((o) => o.id === 'MANDATORY_RANK');
   if (mand && mand.status !== 'MET' && mand.status !== 'FAILED') {
@@ -195,6 +198,8 @@ export function refreshLiveBoardObjectives(userRank: number): void {
   if (rObj && (b.derbyWins > 0 || b.derbyLosses > 0)) {
     rObj.status = b.derbyWins >= b.derbyLosses ? 'ON_TRACK' : 'AT_RISK';
   }
+  const yObj = b.objectives.find((o) => o.id === 'YOUTH_DEV');
+  if (yObj) yObj.status = youthPlayed() ? 'ON_TRACK' : 'PENDING';
 }
 
 export function recordBoardMatchReaction(oppId: string, oppName: string, won: boolean, context: MatchContext, userRank: number, userStreak: number): void {
@@ -303,28 +308,17 @@ export function evaluateEndOfSeasonBoard(params: {
   const b = ensureBoardState();
   const fin = ensureClubFinances();
   const orgId = b.clubOrgId;
-  const isTitleContender = ['ONIC', 'BTR', 'TLID'].includes(orgId);
-  const isUpperTier1 = club.tier === 1 && !isTitleContender;
-
-  const mandatoryMet = isTitleContender
-    ? params.regularRank <= 2 || params.finalMplRank <= 2
-    : isUpperTier1
-      ? params.regularRank <= 4 || params.finalMplRank <= 4
-      : club.tier === 2
-        ? params.regularRank <= 6
-        : params.regularRank <= 8;
+  const target = clubTarget(orgId);
+  const mandatoryMet = params.regularRank <= target.rank || (target.playoffRank !== null && params.finalMplRank <= target.playoffRank);
 
   const mandObj = b.objectives.find((o) => o.id === 'MANDATORY_RANK');
   if (mandObj) mandObj.status = mandatoryMet ? 'MET' : 'FAILED';
   const finObj = b.objectives.find((o) => o.id === 'FINANCE_HEALTH');
   if (finObj) finObj.status = fin.balanceJt >= 0 ? 'MET' : 'FAILED';
   const rivObj = b.objectives.find((o) => o.id === 'RIVALRY_PRIDE');
-  if (rivObj) rivObj.status = b.derbyWins > b.derbyLosses || (b.derbyWins === 0 && b.derbyLosses === 0) ? 'MET' : 'FAILED';
+  if (rivObj) rivObj.status = b.derbyWins >= b.derbyLosses ? 'MET' : 'FAILED';
   const youthObj = b.objectives.find((o) => o.id === 'YOUTH_DEV');
-  if (youthObj) {
-    const hasYouth = STATE.roster.some((p) => p && (p.age ?? 21) <= 20 && (p.gamesPlayed ?? 0) >= 2);
-    youthObj.status = hasYouth ? 'MET' : 'FAILED';
-  }
+  if (youthObj) youthObj.status = youthPlayed() ? 'MET' : 'FAILED';
 
   // Trophy & financial bonuses
   if (params.isWorldChamp) {
@@ -336,6 +330,16 @@ export function evaluateEndOfSeasonBoard(params: {
     adjustBoardConfidence(-8, `💸 Saldo kas klub defisit di akhir musim (-8).`, `💸 Club balance ended in deficit (-8).`);
   } else {
     adjustBoardConfidence(4, `💰 Keuangan klub sehat & surplus (+4).`, `💰 Healthy positive club finances (+4).`);
+  }
+
+  // No derby played (careers from before clubs without rivals got another goal): neither reward nor blame
+  if (rivObj && b.derbyWins + b.derbyLosses > 0) {
+    if (rivObj.status === 'MET') adjustBoardConfidence(SECONDARY_WEIGHT, `Target derby tercapai (+${SECONDARY_WEIGHT}).`, `Derby goal met (+${SECONDARY_WEIGHT}).`);
+    else adjustBoardConfidence(-SECONDARY_WEIGHT, `Target derby gagal (-${SECONDARY_WEIGHT}).`, `Derby goal missed (-${SECONDARY_WEIGHT}).`);
+  }
+  if (youthObj) {
+    if (youthObj.status === 'MET') adjustBoardConfidence(SECONDARY_WEIGHT, `Target pemain muda tercapai (+${SECONDARY_WEIGHT}).`, `Youth goal met (+${SECONDARY_WEIGHT}).`);
+    else adjustBoardConfidence(-SECONDARY_WEIGHT, `Target pemain muda gagal (-${SECONDARY_WEIGHT}).`, `Youth goal missed (-${SECONDARY_WEIGHT}).`);
   }
 
   if (mandatoryMet) {
@@ -453,8 +457,8 @@ export function buildJobMarket(reason: 'SACKED' | 'RESIGNED', toSeason: number):
       budgetJt: c.budgetJt,
       avgRosterOvr: avgOvr,
       startersPreview: roster.map((p) => `${p.role}:${p.baseName}(${p.rating})`),
-      expectationId: c.expectationId,
-      expectationEn: c.expectationEn,
+      expectationId: clubTarget(c.orgId).textId,
+      expectationEn: clubTarget(c.orgId).textEn,
       pitchId:
         c.tier === 1
           ? `Manajemen ${c.short} mencari pelatih bermental juara untuk mengembalikan trofi MPL ID.`

@@ -1,4 +1,5 @@
 import { getLang, L, t } from '../core/i18n';
+import { clubTarget } from '../engine/boardEngine';
 import { importSaveJsonFile, loadFromSlot } from '../core/persistence';
 import { getSaveSlotsCache, requestRender, STATE } from '../core/state';
 import { buildActiveWorldPlayers, getClubRosterFromWorld } from '../data/activeDatabase';
@@ -335,7 +336,7 @@ export function renderSetup(): string {
       <div class="kv-list setup-club-meta">
         <div class="kv-row">
           <span class="kv-lbl">${L('Target Board', 'Board Goal')}</span>
-          <span class="kv-val">${L(club.expectationId, club.expectationEn)}</span>
+          <span class="kv-val">${L(clubTarget(club.orgId).textId, clubTarget(club.orgId).textEn)}</span>
         </div>
         <div class="kv-row">
           <span class="kv-lbl">${L('Pelatih Kepala Baru', 'New Head Coach')}</span>

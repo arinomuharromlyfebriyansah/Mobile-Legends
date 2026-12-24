@@ -18,8 +18,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 88,
     budgetJt: 4800,
     wageBudgetJt: 570,
-    expectationId: 'Pertahankan Gelar Juara MPL ID & Lolos M-Series',
-    expectationEn: 'Defend MPL ID Title & Qualify for M-Series',
     coachId: 'c_kdot',
     sub: ['Anavel', 'JGL', 82, 'AGGRO', 'S18 Active Sub']
   },
@@ -35,8 +33,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 82,
     budgetJt: 3800,
     wageBudgetJt: 600,
-    expectationId: 'Minimal Grand Final MPL ID & Lolos Turnamen Global',
-    expectationEn: 'Reach MPL ID Grand Final & Global Stage',
     coachId: 'c_ynot',
     sub: ['Febbb', 'EXP', 75, 'OBJ', 'S18 Active Sub']
   },
@@ -52,8 +48,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 85,
     budgetJt: 4300,
     wageBudgetJt: 520,
-    expectationId: 'Top 2 Regular Season & Juara MPL ID',
-    expectationEn: 'Top 2 Regular Season & Win MPL ID',
     coachId: 'c_honjaw',
     sub: ['Widy', 'ROAM', 81, 'AGGRO', 'MDL S14 First Team']
   },
@@ -69,8 +63,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 80,
     budgetJt: 2600,
     wageBudgetJt: 450,
-    expectationId: 'Lolos Upper Bracket Playoff (Top 4)',
-    expectationEn: 'Reach Upper Bracket Playoffs (Top 4)',
     coachId: 'c_xepher',
     sub: ['Kyzenn', 'JGL', 75, 'AGGRO', 'Alter Ego X']
   },
@@ -86,8 +78,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 94,
     budgetJt: 5000,
     wageBudgetJt: 800,
-    expectationId: 'Rebut Kembali Takhta Juara MPL ID',
-    expectationEn: 'Reclaim the MPL ID Championship Crown',
     coachId: 'c_cw',
     sub: ['Killuaa', 'MID', 75, 'SCALE', 'S18 Active Sub']
   },
@@ -103,8 +93,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 93,
     budgetJt: 4000,
     wageBudgetJt: 420,
-    expectationId: 'Lolos Playoff & Kembali ke Papan Atas (Top 4)',
-    expectationEn: 'Qualify for Playoffs & Return to Top 4',
     coachId: 'c_aldo',
     sub: ['Natco', 'EXP', 74, 'OBJ', 'EVOS Icon Call-Up']
   },
@@ -120,8 +108,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 70,
     budgetJt: 2200,
     wageBudgetJt: 380,
-    expectationId: 'Tembus Babak Playoff (Top 6)',
-    expectationEn: 'Break Into Playoffs (Top 6)',
     coachId: 'c_right',
     sub: ['Valkyy', 'EXP', 73, 'OBJ', 'Dewa United Heka']
   },
@@ -137,8 +123,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 96,
     budgetJt: 4600,
     wageBudgetJt: 410,
-    expectationId: 'Bangkit ke Playoff & Kembalikan Kejayaan Kerajaan',
-    expectationEn: 'Bounce Back to Playoffs & Restore the Kingdom',
     coachId: 'c_adi',
     sub: ['Rexo', 'EXP', 73, 'OBJ', 'RRQ Sena']
   },
@@ -154,8 +138,6 @@ export const S18_CLUBS: ClubProfile[] = [
     fanbase: 68,
     budgetJt: 1200,
     wageBudgetJt: 440,
-    expectationId: 'Keluar dari Zona Bawah & Kejutkan Playoff (Top 6)',
-    expectationEn: 'Escape Bottom Zone & Upset Into Playoffs',
     coachId: 'c_erpang',
     sub: ['Febriii', 'EXP', 72, 'OBJ', 'S18 Active Sub']
   }

@@ -41,6 +41,7 @@ import { knockoutOn, type KnockoutToday } from './knockout';
 import { formatDate, getSeasonCalendar, leagueWeek } from './seasonCalendar';
 import { knockoutLabel, nextEvent, pendingScreen, registrationOpen, seasonOver } from './seasonFlow';
 import {
+  clubTarget,
   buildJobMarket,
   createDefaultManagerCareer,
   evaluateEndOfSeasonBoard,
@@ -227,9 +228,9 @@ export function acceptManagerJob(clubOrgId: string): void {
 
   sendLetter('board_welcome', {
 category: 'BOARD',
-slots: { tim: club.name, target: club.expectationId.charAt(0).toLowerCase() + club.expectationId.slice(1) }, chips: [`Bursa ditutup ${formatDate(STATE.seasonNum, STATE.calDay + STATE.offSeason!.maxDays - 1, true)}`],
+slots: { tim: club.name, target: clubTarget(club.orgId).textId.replace(/^./, (c) => c.toLowerCase()) }, chips: [`Bursa ditutup ${formatDate(STATE.seasonNum, STATE.calDay + STATE.offSeason!.maxDays - 1, true)}`],
  titleEn: `Appointed Head Manager of ${club.name} (Season ${STATE.seasonNum})!`,
- bodyEn: `Welcome to ${club.name}! The Board handed you full Transfer Budget control until the window closes. Target: ${club.expectationEn}.`
+ bodyEn: `Welcome to ${club.name}! The Board handed you full Transfer Budget control until the window closes. Target: ${clubTarget(club.orgId).textEn}.`
 });
 
   STATE.screen = 'SEASON';
