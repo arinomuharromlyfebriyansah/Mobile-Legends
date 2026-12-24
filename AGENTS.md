@@ -240,4 +240,10 @@ src/
 ## 29. Board Goals (added Dec 2026, owner request)
 - **One source**: `clubTarget(orgId)` in `engine/boardEngine.ts` holds what the board demands of a club. Club selection, job offers, the welcome letter, the Board page and the season review all read it. Never write a goal as separate text.
 - **Secondary goals count** in the season review: derbies (at least as many wins as defeats) or youth (someone aged 20 or younger in at least 2 games), +4 or -4 confidence each; finances +4 or -8. Only tier 1 clubs with an entry in `RIVALRY_PAIRS` get the derby goal, the others the youth goal.
+- **Dismissal** (softened at the owner's request, Dec 2026): confidence 10 or less, two missed mandatory goals in a row with confidence below 35, or three in a row. A league defeat costs 1 while the goal is still met, 3 far below it (three ranks, or last), otherwise 2. The Board page states the rule; change both together.
 - **Check**: `npx tsx scripts/board-check.mts` must print PASS.
+
+## 30. Money of AI Clubs (added Dec 2026, owner request)
+- `engine/aiBudget.ts`: each window an AI club may spend 60% of its `budgetJt`, plus the fees it receives. Buyers and sellers are booked with `aiTransferFee`; ask `aiFreeJt` / `aiCanPay` before a club bids. Open bids for our players and races against us are set aside. Free agents cost no fee.
+- Every new way for an AI club to buy a player must use these functions.
+- **Check**: `npx tsx scripts/ai-budget-check.mts` must print PASS.

@@ -35,6 +35,12 @@ for (const c of CLUBS) {
 }
 // Careers from before: a derby goal without a derby is neither rewarded nor blamed
 S.startCareerS18('NAVI'); goal('YOUTH_DEV').id = 'RIVALRY_PRIDE'; STATE.board.confidence = 50; review(1); ok(STATE.board.confidence === 62, 'no derby, no effect');
+// Dismissal: low confidence, two misses with low confidence, or three misses
+const sacked = (confidence: number, fails: number): boolean => { S.startCareerS18('BTR'); STATE.board.confidence = confidence; STATE.board.consecutiveMandatoryFails = fails; return review(9).wasSacked; };
+ok(sacked(24, 0) && !sacked(60, 0), 'low confidence alone ends it'); ok(sacked(45, 1) && !sacked(80, 1), 'two misses end it only with low confidence'); ok(sacked(100, 2), 'three misses always end it');
+// Defeats: 1 while the goal is met, 2 below it, 3 far below or last
+const cost = (club: string, rank: number): number => { S.startCareerS18(club); const b0 = STATE.board.confidence; B.recordBoardMatchReaction('XXX', 'X', false, 'REGULAR', rank, 0); return b0 - STATE.board.confidence; };
+ok([cost('GEEK', 8), cost('GEEK', 9), cost('DEWA', 6), cost('DEWA', 7), cost('ONIC', 5)].join() === '1,3,1,2,3', 'the price of a defeat follows the goal');
 ok(B.buildJobMarket('SACKED', 19).offers.every((o: any) => o.expectationId === B.clubTarget(o.clubOrgId).textId), 'job offers show the real goal');
 console.log(errors ? `${errors} errors` : 'PASS');
 process.exit(errors ? 1 : 0);

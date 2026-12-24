@@ -7,6 +7,7 @@ import { STATE } from '../core/state';
 import { getAcademyRosterFromWorld, getClubRosterFromWorld, MDL_CLUBS } from '../data/activeDatabase';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
 import { ROLES } from '../data/rosters';
+import { aiFreeJt, aiTransferFee } from './aiBudget';
 import { chooseAiStance, ensureAiClubs } from './aiClubs';
 import { coachRep, getClubHeadCoach } from './coachCarousel';
 import { calcExpectedWageJt, calcMarketValueJt, fmtJt } from './financeEngine';
@@ -351,6 +352,7 @@ export function findInterClubMove(buyerId: string): Player | null {
   const buyerAppeal = clubAppeal(buyerId);
   const starters = getClubRosterFromWorld(STATE.worldPlayers, buyerId).slice(0, 5);
   const foreignOk = mplOf(buyerId).filter(isForeign).length < 3;
+  const money = aiFreeJt(buyerId);
   let best: { p: Player; gain: number; sellerId: string } | null = null;
   starters.forEach((s) => {
     STATE.worldPlayers.forEach((p) => {
@@ -360,7 +362,7 @@ export function findInterClubMove(buyerId: string): Player | null {
       if (!foreignOk && isForeign(p)) return;
       if ((p.age ?? 22) > 28) return;
       const gain = p.rating - s.rating;
-      if (gain < 3) return;
+      if (gain < 3 || calcMarketValueJt(p) > money) return;
       if (!best || gain > best.gain) best = { p, gain, sellerId };
     });
   });
@@ -386,6 +388,7 @@ export function completeInterClubMove(p: Player, buyerId: string): boolean {
   const buyer = getS18ClubProfile(buyerId);
   const fee = calcMarketValueJt(p);
   collectSellOn(p, fee);
+  aiTransferFee(buyerId, sellerId, fee);
   assignToAiClub(p, buyerId, 'STARTER');
   p.movedFor = STATE.offSeason?.toSeason;
   clubMoves(buyerId).in++;

@@ -5,6 +5,7 @@ import { requestRender, STATE } from '../core/state';
 import { getClubRosterFromWorld, MDL_CLUBS } from '../data/activeDatabase';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
 import { ROLES } from '../data/rosters';
+import { aiFreeJt, aiTransferFee } from './aiBudget';
 import { clubLastRank, MAX_SQUAD, tryInterClubMove } from './aiWorld';
 import { activeDeals, closeAllDeals, maybeReceiveBid, tickDeals } from './deals';
 import { calcExpectedWageJt, calcMarketValueJt, ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
@@ -406,8 +407,10 @@ function signOutsider(orgId: string): boolean {
   const taken = new Set([...STATE.roster.map((x) => x?.id), ...activeDeals().map((d) => d.playerId)]);
   // Academies of other MPL clubs are not a shop
   const affiliated = new Set(MDL_CLUBS.filter((m) => m.parentOrgId && m.parentOrgId !== orgId).map((m) => m.id));
+  const money = aiFreeJt(orgId);
   const pick = STATE.worldPlayers
     .filter((p) => {
+      if (calcMarketValueJt(p) > money) return false;
       if (taken.has(p.id) || justMoved(p) || p.clubId === orgId || p.role !== weakest.role || affiliated.has(p.clubId ?? '')) return false;
       if ((p.nationality ?? 'ID') !== 'ID' && foreignCount >= 2) return false;
       if (p.tier === 'LFT') return p.rating >= weakest.ovr;
@@ -421,6 +424,7 @@ function signOutsider(orgId: string): boolean {
   const from = pick.orgName;
   const fee = pick.tier === 'LFT' ? 0 : calcMarketValueJt(pick);
   if (pick.tier === 'MPL' && pick.clubId) clubMoves(pick.clubId).out++;
+  aiTransferFee(orgId, pick.clubId, fee);
   collectSellOn(pick, fee);
   movePlayerToAiClub(pick, orgId, calcExpectedWageJt(pick), 'STARTER');
   clubMoves(orgId).in++;

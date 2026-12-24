@@ -77,6 +77,17 @@ const YOUTH_AGE = 20;
 const YOUTH_GAMES = 2;
 const youthPlayed = (): boolean => STATE.roster.some((p) => p && (p.age ?? 21) <= YOUTH_AGE && (p.gamesPlayed ?? 0) >= YOUTH_GAMES);
 
+/** When the season review ends in a dismissal */
+const SACK_CONFIDENCE = 10;
+/** Missing the mandatory goal this often in a row ends it when confidence is low too ... */
+const FAILS_WHEN_LOW = 2;
+export const LOW_CONFIDENCE = 35;
+/** ... and this often in any case */
+export const MAX_FAILS = 3;
+
+/** A league defeat costs little while the goal is still met, and most far below it. */
+const defeatPenalty = (rank: number, target: number): number => (rank <= target ? -1 : rank >= target + 3 || rank === 9 ? -3 : -2);
+
 /** What a secondary goal adds to or takes from board confidence in the season review */
 const SECONDARY_WEIGHT = 4;
 
@@ -250,7 +261,7 @@ export function recordBoardMatchReaction(oppId: string, oppName: string, won: bo
       const bonus = userStreak >= 4 ? 3 : 2;
       adjustBoardConfidence(bonus, `Kemenangan MPL vs ${oppName} (Peringkat #${userRank}).`, `MPL victory vs ${oppName} (Rank #${userRank}).`);
     } else {
-      const pen = userRank >= 8 ? -4 : -2;
+      const pen = defeatPenalty(userRank, clubTarget(b.clubOrgId).rank);
       adjustBoardConfidence(pen, `Kekalahan MPL vs ${oppName} (Peringkat #${userRank}).`, `MPL defeat vs ${oppName} (Rank #${userRank}).`);
     }
   } else if (context === 'PLAYOFF') {
@@ -354,17 +365,18 @@ export function evaluateEndOfSeasonBoard(params: {
     );
   }
 
-  // Rule 03 Sec 4 Sacking Condition: confidence <= 10 OR 2 consecutive mandatory fails!
-  const wasSacked = b.confidence <= 10 || b.consecutiveMandatoryFails >= 2;
+  const fails = b.consecutiveMandatoryFails;
+  const sackedForFails = fails >= MAX_FAILS || (fails >= FAILS_WHEN_LOW && b.confidence < LOW_CONFIDENCE);
+  const wasSacked = b.confidence <= SACK_CONFIDENCE || sackedForFails;
   if (wasSacked) {
     b.sacked = true;
     b.sackReasonId =
-      b.consecutiveMandatoryFails >= 2
-        ? `Gagal memenuhi target wajib manajemen 2 musim berturut-turut di ${club.name}.`
+      sackedForFails
+        ? `Gagal memenuhi target wajib manajemen ${fails} musim berturut-turut di ${club.name}.`
         : `Kepercayaan Board anjlok ke ${b.confidence}/100 setelah performa mengecewakan di Season ${STATE.seasonNum}.`;
     b.sackReasonEn =
-      b.consecutiveMandatoryFails >= 2
-        ? `Failed mandatory Board objectives for 2 consecutive seasons at ${club.name}.`
+      sackedForFails
+        ? `Failed mandatory Board objectives for ${fails} consecutive seasons at ${club.name}.`
         : `Board confidence plummeted to ${b.confidence}/100 after a disappointing Season ${STATE.seasonNum}.`;
 
     sendLetter('board_sacked', {
@@ -417,12 +429,12 @@ export function evaluateEndOfSeasonBoard(params: {
     ? `🚨 DIPECAT (${b.confidence}/100): ${b.sackReasonId}`
     : mandatoryMet
       ? `✅ Board Puas (${b.confidence}/100) — Target Wajib Tercapai!`
-      : `⚠️ Board Memberi Peringatan (${b.confidence}/100) — Gagal Target Wajib (${b.consecutiveMandatoryFails}/2)`;
+      : `⚠️ Board Memberi Peringatan (${b.confidence}/100) — Gagal Target Wajib (${b.consecutiveMandatoryFails}/${MAX_FAILS})`;
   const verdictEn = wasSacked
     ? `🚨 SACKED (${b.confidence}/100): ${b.sackReasonEn}`
     : mandatoryMet
       ? `✅ Board Pleased (${b.confidence}/100) — Mandatory Target Met!`
-      : `⚠️ Board Warning (${b.confidence}/100) — Mandatory Target Missed (${b.consecutiveMandatoryFails}/2)`;
+      : `⚠️ Board Warning (${b.confidence}/100) — Mandatory Target Missed (${b.consecutiveMandatoryFails}/${MAX_FAILS})`;
 
   return { mandatoryMet, wasSacked, verdictId, verdictEn };
 }

@@ -5,7 +5,7 @@ import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
-import { ensureBoardState, ensureManagerCareer } from '../engine/boardEngine';
+import { ensureBoardState, ensureManagerCareer, LOW_CONFIDENCE, MAX_FAILS } from '../engine/boardEngine';
 import { fmtJt } from '../engine/financeEngine';
 import { acceptManagerJob } from '../engine/season';
 import {
@@ -110,11 +110,11 @@ export function renderBoardTab(): string {
       </div>
 
       <div class="board-meta-row">
-        <span class="txt-muted">≤ 10 = ${L('Dipecat (Sacked → Job Market)', 'Sacked → Manager Job Market')}</span>
+        <span class="txt-muted">${L(`Dipecat di akhir musim bila kepercayaan 10 atau kurang, bila target wajib gagal dua kali beruntun dengan kepercayaan di bawah ${LOW_CONFIDENCE}, atau gagal ${MAX_FAILS} kali beruntun.`, `Sacked at the end of a season with confidence of 10 or less, after two missed mandatory goals in a row with confidence below ${LOW_CONFIDENCE}, or after ${MAX_FAILS} in a row.`)}</span>
         <span class="txt-sec num">
           ${L('Rekor Derby:', 'Derby Record:')} <span class="txt-win txt-bold">${b.derbyWins}W</span>–<span class="txt-loss txt-bold">${b.derbyLosses}L</span>
           · ${L('Gagal Wajib Beruntun:', 'Consecutive Mandatory Fails:')}
-          <span class="${b.consecutiveMandatoryFails > 0 ? 'txt-loss' : 'txt-win'} txt-bold">${b.consecutiveMandatoryFails}/2</span>
+          <span class="${b.consecutiveMandatoryFails > 0 ? 'txt-loss' : 'txt-win'} txt-bold">${b.consecutiveMandatoryFails}/${MAX_FAILS}</span>
         </span>
       </div>
     `

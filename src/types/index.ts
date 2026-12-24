@@ -721,6 +721,8 @@ export interface OffSeasonState {
   cooldowns: Record<string, number>;
   /** Signings and departures per AI club, to keep squads recognisable. */
   clubMoves: Record<string, { in: number; out: number }>;
+  /** Transfer money left per AI club (engine/aiBudget.ts). A club that is missing has not spent anything yet. */
+  aiBudget?: Record<string, number>;
   bidsReceived: number;
   rumours?: TransferRumour[];
   /** Mainstays we sold in this window. */

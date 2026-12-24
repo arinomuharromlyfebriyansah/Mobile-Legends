@@ -2,9 +2,10 @@ import type { Player, RivalClub, TransferDeal } from '../types';
 import { STATE } from '../core/state';
 import { getClubRosterFromWorld } from '../data/activeDatabase';
 import { S18_CLUBS } from '../data/clubs';
+import { aiCanPay, aiFreeJt, aiTransferFee } from './aiBudget';
 import { clubAppeal, MAX_SQUAD } from './aiWorld';
 import { round10 } from './dealTerms';
-import { calcExpectedWageJt, calcMarketValueJt, fmtJt } from './financeEngine';
+import { calcExpectedWageJt, fmtJt } from './financeEngine';
 import { collectSellOn } from './payments';
 import { rumouredBuyer } from './rumours';
 import { addTransferNews, clubMoves, getClubNameById, movePlayerToAiClub, moveLimits } from './transferEngine';
@@ -26,14 +27,14 @@ export function canSign(orgId: string, p: Player): boolean {
 export function rivalFor(d: TransferDeal, p: Player, valueJt: number): RivalClub | null {
   if (d.raced || STATE.offSeason?.seasonReady) return null;
   d.raced = true;
+  const opening = round10(Math.max(valueJt, d.limitJt) * (1.03 + STATE.rng() * 0.05));
   const known = rumouredBuyer(p.id);
-  const id = known && canSign(known, p) ? known : null;
+  const id = known && canSign(known, p) && aiCanPay(known, opening) ? known : null;
   if (!id && STATE.rng() > (p.rating >= 85 ? 0.35 : p.rating >= 80 || p.isWonderkid ? 0.22 : 0.06)) return null;
-  const clubs = S18_CLUBS.filter((c) => canSign(c.orgId, p) && c.budgetJt * 1.6 >= calcMarketValueJt(p) * 0.6);
+  const clubs = S18_CLUBS.filter((c) => canSign(c.orgId, p) && aiCanPay(c.orgId, opening));
   const pick = id ?? clubs.map((c) => ({ id: c.orgId, w: STATE.rng() * (20 + clubAppeal(c.orgId)) })).sort((a, b) => b.w - a.w)[0]?.id;
   if (!pick) return null;
-  const opening = round10(Math.max(valueJt, d.limitJt) * (1.03 + STATE.rng() * 0.05));
-  const rival = { clubId: pick, clubName: getClubNameById(pick), valueJt: opening, limitJt: round10(Math.max(opening, d.limitJt * (1.05 + STATE.rng() * 0.35))), raises: 0 };
+  const rival = { clubId: pick, clubName: getClubNameById(pick), valueJt: opening, limitJt: Math.max(opening, Math.min(aiFreeJt(pick), round10(d.limitJt * (1.05 + STATE.rng() * 0.35)))), raises: 0 };
   addTransferNews('BIDDING_WAR', `${rival.clubName} ikut menawar ${p.baseName}, incaran ${STATE.config.teamName}.`, `${rival.clubName} bid against ${STATE.config.teamName} for ${p.baseName}.`);
   return rival;
 }
@@ -52,6 +53,7 @@ export function rivalSigns(d: TransferDeal, p: Player): boolean {
   if (!r || p.clubId !== d.clubId || !canSign(r.clubId, p)) return false;
   if (p.clubId && p.tier === 'MPL') clubMoves(p.clubId).out++;
   collectSellOn(p, r.valueJt);
+  aiTransferFee(r.clubId, p.clubId, r.valueJt);
   movePlayerToAiClub(p, r.clubId, calcExpectedWageJt(p), 'STARTER');
   clubMoves(r.clubId).in++;
   STATE.offSeason!.racesLost = (STATE.offSeason!.racesLost ?? 0) + 1;

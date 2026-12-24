@@ -45,6 +45,7 @@ import { brokeDenial } from './rumours';
 import { isMainstay, teammateSold } from './squadQuestions';
 import { fmtDay } from './calendar';
 import { initPlayerDyn } from './team';
+import { aiBudgetJt, aiCanPay, aiFreeJt, aiTransferFee } from './aiBudget';
 import { addTransferNews, calcClubAskingPriceJt, clubMoves, getClubNameById, getPlayerReleaseClauseJt, justMoved, movePlayerToAiClub, moveLimits, windowDaysLeft } from './transferEngine';
 
 /** The user's own transfer talks: signing players and answering bids. */
@@ -468,11 +469,11 @@ export function approachFreeAgent(playerId: string): DealResult {
   return done();
 }
 
-function rollRival(p: Player): RivalBidOffer | null {
+function rollRival(p: Player, feeJt: number): RivalBidOffer | null {
   if (STATE.offSeason?.seasonReady) return null;
   const demand = p.rating >= 85 ? 0.45 : p.rating >= 80 || p.isWonderkid ? 0.28 : 0.1;
   if (STATE.rng() > demand) return null;
-  const rivals = S18_CLUBS.filter((c) => c.tier <= 2 && canSign(c.orgId, p));
+  const rivals = S18_CLUBS.filter((c) => c.tier <= 2 && canSign(c.orgId, p) && aiCanPay(c.orgId, feeJt));
   if (!rivals.length) return null;
   const rival = rivals[Math.floor(STATE.rng() * rivals.length)];
   const wageJt = Math.round(calcExpectedWageJt(p) * (0.98 + STATE.rng() * 0.22));
@@ -486,7 +487,7 @@ function openContractTalks(d: TransferDeal, p: Player, topic: string | null, bea
   d.patience = 3;
   d.contract = null;
   d.expectedWageJt = calcExpectedWageJt(p);
-  d.rivalBid = beaten ? null : rollRival(p);
+  d.rivalBid = beaten ? null : rollRival(p, d.terms.feeJt);
   d.dueDay = waitDay(ANSWER_DAYS);
   note(d, 'Klubnya sudah setuju. Sekarang giliran pemainnya.', 'The club has agreed. Now it is up to the player.');
   if (d.clubId === 'LFT') note(d, 'Dia bebas transfer, jadi hanya kontraknya yang perlu disepakati.', 'He is a free agent, so only the contract has to be agreed.');
@@ -555,6 +556,7 @@ function resolvePlayer(d: TransferDeal): void {
     if (utility < rv.wageJt / expected + (rv.prestige - ambitionReq) * 0.008 + roleScore(rv.rolePromise, p)) {
       close(d, L(`Dia memilih ${rv.clubName}.`, `He chose ${rv.clubName}.`));
       collectSellOn(p, d.terms.feeJt);
+      aiTransferFee(rv.clubId, d.clubId, d.terms.feeJt);
       movePlayerToAiClub(p, rv.clubId, rv.wageJt, rv.rolePromise);
       clubMoves(rv.clubId).in++;
       addTransferNews('OFFICIAL', `${p.baseName} memilih ${rv.clubName} setelah juga berbicara dengan ${STATE.config.teamName}.`, `${p.baseName} chooses ${rv.clubName} after also talking to ${STATE.config.teamName}.`);
@@ -642,6 +644,7 @@ function completeSigning(d: TransferDeal, p: Player, c: DealContract): void {
   }
 
   if (!free) bookTransfer('PAY', p, d.clubName, d.terms, userClub(), os.toSeason);
+  if (!free) aiTransferFee(null, d.clubId, fee);
   recordFinanceEntry('EXPENSE', agentFeeJt(d), `Biaya agen ${p.baseName}`, `Agent fee: ${p.baseName}`, true);
   recordFinanceEntry('EXPENSE', c.bonusJt, `Bonus tanda tangan ${p.baseName}`, `Signing bonus: ${p.baseName}`, true);
 
@@ -831,7 +834,7 @@ export function interestedClub(p: Player): string | null {
     if (squad.length >= MAX_SQUAD) return false;
     if (foreign && squad.filter((x) => (x.nationality ?? 'ID') !== 'ID').length >= 3) return false;
     const best = Math.max(60, ...squad.filter((x) => x.role === p.role).map((x) => x.rating));
-    return p.rating >= best + (p.transferListed ? (askingPriceJt(p) <= calcMarketValueJt(p) * 0.85 ? -3 : -1) : 1) && c.budgetJt * 1.6 >= calcMarketValueJt(p) * 0.6;
+    return p.rating >= best + (p.transferListed ? (askingPriceJt(p) <= calcMarketValueJt(p) * 0.85 ? -3 : -1) : 1) && aiCanPay(c.orgId, calcMarketValueJt(p) * (p.transferListed ? 0.9 : 1.05));
   });
   if (!options.length) return null;
   return options.map((c) => ({ id: c.orgId, w: STATE.rng() * (c.prestige + (9 - clubLastRank(c.orgId)) * 2) })).sort((a, b) => b.w - a.w)[0].id;
@@ -852,7 +855,7 @@ export function maybeReceiveBid(): void {
   const again = os.deals.find((d) => d.dir === 'OUT' && d.stage === 'FAILED' && d.noteEn === REJECTED_EN && STATE.calDay - d.openedDay >= 3 && os.deals.filter((x) => x.dir === 'OUT' && x.playerId === d.playerId && x.clubId === d.clubId).length === 1);
   if (again && STATE.rng() < 0.4) {
     const p = players.find((x) => x.id === again.playerId);
-    if (p) {
+    if (p && aiCanPay(again.clubId, again.limitJt * 1.08)) {
       receiveBid(p, again.clubId, { ...again.terms, feeJt: round10(again.terms.feeJt * (1.1 + STATE.rng() * 0.1)) }, again.limitJt * 1.08, true);
       return;
     }
@@ -862,7 +865,7 @@ export function maybeReceiveBid(): void {
   const buyer = p && interestedClub(p);
   if (!p || !buyer) return;
   const mv = calcMarketValueJt(p);
-  const limit = mv * (p.transferListed ? 0.9 + STATE.rng() * 0.25 : 1.05 + STATE.rng() * 0.35);
+  const limit = Math.min(aiFreeJt(buyer), mv * (p.transferListed ? 0.9 + STATE.rng() * 0.25 : 1.05 + STATE.rng() * 0.35));
   let opening = limit * (0.78 + STATE.rng() * 0.12);
   if (p.transferListed && p.askJt) {
     // Nobody calls about a price far above what he is worth to them
@@ -889,7 +892,8 @@ function shapeBid(p: Player, buyer: string, valueJt: number): DealTerms {
 /** A bid from a club the press or the deadline brought in. */
 export function bidFrom(p: Player, clubId: string, fixed?: { terms: DealTerms; limitJt: number; topic: string }): boolean {
   if (!STATE.offSeason || dealFor(p.id) || STATE.roster.length <= 5 || !canSign(clubId, { ...p, clubId: userClub() })) return false;
-  const limit = fixed?.limitJt ?? calcMarketValueJt(p) * (1.05 + STATE.rng() * 0.35);
+  if (!aiCanPay(clubId, fixed?.limitJt ?? calcMarketValueJt(p) * 1.05)) return false;
+  const limit = fixed?.limitJt ?? Math.min(aiFreeJt(clubId), calcMarketValueJt(p) * (1.05 + STATE.rng() * 0.35));
   receiveBid(p, clubId, fixed?.terms ?? shapeBid(p, clubId, limit * (0.78 + STATE.rng() * 0.12)), limit, false, fixed?.topic);
   return true;
 }
@@ -904,7 +908,7 @@ function receiveBid(p: Player, buyer: string, terms: DealTerms, limitJt: number,
   d.dueDay = waitDay(BID_DAYS);
   // Sometimes a second club is ready to compete
   const second = !STATE.offSeason!.seasonReady && topic === 'bid_in' && STATE.rng() < (p.rating >= 84 || p.transferListed ? 0.35 : 0.18) ? interestedClub(p) : null;
-  if (second) d.rivalClub = { clubId: second, clubName: getClubNameById(second), valueJt: 0, limitJt: Math.round(calcMarketValueJt(p) * (p.transferListed ? 0.9 + STATE.rng() * 0.25 : 1 + STATE.rng() * 0.4)), raises: 0 };
+  if (second) d.rivalClub = { clubId: second, clubName: getClubNameById(second), valueJt: 0, limitJt: Math.round(Math.min(aiFreeJt(second), calcMarketValueJt(p) * (p.transferListed ? 0.9 + STATE.rng() * 0.25 : 1 + STATE.rng() * 0.4))), raises: 0 };
   letter(d, topic, {
     urgent: true,
     slots: { saingan: d.rivalClub?.clubName ?? '' },
@@ -958,8 +962,8 @@ function resolveAuction(d: TransferDeal): void {
   const p = findPlayer(d.playerId);
   const r = d.rivalClub;
   if (!p || !r) return close(d, L('Pemain tidak tersedia.', 'The player is not available.'));
-  const first = { id: d.clubId, name: d.clubName, max: d.limitJt * (0.9 + STATE.rng() * 0.14) };
-  const other = { id: r.clubId, name: r.clubName, max: r.limitJt * (0.9 + STATE.rng() * 0.14) };
+  const first = { id: d.clubId, name: d.clubName, max: Math.min(aiBudgetJt(d.clubId), d.limitJt * (0.9 + STATE.rng() * 0.14)) };
+  const other = { id: r.clubId, name: r.clubName, max: Math.min(aiFreeJt(r.clubId), r.limitJt * (0.9 + STATE.rng() * 0.14)) };
   const now = dealValueJt(d.terms, p, userClub(), d.clubId);
   d.rivalClub = null;
   d.patience = 0;
@@ -1064,6 +1068,7 @@ export function acceptBid(dealId: string): DealResult {
   STATE.roster.splice(idx, 1);
   movePlayerToAiClub(p, d.clubId, calcExpectedWageJt(p), 'STARTER');
   clubMoves(d.clubId).in++;
+  aiTransferFee(d.clubId, null, fee);
   bookTransfer('RECEIVE', p, d.clubName, d.terms, d.clubId, STATE.offSeason!.toSeason);
   if (owed && owed.amount > 0) recordFinanceEntry('EXPENSE', owed.amount, `Bagian ${owed.clubName} dari penjualan ${p.baseName} (${owed.pct}%)`, `${owed.clubName}'s share of ${p.baseName}'s sale (${owed.pct}%)`, true);
   p.sellOn = d.terms.sellOnPct > 0 ? { clubId: userClub(), clubName: STATE.config.teamName, pct: d.terms.sellOnPct, baseJt: fee } : undefined;

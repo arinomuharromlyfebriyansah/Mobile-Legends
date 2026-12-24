@@ -43,7 +43,7 @@ Between MPL match weeks, managers allocate **1 Weekly Focus** (plus optional Ind
 - At the start of every season, the Club Board sets **Mandatory Objectives** based on Club Tier & Finances (e.g., ONIC/BTR: *"Top 2 & International Qualification"*; Geek Fam: *"Avoid 9th Place / Build Youth"*).
 - **Board Confidence (`0..100`):** Starts at `60`. Moves up/down after rivalry matches (*El Clasico*, *Royal Derby*), weekly standings, finances, and playoff results.
 - **Sacking & Job Market:**
-  - If Board Confidence drops to `<= 10` at season end (or fails mandatory goal 2 seasons in a row) → **YOU ARE SACKED!**
+  - If Board Confidence drops to `<= 10` at season end (or fails the mandatory goal 2 seasons in a row with confidence below 35, or 3 seasons in a row) → **YOU ARE SACKED!**
   - Sacked managers do NOT get Game Over — you enter the **Manager Job Market** where clubs with vacant/underperforming seats offer interviews based on your **Manager Reputation**, letting you rebuild your career at another franchise (true Football Manager journey!).
 
 ## 5. Complete Annual Competitive Calendar (Infinite Multi-Season Loop)
