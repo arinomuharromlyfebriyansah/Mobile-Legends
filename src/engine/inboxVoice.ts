@@ -62,7 +62,7 @@ export function sendLetter(topic: string, input: LetterInput): InboxMessage {
   if (!def) throw new Error(`Unknown letter topic "${topic}"`);
   const key = input.key ?? '';
   // Club names carry a season suffix in the data; nobody says it out loud
-  const slots = Object.fromEntries(Object.entries(input.slots ?? {}).map(([k, v]) => [k, v.replace(' (S18)', '')]));
+  const slots = Object.fromEntries(Object.entries(input.slots ?? {}).map(([k, v]) => [k, v.replace(/ \(S\d+\)$/, '')]));
   const facts: Facts = { ...input.facts, again: countEvents(`letter:${topic}`, key, SEASON_LONG.has(topic) ? 99 : AGAIN_DAYS) };
   const line = pickText(
     def.lines.map((item, i) => ({ id: `in.${topic}.${i}`, when: item.when, item })),

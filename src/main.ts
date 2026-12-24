@@ -92,6 +92,7 @@ import {
 } from './engine/season';
 import { initBoardBindings } from './ui/boardView';
 import { initStaffBindings } from './ui/staffView';
+import { initSeasonStatsBindings } from './ui/seasonStatsView';
 import { initTacticsBindings } from './ui/tacticsView';
 import { initInstructionBindings } from './ui/instructionsView';
 import { initMediaBindings } from './ui/mediaView';
@@ -238,6 +239,7 @@ initFinancesBindings();
 initStaffBindings();
 initInstructionBindings();
 initTacticsBindings();
+initSeasonStatsBindings();
 initMediaBindings();
 initBoardBindings();
 initPostseasonBindings();

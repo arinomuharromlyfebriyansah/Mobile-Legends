@@ -74,6 +74,7 @@ import { validateSwapImportQuota } from './ovr';
 import { staffMatchPrepBonus } from './staff';
 import { getInstruction, instructionEdge, instructionsFor, targetEdge, teamInstructions, userInstructions } from './playerInstructions';
 import { recordMatchLog } from './matchAnalysis';
+import { liveLines, pickAssists, recordSeasonGame } from './seasonStats';
 import { applyMomentToStats, momentText, rollFightMoment, rollObjectiveSteal } from './liveMoments';
 
 /**
@@ -908,16 +909,10 @@ function creditLiveKills(live: LiveGameState, team: 'U' | 'O', count: number, fo
       const kIdx = pickWeighted(weights, rng);
       live.pStats[kIdx].k++;
       live.pStats[kIdx].rating = +clamp(live.pStats[kIdx].rating + 0.38, 4.5, 10.0).toFixed(1);
-      for (let a = 0; a < 2; a++) {
-        const aIdx = pickWeighted(
-          live.pStats.map((ps, j) => (j === kIdx ? 0 : 0.6 + (live.perfU?.slots[j]?.attrs.teamfight ?? 80) / 100)),
-          rng
-        );
-        if (aIdx !== kIdx) {
-          live.pStats[aIdx].a++;
-          live.pStats[aIdx].rating = +clamp(live.pStats[aIdx].rating + 0.14, 4.5, 10.0).toFixed(1);
-        }
-      }
+      pickAssists(live.pStats.map((_, j) => live.perfU?.slots[j]?.attrs.teamfight ?? 80), kIdx, rng).forEach((aIdx) => {
+        live.pStats[aIdx].a++;
+        live.pStats[aIdx].rating = +clamp(live.pStats[aIdx].rating + 0.14, 4.5, 10.0).toFixed(1);
+      });
       if (live.oppPStats.length === 5) {
         const odIdx = pickWeighted(live.oppPStats.map((ps, j) => deathWeight(live.perfO?.slots[j], ps.role) * (getInstruction(live.instrO?.[j])?.deathMult ?? 1) * (STATE.oppTarget === ps.role ? 1.3 : 1)), rng);
         live.oppPStats[odIdx].d++;
@@ -935,9 +930,11 @@ function creditLiveKills(live: LiveGameState, team: 'U' | 'O', count: number, fo
         const okIdx = pickWeighted(oWeights, rng);
         live.oppPStats[okIdx].k++;
         live.oppPStats[okIdx].rating = +clamp(live.oppPStats[okIdx].rating + 0.38, 4.5, 10.0).toFixed(1);
-        const oaIdx = (okIdx + 1 + Math.floor(rng() * 4)) % 5;
-        live.oppPStats[oaIdx].a++;
-        live.oppPStats[oaIdx].rating = +clamp(live.oppPStats[oaIdx].rating + 0.14, 4.5, 10.0).toFixed(1);
+        // Assists by the same rule for both sides; only the first moves the opponent's rating
+        pickAssists(live.oppPStats.map((_, j) => live.perfO?.slots[j]?.attrs.teamfight ?? 80), okIdx, rng).forEach((oaIdx, n) => {
+          live.oppPStats[oaIdx].a++;
+          if (n === 0) live.oppPStats[oaIdx].rating = +clamp(live.oppPStats[oaIdx].rating + 0.14, 4.5, 10.0).toFixed(1);
+        });
       }
     }
   }
@@ -1693,6 +1690,15 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     mins,
     players: live.pStats.map((ps, i) => ({ id: STATE.roster[i]?.id ?? ps.name, name: ps.name, role: ps.role, rating: ps.rating }))
   });
+  if (m.context === 'REGULAR') {
+    recordSeasonGame(
+      [
+        { teamId: 'USER', kills: live.killsU, deaths: live.killsO, turtles: live.turtlesU, lords: live.lordsU, towers: live.turretsU, lines: liveLines(live.pStats, STATE.roster.slice(0, 5), 'USER') },
+        { teamId: m.opp.id, kills: live.killsO, deaths: live.killsU, turtles: live.turtlesO, lords: live.lordsO, towers: live.turretsO, lines: liveLines(live.oppPStats, getMatchStarters(m.opp), m.opp.id) }
+      ],
+      userWon ? 0 : 1
+    );
+  }
   m.games.push(gRec);
   m.lastGame = gRec;
   m.timeoutActiveForGame = false;

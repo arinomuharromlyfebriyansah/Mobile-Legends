@@ -15,12 +15,13 @@ import type {
   TrainSessionId,
   TrainTemplateId
 } from '../types';
+import { renderSeasonStats } from './seasonStatsView';
 import { squadCount } from '../engine/lineup';
 import { knockoutOn, nextKnockoutDay } from '../engine/knockout';
 import { getInternationalEventInfo } from '../engine/mdlLeague';
 import { payments } from '../engine/payments';
 import { absDay, dateParts, formatDate, fromAbsDay, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
-import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, betweenSeasons, todayUserMatch } from '../engine/seasonFlow';
+import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, betweenSeasons, shownSeason, todayUserMatch } from '../engine/seasonFlow';
 import { renderKnockoutTab, skipButton } from './knockoutView';
 import { listedTag, renderTransferList, squadRoleName } from './listingView';
 import { contractLeft } from './contractView';
@@ -2721,7 +2722,7 @@ export function renderSeason(): string {
                 defaultSortDir: 'asc',
                 sortValue: (r) => r.team.name,
                 render: (r) =>
-                  `<span class="team-cell">${clubEmblem(r.team.id, 20)}<button type="button" class="link-btn" data-action="dash-open-club" data-club="${r.team.isUser ? 'USER' : r.team.id}">${r.team.name.replace(' (S18)', '')}</button></span>`
+                  `<span class="team-cell">${clubEmblem(r.team.id, 20)}<button type="button" class="link-btn" data-action="dash-open-club" data-club="${r.team.isUser ? 'USER' : r.team.id}">${r.team.name.replace(/ \(S\d+\)$/, '')}</button></span>`
               },
               {
                 key: 'wins',
@@ -2770,7 +2771,7 @@ export function renderSeason(): string {
               activeId: activeLeagueTab,
               ariaLabel: L('Kompetisi', 'Competitions'),
               tabs: [
-                { id: 'MPL', label: `MPL ID S${STATE.seasonNum}`, iconName: 'trophy' },
+                { id: 'MPL', label: `MPL ID S${shownSeason()}`, iconName: 'trophy' },
                 { id: 'SCHEDULE', label: L('Jadwal', 'Schedule'), iconName: 'calendar' },
                 { id: 'MDL', label: 'MDL Indonesia', count: 16, iconName: 'graduationCap' }
               ]
@@ -2784,7 +2785,7 @@ export function renderSeason(): string {
                   : activeLeagueTab === 'SCHEDULE'
                     ? `<div class="tile-grid">${renderMplScheduleView(teamMap)}</div>`
                     : `
-                <div class="grid-2">
+                <div class="ls-grid">
                   ${renderTile({
                     title: t('standings'),
                     iconName: 'barChart',
@@ -2802,15 +2803,7 @@ export function renderSeason(): string {
                       ariaLabel: L('Klasemen MPL ID', 'MPL ID Standings')
                     })
                   })}
-                  ${renderTile({
-                    title: L('Aktivitas Manajer', 'Manager Feed'),
-                    iconName: 'activity',
-                    size: 'full',
-                    body:
-                      STATE.logs.length > 0
-                        ? `<div class="tile-feed-list tile-feed-tall">${STATE.logs.map((l) => `<div class="log-entry ${l.type}">${stripEmoji(logText(l))}</div>`).join('')}</div>`
-                        : renderTileEmpty(L('Belum ada catatan aktivitas.', 'No activity yet.'))
-                  })}
+                  ${renderSeasonStats()}
                 </div>
               `
               }

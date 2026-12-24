@@ -1,4 +1,5 @@
 import type { ManagerProfile } from '../types';
+import { resetSeasonStats } from './seasonStats';
 import { addLog, logEntry } from '../core/activityLog';
 import type {
   CalendarRound,
@@ -324,6 +325,7 @@ export function launchSeason(startDay = STATE.config.gameType === 'CAREER_S18' ?
     streak: 0
   };
   STATE.teams = [userTeam, ...rivals];
+  resetSeasonStats(STATE.seasonNum || 18);
   STATE.schedule = buildSchedule(STATE.teams, STATE.seasonNum || 18);
   STATE.week = 1;
   STATE.transferUsed = false;

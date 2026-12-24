@@ -1,3 +1,4 @@
+import { playerBoard } from './seasonStats';
 import { sendLetter } from './inboxVoice';
 import { addLog } from '../core/activityLog';
 import { fillEmptyLanes } from './lineup';
@@ -545,7 +546,11 @@ export function generateSeasonAwards(standings: Team[]): SeasonAwards {
   }
 
   cands.sort((a, b) => b.score - a.score);
-  const mvp = cands[0] || {
+  // The regular season MVP is whoever leads the MVP list on the Competition page
+  const topMvp = playerBoard('MVP', 1)[0];
+  const listed = topMvp && cands.find((c) => c.name === topMvp.name);
+  if (listed) listed.avgRating = +(topMvp.rating / topMvp.g).toFixed(2);
+  const mvp = listed || cands[0] || {
     name: STATE.roster[1]?.baseName || 'MVP',
     club: STATE.config.teamName,
     clubId: 'USER',
@@ -575,7 +580,7 @@ export function generateSeasonAwards(standings: Team[]): SeasonAwards {
 
   // First Team All-MPL ID (5 roles)
   const firstTeam: SeasonAwardWinner[] = ROLES.map((role) => {
-    const bestRole = cands.find((c) => c.role === role) || mvp;
+    const bestRole = mvp.role === role ? mvp : cands.find((c) => c.role === role) || mvp;
     return {
       name: bestRole.name,
       club: bestRole.club,

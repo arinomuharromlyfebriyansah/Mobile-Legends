@@ -45,7 +45,7 @@ export interface TodayTask {
 const CUP_LAST_DAY = 6;
 
 const career = (): boolean => STATE.config.gameType === 'CAREER_S18';
-const name = (club: string): string => club.replace(' (S18)', '');
+const name = (club: string): string => club.replace(/ \(S\d+\)$/, '');
 const letterOf = (test: (m: (typeof STATE.inbox)[number]) => boolean): string | undefined => (STATE.inbox ?? []).find(test)?.id;
 
 function passed(id: string): boolean {

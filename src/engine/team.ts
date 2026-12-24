@@ -29,6 +29,7 @@ import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio } from './ovr';
 import { exPlayerEdge, exPlayersOf } from './exPlayers';
 import { instructionEdge, targetEdge, teamInstructions } from './playerInstructions';
 import { recordMatchLog } from './matchAnalysis';
+import { recordSimulatedGame } from './seasonStats';
 
 /**
  * Temperature of the power-difference → single-game win probability curve used by every
@@ -482,8 +483,9 @@ export function simulateSeries(
     }
 
     const winTeam = aWins ? teamA : teamB;
-    const winKills = 11 + Math.floor(rng() * 12);
-    const loseKills = Math.max(1, winKills - 4 - Math.floor(rng() * 8));
+    // Same level as the live engine (about 18 against 11)
+    const winKills = 12 + Math.floor(rng() * 13);
+    const loseKills = Math.max(1, winKills - 3 - Math.floor(rng() * 8));
     const mins = 12 + Math.floor(rng() * 11);
     const moments = getLang() === 'id'
       ? [`Retribution Lord steal krusial menit ${mins - 2}!`, `Wipeout 5-0 di pit Lord!`, `Split push straight push ke Base!`, `Snowball bersih sejak Turtle pertama!`]
@@ -535,6 +537,16 @@ export function simulateSeries(
       factors,
       expectedWin: expectedWin !== undefined ? +expectedWin.toFixed(3) : undefined
     });
+    if (context === 'REGULAR') {
+      recordSimulatedGame(
+        [
+          { team: teamA, starters: startersA, slots: perfA.slots, ratings: ratingsA, kills: aWins ? winKills : loseKills, objMacro: perfA.objMacro },
+          { team: teamB, starters: startersB, slots: perfB.slots, ratings: ratingsB, kills: aWins ? loseKills : winKills, objMacro: perfB.objMacro }
+        ],
+        aWins ? 0 : 1,
+        g
+      );
+    }
     if (userOpp && factors) {
       const userStarters = teamA.isUser ? startersA : startersB;
       recordMatchLog({

@@ -58,6 +58,38 @@ export interface PlayerSeasonStats {
   uniqueHeroes: number;
 }
 
+/** Totals of one player over the regular season (engine/seasonStats.ts). */
+export interface SeasonPlayerStat {
+  name: string;
+  role: Role;
+  /** Club of his last game */
+  teamId: string;
+  g: number;
+  k: number;
+  d: number;
+  a: number;
+  mvp: number;
+  /** Sum of his game ratings */
+  rating: number;
+  heroes: string[];
+}
+
+export interface SeasonTeamStat {
+  g: number;
+  k: number;
+  d: number;
+  a: number;
+  turtles: number;
+  lords: number;
+  towers: number;
+}
+
+export interface SeasonStats {
+  season: number;
+  players: Record<string, SeasonPlayerStat>;
+  teams: Record<string, SeasonTeamStat>;
+}
+
 export interface ClubProfile {
   orgId: string;
   name: string;
@@ -1777,6 +1809,7 @@ export interface GameState {
   oppTarget: Role | null;
   /** Per-game log of the user's matches for post-match analysis. */
   matchLog: MatchLogEntry[];
+  seasonStats: SeasonStats | null;
   media: MediaState | null;
   narrative: NarrativeState | null;
   promises: PlayerPromise[];

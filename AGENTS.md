@@ -255,3 +255,11 @@ src/
 - **Squad page = information only**. Every action on a player (lane, training, promotion, renewal, sale, MDL) is on the Tactics page or in his profile. Do not add buttons back to the Squad tables.
 - **Tactics page** (`ui/tacticsView.ts`, map in `ui/components/laneMap.ts`, our own drawing): at 1440x900 and 1602x832 nothing scrolls; extra content goes in a tab. Below 1180px one part at a time. Drag and drop must work with mouse and touch, and every move must also be possible with buttons.
 - **Check**: `npx tsx scripts/lineup-check.mts` must print PASS.
+
+## 32. Season Statistics (added Dec 2026, owner request)
+- `engine/seasonStats.ts` books every MPL ID regular season game into `STATE.seasonStats`: simulated games through `recordSimulatedGame` (called by `simulateSeries` with context `REGULAR`), live games through `recordSeasonGame`. Playoffs, cups and international games do not count. A new way to play a league game must book it too.
+- The box score of a simulated game has its own random numbers and never changes a result. Its level (kills, assists, turrets) follows the live engine; if you retune one, compare the other.
+- The statistics start again in `launchSeason` and stay on show in the transfer window, like the league table (`shownSeason()`).
+- The regular season MVP award goes to the leader of the MVP list.
+- UI: `ui/seasonStatsView.ts`, tabs for players and clubs, six top fives each.
+- **Check**: `npx tsx scripts/season-stats-check.mts` must print PASS.
