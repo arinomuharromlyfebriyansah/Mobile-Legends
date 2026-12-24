@@ -1,3 +1,4 @@
+import { promiseDeadline, promiseOf } from '../engine/playerFuture';
 import { autoSaveCareer } from '../core/persistence';
 import type { Player, SquadRoleType } from '../types';
 import { L } from '../core/i18n';
@@ -6,6 +7,7 @@ import { requestRender, STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
 import {
   calcCurrentMonthlyWageBillJt,
+  bonusCreditJt,
   calcExpectedWageJt, renewalAskJt,
   calcMarketValueJt,
   ensureClubFinances,
@@ -322,6 +324,9 @@ export function openRenewContractModal(rosterIdx: number, feedbackMsg = ''): voi
   const ask = renewalAskJt(p, curRole);
   const suggestWage = Math.max(curWage, ask);
   const note = expiryNote(p);
+  const open = promiseOf(p.id);
+  const promise = open?.kind === 'CONTRACT' ? open : null;
+  const credit = bonusCreditJt(p);
 
   const html = `
     <div class="modal-head">
@@ -330,8 +335,9 @@ export function openRenewContractModal(rosterIdx: number, feedbackMsg = ''): voi
     </div>
     <p class="modal-subline num">
       ${p.role} · OVR ${ratingValue(p.rating)} (PA ${p.potential ?? p.rating}) · ${L('Usia', 'Age')} ${p.age ?? 20} ·
-      ${L('Meminta sekitar', 'Asks about')} <span class="txt-info txt-bold">${fmtJt(ask)}/${L('bln', 'mo')}</span>
+      ${promise ? L('Kamu janjikan minimal', 'You promised at least') : L('Meminta sekitar', 'Asks about')} <span class="txt-info txt-bold">${fmtJt(ask)}/${L('bln', 'mo')}</span>
     </p>
+    ${promise ? `<p class="deal-warn">${icon('alert', 13)} ${L(`Kamu menjanjikan kontrak baru dengan gaji minimal ${fmtJt(promise.need)}/bln ${promiseDeadline(promise)}. Tawaran di bawah itu pasti ditolak.`, `You promised a new contract worth at least ${fmtJt(promise.need)}/mo ${promiseDeadline(promise)}. He turns down anything lower.`)}</p>` : ''}
     ${note ? `<p class="deal-warn">${icon('alert', 13)} ${note}</p>` : ''}
     ${feedbackMsg ? `<div class="modal-feedback">${stripEmoji(feedbackMsg)}</div>` : ''}
     <div class="modal-form-box">
@@ -359,7 +365,7 @@ export function openRenewContractModal(rosterIdx: number, feedbackMsg = ''): voi
         </select>
       </div>
     </div>
-    <p class="deal-hint">${L('Bonus tanda tangan sebesar 1,1 kali gaji bulanan dibayar saat dia setuju.', 'A signing bonus of 1.1 monthly wages is paid when he agrees.')}${STATE.offSeason ? '' : ` ${L('Musim yang sedang berjalan ikut dihitung.', 'The current season counts as the first one.')}`}</p>
+    <p class="deal-hint">${L('Bonus tanda tangan sebesar 1,1 kali gaji bulanan dibayar saat dia setuju.', 'A signing bonus of 1.1 monthly wages is paid when he agrees.')}${credit ? ` ${L(`${fmtJt(credit)} yang sudah kamu bayar untuk kontrak di bawah janji dipotong dari bonus ini.`, `The ${fmtJt(credit)} you already paid for a contract below the promise is taken off this bonus.`)}` : ''}${STATE.offSeason ? '' : ` ${L('Musim yang sedang berjalan ikut dihitung.', 'The current season counts as the first one.')}`}</p>
     <div class="modal-footer-actions">
       <button type="button" class="btn-sm" data-action="fin-modal-close">${L('Batal', 'Cancel')}</button>
       <button type="button" class="btn-primary" data-action="fin-renew-submit" data-slot="${rosterIdx}">${icon('check', 14)} ${L('Ajukan Kontrak Baru', 'Submit Renewal Offer')}</button>

@@ -1,12 +1,13 @@
 import type { ClubFinanceState, FinanceLedgerEntry, Player, SquadRoleType } from '../types';
-import { formatDate } from './seasonCalendar';
+import { formatDate, fromAbsDay } from './seasonCalendar';
 import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
 import { pushInboxMessage } from './lockerRoom';
-import { futureLevel, onRenewed, wantsOut } from './playerFuture';
+import { futureLevel, onRenewed, promisedWageJt, promiseOf, wantsOut } from './playerFuture';
+import { today } from './payments';
 import { addMorale } from './team';
 import { seasonStaffAndFacilityCostJt } from './staff';
 
@@ -299,9 +300,31 @@ function renewalMood(p: Player, squadRole: SquadRoleType): number {
   );
 }
 
-/** Monthly wage at which he signs, rounded up. */
+/** Monthly wage at which he signs, rounded up. A promised contract is worth what was promised, no less and no more. */
 export function renewalAskJt(p: Player, squadRole: SquadRoleType = 'STARTER'): number {
-  return Math.max(10, Math.ceil(calcExpectedWageJt(p) * Math.max(0.6, 0.94 - renewalMood(p, squadRole))));
+  return promisedWageJt(p) ?? Math.max(10, Math.ceil(calcExpectedWageJt(p) * Math.max(0.6, 0.94 - renewalMood(p, squadRole))));
+}
+
+const bonusLabel = (p: Player): string => `Bonus Perpanjangan Kontrak ${p.baseName}`;
+
+/**
+ * Signing bonuses already paid since we promised him a contract. Older versions let him sign below the
+ * promise, which cost a bonus and settled nothing: that money counts towards the contract that does.
+ */
+export function bonusCreditJt(p: Player): number {
+  const x = promiseOf(p.id);
+  if (x?.kind !== 'CONTRACT') return 0;
+  const now = STATE.seasonNum || 18;
+  const days = new Set<string>();
+  for (let d = x.madeOn; d <= today(); d++) [now - 1, now].forEach((s) => days.add(`S${s}, ${formatDate(s, fromAbsDay(s, d))}`));
+  return ensureClubFinances()
+    .ledger.filter((e) => e.type === 'EXPENSE' && e.labelId.startsWith(`${bonusLabel(p)} (`) && days.has(e.dayLabel))
+    .reduce((a, e) => a + e.amountJt, 0);
+}
+
+/** What signing him costs at once: 1.1 monthly wages, less what he already received. */
+export function renewalBonusJt(p: Player, wageJt: number): number {
+  return Math.max(0, Math.round(wageJt * 1.1) - bonusCreditJt(p));
 }
 
 export function renewPlayerContract(
@@ -319,13 +342,15 @@ export function renewPlayerContract(
     };
   }
   const fin = ensureClubFinances();
-  const signingBonusJt = Math.round(wageJt * 1.1);
+  const promised = promisedWageJt(p);
+  const signingBonusJt = renewalBonusJt(p, wageJt);
   if (signingBonusJt > fin.balanceJt + 500) {
     return { ok: false, msg: L('Kas klub tidak mencukupi untuk bonus perpanjangan kontrak.', 'Insufficient club cash for renewal signing bonus.') };
   }
 
   p.renewalTalk = STATE.offSeason?.toSeason ?? STATE.seasonNum;
-  if (wantsOut(p)) {
+  // The contract we promised is the one thing he still wants to hear about
+  if (wantsOut(p) && promised === null) {
     return { ok: false, msg: L(`${p.baseName} ingin pindah dan belum mau membahas kontrak. Bicarakan masa depannya lebih dulu.`, `${p.baseName} wants to leave and will not discuss a contract yet. Talk to him about his future first.`) };
   }
 
@@ -333,6 +358,15 @@ export function renewPlayerContract(
   const roleOk = squadRole === 'STARTER' || p.rating < 82 || (p.ambition ?? 6) <= 7;
   const ask = renewalAskJt(p, squadRole);
 
+  if (promised !== null && wageJt < promised) {
+    return {
+      ok: false,
+      msg: L(
+        `${p.baseName} menolak. Kamu menjanjikan minimal ${fmtJt(promised)}/bln, jadi dia tidak mau menandatangani yang lebih rendah.`,
+        `${p.baseName} refuses. You promised at least ${fmtJt(promised)}/mo, so he will not sign for less.`
+      )
+    };
+  }
   if (wageJt < ask) {
     const msg = L(
       `${p.baseName} menolak tawaran ini. Dia meminta minimal ${fmtJt(ask)}/bln${!roleOk ? ', atau jaminan tempat di tim inti' : ''}.`,
@@ -365,13 +399,13 @@ export function renewPlayerContract(
   recordFinanceEntry(
     'EXPENSE',
     signingBonusJt,
-    `Bonus Perpanjangan Kontrak ${p.baseName} (${len} Musim)`,
+    `${bonusLabel(p)} (${len} Musim)`,
     `Contract Renewal Bonus: ${p.baseName} (${len} Seasons)`,
     false
   );
   sendLetter('contract_renewed', {
 category: 'TRANSFER',
-slots: { pemain: p.baseName }, chips: [`${fmtJt(wageJt)}/bulan`, `${len} musim`, `Peran: ${squadRole}`, `Bonus ${fmtJt(signingBonusJt)}`, 'Morale naik'],
+slots: { pemain: p.baseName }, chips: [`${fmtJt(wageJt)}/bulan`, `${len} musim`, `Peran: ${squadRole}`, `Bonus ${fmtJt(signingBonusJt)}`, promised !== null && 'Janjimu ditepati', 'Morale naik'],
  titleEn: `Contract Renewed: ${p.baseName} (${len} Seasons)`,
  bodyEn: `${p.baseName} signed a new ${len}-season contract at ${fmtJt(wageJt)}/mo (Role: ${squadRole}, Bonus: ${fmtJt(signingBonusJt)}). Player morale boosted!`
 });

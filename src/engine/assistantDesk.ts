@@ -9,7 +9,7 @@ import { expiredPlayers } from './contracts';
 import { calcExpectedWageJt, calcMarketValueJt, ensureClubFinances, fmtJt, renewalAskJt, renewPlayerContract } from './financeEngine';
 import { sendLetter } from './inboxVoice';
 import { today } from './payments';
-import { promises, wantsOut } from './playerFuture';
+import { promisedWageJt, promises, wantsOut } from './playerFuture';
 import { answerBlocked, answerSquad, hasReplacement, isOpenQuestion, questions } from './squadQuestions';
 import { askingPriceJt } from './transferList';
 import { fillSquad, squadShort } from './todayTasks';
@@ -93,7 +93,7 @@ function settleContracts(done: string[]): void {
   promises().filter((x) => x.kind === 'CONTRACT' && x.dueOn === today()).forEach((x) => {
     const slot = slotOf(x.playerId);
     const p = STATE.roster[slot];
-    if (p && !renew(p, Math.max(x.need, renewalAskJt(p, slot < 5 ? 'STARTER' : 'SUB')), done)) done.push(L(`Gagal menepati janji kontrak ${p.baseName}`, `Could not keep the contract promise to ${p.baseName}`));
+    if (p && !renew(p, x.need, done)) done.push(L(`Gagal menepati janji kontrak ${p.baseName}`, `Could not keep the contract promise to ${p.baseName}`));
   });
   const os = STATE.offSeason;
   if (!os || os.day < os.maxDays) return;
@@ -101,7 +101,7 @@ function settleContracts(done: string[]): void {
     const slot = slotOf(p.id);
     const ask = renewalAskJt(p, slot < 5 ? 'STARTER' : 'SUB');
     const needed = STATE.roster.filter((x) => x && (x === p || !expiredPlayers().includes(x))).length <= 5;
-    const fair = ask <= calcExpectedWageJt(p) * 1.15;
+    const fair = promisedWageJt(p) !== null || ask <= calcExpectedWageJt(p) * 1.15;
     if ((needed || (worthKeeping(p, slot) && fair)) && renew(p, ask, done)) return;
     done.push(L(`Tidak memperpanjang ${p.baseName}, dia pergi gratis`, `Did not renew ${p.baseName}, who leaves for free`));
   });

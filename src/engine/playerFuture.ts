@@ -37,6 +37,12 @@ export const GRUDGE_SEASONS = 2;
 export const promises = (): PlayerPromise[] => (STATE.promises ??= []);
 export const promiseOf = (playerId: string): PlayerPromise | null => promises().find((x) => x.playerId === playerId) ?? null;
 
+/** The monthly wage we promised him in a new contract, or null. */
+export function promisedWageJt(p: Player): number | null {
+  const x = promiseOf(p.id);
+  return x?.kind === 'CONTRACT' ? x.need : null;
+}
+
 export function futureLevel(p: Player): FutureLevel {
   const s = p.unrest?.score ?? 0;
   return s >= WANTS_OUT ? 'WANTS_OUT' : s >= UPSET ? 'UPSET' : s >= RESTLESS ? 'RESTLESS' : 'CALM';

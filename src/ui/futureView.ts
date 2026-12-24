@@ -74,7 +74,8 @@ export function renderFutureLetter(playerId: string): string {
           <button type="button" class="btn-sm" data-action="chat-open-player" data-player-id="${p.id}">${icon('message', 13)} ${L('Ajak bicara', 'Talk to him')}</button>
         </div>`
       : '';
-  return `<section class="deal-card">${futureStatus(p)}${minutes}${listing}</section>`;
+  const owed = promiseOf(p.id)?.kind === 'CONTRACT' ? `<div class="future-actions"><button type="button" class="btn-primary" data-action="fin-renew" data-slot="${slot}">${L('Tawarkan kontrak yang dijanjikan', 'Offer the promised contract')}</button></div>` : '';
+  return `<section class="deal-card">${futureStatus(p)}${owed}${minutes}${listing}</section>`;
 }
 
 /** What answering a bid would mean for him. */

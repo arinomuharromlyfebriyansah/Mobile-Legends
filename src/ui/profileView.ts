@@ -1,4 +1,5 @@
 import type { AttrKey, GamePhase, Player } from '../types';
+import { promisedWageJt } from '../engine/playerFuture';
 import { squadCount } from '../engine/lineup';
 import { getS18ClubProfile } from '../data/clubs';
 import { L } from '../core/i18n';
@@ -521,7 +522,7 @@ function contractBlock(s: Seen): string {
           ${row(L('Sisa kontrak', 'Contract left'), c ? contractLeft(c.seasonsLeft) : `S${p.contractEnd ?? 19}`)}
           ${mine ? row(L('Peran yang dijanjikan', 'Promised role'), squadRoleName(c?.squadRole, slot)) : ''}
           ${c ? row(L('Klausul pelepasan', 'Release clause'), `<span class="num">${fmtJt(c.releaseClauseIDR / 1_000_000)}</span>`) : ''}
-          ${mine && c && !c.isLoan ? row(L('Permintaan gaji baru', 'New wage demand'), `<span class="num">${L('sekitar', 'about')} ${fmtJt(renewalAskJt(p))}</span>/${L('bulan', 'month')}`) : ''}
+          ${mine && c && !c.isLoan ? row(promisedWageJt(p) === null ? L('Permintaan gaji baru', 'New wage demand') : L('Gaji yang kamu janjikan', 'Wage you promised'), `<span class="num">${promisedWageJt(p) === null ? L('sekitar', 'about') : 'min.'} ${fmtJt(renewalAskJt(p))}</span>/${L('bulan', 'month')}`) : ''}
           ${c?.isLoan ? row(L('Status', 'Status'), L('Pinjaman', 'On loan')) : ''}
           ${row(L('Nilai pasar', 'Market value'), `<span class="num">${s.own || s.view.known ? fmtJt(calcMarketValueJt(p)) : `${L('sekitar', 'about')} ${fmtJt(calcMarketValueJt(p))}`}</span>`)}
           ${mine && p.transferListed && p.askJt ? row(L('Harga yang kamu minta', 'Your asking price'), `<span class="num">${fmtJt(p.askJt)}</span>`) : ''}

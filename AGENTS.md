@@ -263,3 +263,8 @@ src/
 - The regular season MVP award goes to the leader of the MVP list.
 - UI: `ui/seasonStatsView.ts`, tabs for players and clubs, six top fives each.
 - **Check**: `npx tsx scripts/season-stats-check.mts` must print PASS.
+
+## 33. Promised Contracts (added Dec 2026, owner request)
+- While a `CONTRACT` promise is open, `renewalAskJt` is exactly the promised wage, and `renewPlayerContract` refuses anything lower without charging a bonus. Every screen that names his wage demand must use `renewalAskJt` / `promisedWageJt`, never a formula of its own.
+- `bonusCreditJt` returns bonuses paid in older saves for contracts below the promise; they come off the next signing bonus.
+- **Check**: `npx tsx scripts/future-check.mts` must print PASS.

@@ -1,4 +1,5 @@
 import type { Player } from '../types';
+import { promisedWageJt } from '../engine/playerFuture';
 import { L } from '../core/i18n';
 import { STATE } from '../core/state';
 import { fmtDay } from '../engine/calendar';
@@ -37,12 +38,12 @@ function row(id: string): string {
   const p = slot >= 0 ? STATE.roster[slot]! : STATE.worldPlayers.find((x) => x.id === id);
   if (!p) return '';
   const gone = slot < 0;
-  const done = !gone && contractSeasons(p) > 1;
+  const done = !gone && contractSeasons(p) > 1 && promisedWageJt(p) === null;
   return `
     <li class="today-item">
       <div class="today-text">
         <span>${roleTag(p.role)} <span class="txt-bold">${p.baseName}</span> <span class="num">${ratingValue(p.rating)}</span></span>
-        <span class="txt-sec">${gone ? L('Sudah tidak di skuadmu', 'No longer in your squad') : `${contractLeft(contractSeasons(p))}, ${L('meminta sekitar', 'asks about')} ${fmtJt(renewalAskJt(p))}/${L('bulan', 'month')}`}</span>
+        <span class="txt-sec">${gone ? L('Sudah tidak di skuadmu', 'No longer in your squad') : `${contractLeft(contractSeasons(p))}, ${promisedWageJt(p) === null ? L('meminta sekitar', 'asks about') : L('kamu janjikan minimal', 'you promised at least')} ${fmtJt(renewalAskJt(p))}/${L('bulan', 'month')}`}</span>
       </div>
       ${gone ? '' : `<div class="today-actions">${done ? `<span class="tag green">${L('Aman', 'Settled')}</span>` : renewButton(slot, isExpired(p))}</div>`}
     </li>`;

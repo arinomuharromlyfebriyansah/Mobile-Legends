@@ -98,4 +98,16 @@ const run = (style: 'careless' | 'caring', club: string): Record<string, number>
 };
 const Fl = await at('/engine/seasonFlow.ts'); void Fin; void W;
 for (const club of ['NAVI', 'EVOS', 'ONIC']) for (const st of ['careless', 'caring'] as const) console.log(club, st, JSON.stringify(run(st, club)));
+// --- A promised contract: every screen names the promised wage, less is refused and costs nothing, the promised wage settles it
+S.startCareerS18('AE'); for (const v of STATE.roster.filter((x: any) => x && !x.contract?.isLoan)) {
+  const slot = STATE.roster.indexOf(v); v.unrest = undefined; STATE.finances.balanceJt = 9000; const free = Fin.renewalAskJt(v); ok(roll(0, () => U.convince(v.id, 'CONTRACT')).ok, 'promise made'); const x = U.promiseOf(v.id), old = Fin.getPlayerMonthlyWageJt(v);
+  ok(Fin.renewalAskJt(v, 'STARTER') === x.need && Fin.renewalAskJt(v, 'SUB') === x.need && x.need !== free, `${v.baseName} asks what was promised`);
+  const cash = STATE.finances.balanceJt, low = Fin.renewPlayerContract(slot, x.need - 1, 2, 'STARTER'); ok(!low.ok && low.msg.includes(Fin.fmtJt(x.need)) && STATE.finances.balanceJt === cash && Fin.getPlayerMonthlyWageJt(v) === old && U.promiseOf(v.id) === x, 'less is refused, nothing is paid');
+  // A save from before: he signed below the promise twice, and that money counts
+  const twice = slot % 2 === 0; if (twice) { STATE.calDay++; [1, 2].forEach(() => Fin.recordFinanceEntry('EXPENSE', 30, `Bonus Perpanjangan Kontrak ${v.baseName} (2 Musim)`, 'x')); Fin.recordFinanceEntry('EXPENSE', 999, `Bonus Perpanjangan Kontrak ${v.baseName}x (2 Musim)`, 'x'); }
+  ok(Fin.bonusCreditJt(v) === (twice ? 60 : 0), `credit ${Fin.bonusCreditJt(v)}`);
+  if (slot === 1) v.unrest = { ...v.unrest, score: 90, cause: 'BID_REJECTED', since: P.today(), fails: 0 };
+  const kept = STATE.managerTrust?.kept ?? 0, before = STATE.finances.balanceJt; const yes = Fin.renewPlayerContract(slot, x.need, 2, 'STARTER');
+  ok(yes.ok && !U.promiseOf(v.id) && STATE.managerTrust.kept === kept + 1 && before - STATE.finances.balanceJt === Math.max(0, Math.round(x.need * 1.1) - (twice ? 60 : 0)) && Fin.bonusCreditJt(v) === 0, `${v.baseName}: the promised wage settles it (${yes.msg})`);
+}
 console.log(errors ? `FAILED (${errors})` : 'PASS'); process.exit(errors ? 1 : 0);
