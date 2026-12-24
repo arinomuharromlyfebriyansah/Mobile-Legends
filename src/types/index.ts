@@ -95,6 +95,8 @@ export interface SaveSlotMeta {
   dayLabel: string;
   record: string;
   savedAt: string;
+  /** Milliseconds, for sorting. Missing in older saves. */
+  savedAtMs?: number;
 }
 export type MatchContext = 'PRESEASON' | 'REGULAR' | 'PLAYOFF' | 'INTL';
 export type MatchPhase = 'PREMATCH' | 'HERO_DRAFT' | 'LIVE' | 'INTERMISSION' | 'SERIES_END';
@@ -1708,6 +1710,8 @@ export interface SeasonSummary {
 }
 
 export interface GameState {
+  /** Names the autosave of this career. Null in careers from before each had its own. */
+  careerId: string | null;
   screen: Screen;
   seasonNum: number;
   config: GameConfig;

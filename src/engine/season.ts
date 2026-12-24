@@ -7,11 +7,12 @@ import type {
   UserMatchInfo
 } from '../types';
 import { getLang, L, t } from '../core/i18n';
-import { autoSaveCareer } from '../core/persistence';
+import { autoSaveCareer, newCareerId } from '../core/persistence';
 import { clamp, hashSeed } from '../core/rng';
 import {
   getTransferCandidates,
   requestRender,
+  resetState,
   setTransferCandidates,
   STATE
 } from '../core/state';
@@ -137,6 +138,9 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   const mgr: ManagerProfile = profile ? { ...profile, attrs: { ...profile.attrs } } : createDefaultManagerProfile();
   mgr.createdSeason = 18;
 
+  // Nothing of a career played before may reach this one
+  resetState();
+  STATE.careerId = newCareerId();
   STATE.config.gameType = 'CAREER_S18';
   STATE.config.franchiseId = club.orgId;
   STATE.config.teamName = club.name;

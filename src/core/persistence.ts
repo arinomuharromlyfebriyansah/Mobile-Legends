@@ -2,7 +2,7 @@ import { ensureCoachCarousel } from '../engine/coachCarousel';
 import type { GameState, SaveSlotMeta } from '../types';
 import { L } from './i18n';
 import { hashSeed } from './rng';
-import { requestRender, setSaveSlotsCache, STATE, stopLiveTimer } from './state';
+import { getSaveSlotsCache, requestRender, resetState, setSaveSlotsCache, STATE } from './state';
 import { settleEverybody } from '../engine/settling';
 import { clearTransferList } from '../engine/transferList';
 import { migrateCalendar, migrateWindow } from './saveMigration';
@@ -57,6 +57,8 @@ async function idbPut(rec: SaveRecord): Promise<void> {
     tx.objectStore(STORE_NAME).put(rec);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    // A full disk aborts the transaction without an error event
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -118,6 +120,19 @@ async function idbDelete(id: string): Promise<void> {
   });
 }
 
+const LEGACY_AUTOSAVE = 'autosave';
+
+export const isAutoSlot = (id: string): boolean => id.startsWith(LEGACY_AUTOSAVE);
+
+/** Every career has its own autosave, so a new career never overwrites another one. */
+export const autoSlotId = (): string => (STATE.careerId ? `${LEGACY_AUTOSAVE}_${STATE.careerId}` : LEGACY_AUTOSAVE);
+
+export const newCareerId = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** The most recent save first. */
+const sortMetas = (list: SaveSlotMeta[]): SaveSlotMeta[] =>
+  list.sort((a, b) => (b.savedAtMs ?? 0) - (a.savedAtMs ?? 0) || Number(isAutoSlot(b.id)) - Number(isAutoSlot(a.id)) || a.id.localeCompare(b.id));
+
 function buildSaveRecord(slotId: string, label: string): SaveRecord {
   const { rng: _omitRng, ...rest } = STATE;
   const clone = JSON.parse(JSON.stringify(rest)) as SerializedState;
@@ -136,7 +151,8 @@ function buildSaveRecord(slotId: string, label: string): SaveRecord {
       seasonNum: STATE.seasonNum || 18,
       dayLabel,
       record,
-      savedAt: new Date().toLocaleString()
+      savedAt: new Date().toLocaleString(),
+      savedAtMs: Date.now()
     },
     state: clone
   };
@@ -148,9 +164,13 @@ function relinkRoster(): void {
   STATE.worldPlayers = (STATE.worldPlayers || []).map((p) => mine.get(p.id) ?? p);
 }
 
+/** A series that goes on after loading must not draw the same luck again in every game. */
+const matchMark = (): string => (STATE.match ? `_${STATE.match.gameNum}_${STATE.match.phase}_${STATE.match.live?.sec ?? 0}` : '');
+
 function applyLoadedState(rec: SaveRecord): void {
-  stopLiveTimer();
   const s = rec.state;
+  // Fields that the save does not have must not keep the value of the career played before it
+  resetState();
   Object.assign(STATE, s);
   STATE.calendarVersion = s.calendarVersion ?? 1;
   if (!STATE.seasonNum) STATE.seasonNum = 18;
@@ -193,13 +213,13 @@ function applyLoadedState(rec: SaveRecord): void {
   ensureManagerCareer();
   ensureSeasonalPatch();
   STATE.livePaused = true;
-  STATE.rng = hashSeed(`${STATE.seed || 'SAVE'}_${STATE.calDay}_${STATE.playoffs?.round || 0}_${STATE.intl?.round || 0}`);
+  STATE.rng = hashSeed(`${STATE.seed || 'SAVE'}_${STATE.calDay}_${STATE.playoffs?.round || 0}_${STATE.intl?.round || 0}${matchMark()}`);
   requestRender();
 }
 
 export async function refreshSaveSlots(shouldRender = true): Promise<SaveSlotMeta[]> {
   const all = await idbGetAll();
-  const metas = all.map((r) => r.meta).sort((a, b) => (a.id === 'autosave' ? -1 : b.id === 'autosave' ? 1 : a.id.localeCompare(b.id)));
+  const metas = sortMetas(all.map((r) => r.meta));
   setSaveSlotsCache(metas);
   if (shouldRender) requestRender();
   return metas;
@@ -213,16 +233,58 @@ export async function saveToSlot(slotId: string, label?: string): Promise<void> 
   await refreshSaveSlots(true);
 }
 
+let warnedSave = false;
+
 export async function autoSaveCareer(): Promise<void> {
   if (STATE.screen === 'SETUP' || STATE.screen === 'DRAFT') return;
-  const rec = buildSaveRecord('autosave', L('Auto-Save Terakhir', 'Latest Auto-Save'));
-  await idbPut(rec);
-  await refreshSaveSlots(false);
+  if (typeof indexedDB === 'undefined' && typeof localStorage === 'undefined') return;
+  const rec = buildSaveRecord(autoSlotId(), L('Auto-Save Terakhir', 'Latest Auto-Save'));
+  try {
+    await idbPut(rec);
+    setSaveSlotsCache(sortMetas([...getSaveSlotsCache().filter((m) => m.id !== rec.id), rec.meta]));
+  } catch {
+    if (warnedSave) return;
+    warnedSave = true;
+    alert(
+      L(
+        'Progres tidak bisa disimpan di browser ini. Penyimpanan mungkin penuh. Pakai Export di menu Save / Load supaya karier tidak hilang.',
+        'Progress cannot be saved in this browser. Storage may be full. Use Export under Save / Load to keep your career.'
+      )
+    );
+  }
+}
+
+const MATCH_SAVE_MS = 1500;
+let matchSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let matchSaveKey = '';
+
+/**
+ * Called after every render of a match. A new phase or score is saved at once, the rest (draft picks,
+ * talks, the running game) shortly after, so a refresh neither loses the series nor undoes a defeat.
+ */
+export function autoSaveMatch(): void {
+  const m = STATE.match;
+  if (STATE.screen !== 'MATCH' || !m) return;
+  const key = [STATE.careerId, STATE.calDay, m.label, m.phase, m.gameNum, m.uScore, m.oScore].join();
+  if (key !== matchSaveKey) {
+    matchSaveKey = key;
+    void autoSaveCareer();
+    return;
+  }
+  matchSaveTimer ??= setTimeout(() => {
+    matchSaveTimer = null;
+    if (STATE.screen === 'MATCH' && STATE.match) void autoSaveCareer();
+  }, MATCH_SAVE_MS);
 }
 
 export async function loadFromSlot(slotId: string): Promise<boolean> {
   const rec = await idbGet(slotId);
   if (!rec || !rec.state) return false;
+  if (!rec.state.careerId && slotId !== LEGACY_AUTOSAVE) {
+    // A manual save from before careers had their own autosave: name it once, so it does not write into another career's
+    rec.state.careerId = newCareerId();
+    await idbPut(rec);
+  }
   applyLoadedState(rec);
   return true;
 }
@@ -250,6 +312,8 @@ export function exportSaveJson(): void {
 export function importSaveJsonFile(inputEl: HTMLInputElement): void {
   const file = inputEl.files?.[0];
   if (!file) return;
+  // The same file can be chosen again
+  inputEl.value = '';
   const reader = new FileReader();
   reader.onload = async () => {
     try {
@@ -258,11 +322,10 @@ export function importSaveJsonFile(inputEl: HTMLInputElement): void {
         alert(L('File save JSON tidak valid!', 'Invalid save JSON file!'));
         return;
       }
-      parsed.id = 'autosave';
-      if (parsed.meta) parsed.meta.id = 'autosave';
-      await idbPut(parsed);
-      await refreshSaveSlots(false);
+      // An imported career is one more career; it never replaces one that is already here
+      parsed.state.careerId = newCareerId();
       applyLoadedState(parsed);
+      await autoSaveCareer();
     } catch {
       alert(L('Gagal membaca file JSON save!', 'Failed to read save JSON file!'));
     }

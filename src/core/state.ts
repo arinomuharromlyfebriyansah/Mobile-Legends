@@ -1,7 +1,9 @@
 import type { GameState, Player, SaveSlotMeta } from '../types';
 import { hashSeed } from './rng';
 
-export const STATE: GameState = {
+/** Everything a career can hold, as it is before one starts. New fields go here. */
+const blankState = (): GameState => ({
+  careerId: null,
   screen: 'SETUP',
   seasonNum: 18,
   config: {
@@ -113,7 +115,17 @@ export const STATE: GameState = {
     nat: 'ALL',
     query: ''
   }
-};
+});
+
+export const STATE: GameState = blankState();
+
+/** Forgets the career in memory, so nothing of it reaches the next one. Match speed and auto-pause are habits of the user and stay. */
+export function resetState(): void {
+  const { liveSpeed, autoPause } = STATE;
+  stopLiveTimer();
+  Object.keys(STATE).forEach((k) => delete (STATE as unknown as Record<string, unknown>)[k]);
+  Object.assign(STATE, blankState(), { liveSpeed, autoPause });
+}
 
 let rendererFn: () => void = () => {};
 let liveTimerId: ReturnType<typeof setInterval> | null = null;

@@ -1,5 +1,5 @@
 import { getLang, L, setLang } from '../core/i18n';
-import { autoSaveCareer } from '../core/persistence';
+import { autoSaveCareer, autoSaveMatch } from '../core/persistence';
 import { STATE, stopLiveTimer } from '../core/state';
 import { drawWheel } from '../engine/draft';
 import { renderJobMarketScreen } from './boardView';
@@ -72,6 +72,7 @@ export function render(): void {
   lastView = view;
 
   renderScreen();
+  autoSaveMatch();
 
   if (!root) return;
   if (viewChanged) window.scrollTo(0, 0);

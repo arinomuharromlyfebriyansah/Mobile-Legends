@@ -225,3 +225,9 @@ src/
 - **Durability** (`engine/fitness.ts`): fixed 1 to 20 per player, three levels. Decides from what stamina burnout is possible, its chance and length. Always ask `burnoutChance`, never compare stamina with 25.
 - **Settling in** (`engine/settling.ts`): anyone new at an MPL club starts 2.5 points down for about 6 weeks of training, imports new to Indonesia 4.5 points for about 10, scaled by character and a countryman. `noticeMove` notices every change of club by comparing `clubId` with `settledAt`, so transfer code need not do anything. The clock stops during the window and the holiday, so newcomers still feel it in the opening weeks. Academy promotions and returns to a known club are free. AI clubs pay the same price in `calcAiTeamPower`.
 - **Check**: `npx tsx scripts/character-check.mts` must print PASS.
+
+## 27. Saves (added Dec 2026, owner request)
+- **One autosave per career**: `STATE.careerId` names it (`autoSlotId()` in `core/persistence.ts`). A new or imported career never writes over another one. Careers from before this keep the slot `autosave`.
+- **Nothing leaks between careers**: `startCareerS18` and loading both call `resetState()` first. A new field of `GameState` gets its empty value in `blankState()` (`core/state.ts`) and needs no other reset.
+- **A match is saved while it runs** (`autoSaveMatch`, called after each render): at once when phase or score changes, otherwise within 1.5 seconds. A refresh goes on from there, paused. Results must be applied by team id, because loaded teams are copies.
+- **Check**: `npx tsx scripts/save-check.mts` must print PASS.

@@ -30,7 +30,7 @@ import { dealButton, renderLetterActions, renderScoutingTalks, renderWindowTile 
 import { renderCoachesTab } from './coachCarouselView';
 import { renderChatTab } from './playerChatView';
 import { getLang, L, t } from '../core/i18n';
-import { deleteSaveSlot, exportSaveJson, loadFromSlot, saveToSlot } from '../core/persistence';
+import { autoSlotId, deleteSaveSlot, exportSaveJson, isAutoSlot, loadFromSlot, saveToSlot } from '../core/persistence';
 import { clamp } from '../core/rng';
 import { getSaveSlotsCache, requestRender, STATE } from '../core/state';
 import { getAcademyRosterFromWorld } from '../data/activeDatabase';
@@ -299,7 +299,9 @@ export function initOverviewBindings(): void {
     },
     'save-delete': (el) => {
       const id = el.dataset.slotId;
-      if (id) void deleteSaveSlot(id);
+      const s = getSaveSlotsCache().find((x) => x.id === id);
+      if (!id || !confirm(L(`Hapus save ${s ? `${s.teamName} (${s.record})` : ''}? Tidak bisa dikembalikan.`, `Delete the save ${s ? `${s.teamName} (${s.record})` : ''}? This cannot be undone.`))) return;
+      void deleteSaveSlot(id);
     },
     'tac-stance': (el) => {
       const st = el.dataset.stance as TacticalStyle | undefined;
@@ -1708,7 +1710,8 @@ export function renderSavesTab(): string {
     { id: 'slot_2', label: L('Slot Simpan 2', 'Save Slot 2') },
     { id: 'slot_3', label: L('Slot Simpan 3', 'Save Slot 3') }
   ];
-  const auto = findSlot('autosave');
+  const auto = findSlot(autoSlotId());
+  const otherCareers = slots.filter((s) => isAutoSlot(s.id) && s.id !== autoSlotId());
 
   return `
     <div class="tile-grid">
@@ -1727,7 +1730,7 @@ export function renderSavesTab(): string {
           </div>
         `,
         body: `
-          <p class="match-helper-text">${L('Progres tersimpan otomatis di browser (IndexedDB) setelah setiap pertandingan. Mendukung Export/Import file .json.', 'Progress auto-saves locally in IndexedDB after every match. Supports portable .json Export/Import.')}</p>
+          <p class="match-helper-text">${L('Progres tersimpan otomatis di browser (IndexedDB) setiap hari dan selama pertandingan. Tiap karier punya auto-save sendiri. Mendukung Export/Import file .json.', 'Progress auto-saves locally in IndexedDB every day and during matches. Each career has its own auto-save. Supports portable .json Export/Import.')}</p>
 
           <div class="save-slot-row save-slot-auto">
             <div class="save-slot-info">
@@ -1736,12 +1739,12 @@ export function renderSavesTab(): string {
                 <span class="txt-bold">${auto ? `${auto.teamName} — S${auto.seasonNum} (${auto.dayLabel})` : L('Belum ada Auto-Save', 'No Auto-Save yet')}</span>
               </div>
               <div class="save-slot-sub num">
-                ${auto ? `Record <span class="txt-bold">${auto.record}</span> · ${L('Disimpan:', 'Saved:')} ${auto.savedAt}` : L('Otomatis tersimpan setelah pertandingan selesai.', 'Automatically written after match completion.')}
+                ${auto ? `Record <span class="txt-bold">${auto.record}</span> · ${L('Disimpan:', 'Saved:')} ${auto.savedAt}` : L('Otomatis tersimpan setiap hari.', 'Automatically written every day.')}
               </div>
             </div>
             <div class="nm-actions">
-              <button type="button" class="btn-sm" data-action="save-slot" data-slot-id="autosave">${icon('save', 13)} ${L('Simpan', 'Save')}</button>
-              ${auto ? `<button type="button" class="btn-primary btn-compact" data-action="save-load" data-slot-id="autosave">Load</button>` : ''}
+              <button type="button" class="btn-sm" data-action="save-slot" data-slot-id="${autoSlotId()}">${icon('save', 13)} ${L('Simpan', 'Save')}</button>
+              ${auto ? `<button type="button" class="btn-primary btn-compact" data-action="save-load" data-slot-id="${auto.id}">Load</button>` : ''}
             </div>
           </div>
 
@@ -1770,6 +1773,30 @@ export function renderSavesTab(): string {
             .join('')}
         `
       })}
+      ${
+        otherCareers.length
+          ? renderTile({
+              title: L('Karier lain', 'Other careers'),
+              iconName: 'save',
+              size: 'full',
+              body: otherCareers
+                .map(
+                  (s) => `
+                <div class="save-slot-row">
+                  <div class="save-slot-info">
+                    <span class="txt-bold">${s.teamName} — S${s.seasonNum} (${s.dayLabel})</span>
+                    <div class="save-slot-sub num">Record <span class="txt-bold">${s.record}</span> · ${L('Disimpan:', 'Saved:')} ${s.savedAt}</div>
+                  </div>
+                  <div class="nm-actions">
+                    <button type="button" class="btn-sm" data-action="save-load" data-slot-id="${s.id}">Load</button>
+                    <button type="button" class="btn-icon" title="${L('Hapus karier', 'Delete career')}" aria-label="${L(`Hapus karier ${s.teamName}`, `Delete career ${s.teamName}`)}" data-action="save-delete" data-slot-id="${s.id}">${icon('trash', 13)}</button>
+                  </div>
+                </div>`
+                )
+                .join('')
+            })
+          : ''
+      }
     </div>
   `;
 }

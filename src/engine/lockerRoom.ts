@@ -29,8 +29,12 @@ function fmtInboxDay(d: number): string {
 export function pushInboxMessage(
   msg: Omit<InboxMessage, 'id' | 'day' | 'dayLabel' | 'read'>
 ): InboxMessage {
+  // The counter starts again when the page reloads, so skip numbers this save already used today
+  const nextId = (): string => `MSG_${STATE.seasonNum}_${STATE.calDay}_${msgSeq++}`;
+  let id = nextId();
+  while (STATE.inbox?.some((m) => m.id === id)) id = nextId();
   const item: InboxMessage = {
-    id: `MSG_${STATE.seasonNum}_${STATE.calDay}_${msgSeq++}`,
+    id,
     day: STATE.calDay,
     dayLabel: fmtInboxDay(STATE.calDay),
     read: false,

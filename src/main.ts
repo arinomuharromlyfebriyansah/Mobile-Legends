@@ -5,6 +5,7 @@ import './styles/layout.css';
 import './styles/components.css';
 
 import {
+  autoSaveCareer,
   deleteSaveSlot,
   exportSaveJson,
   importSaveJsonFile,
@@ -255,6 +256,11 @@ onGlobalKeydown((e: KeyboardEvent) => {
   }
 });
 initUiEvents();
+
+// Leaving the tab in the middle of a match (typical on a phone) keeps the last moment
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && STATE.screen === 'MATCH') void autoSaveCareer();
+});
 
 render();
 void refreshSaveSlots(true);
