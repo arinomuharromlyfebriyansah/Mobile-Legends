@@ -81,17 +81,19 @@ function assignToAiClub(p: Player, orgId: string, role: 'STARTER' | 'SUB'): void
 }
 
 /** Best available signing for a role: own academy first, then free agents, then independent MDL. */
-function bestCandidate(orgId: string, role: Role, foreignOk: boolean): { p: Player; source: 'ACADEMY' | 'LFT' | 'MDL' } | null {
+function bestCandidate(orgId: string, role: Role, foreignOk: boolean, budgetJt = Infinity): { p: Player; source: 'ACADEMY' | 'LFT' | 'MDL' } | null {
   const owned = userOwnedIds();
+  // Players we are negotiating with are left to us
+  const talking = new Set(activeDeals().map((d) => d.playerId));
   const userAcad = userAcademyId();
   const academy = new Set(getAcademyRosterFromWorld(STATE.worldPlayers, orgId).map((p) => p.id));
   const affiliated = new Set(MDL_CLUBS.filter((m) => m.parentOrgId).map((m) => m.id));
   const pool = STATE.worldPlayers.filter((p) => {
-    if (owned.has(p.id) || p.role !== role) return false;
+    if (owned.has(p.id) || p.role !== role || talking.has(p.id) || justMoved(p)) return false;
     if (!foreignOk && isForeign(p)) return false;
     if (academy.has(p.id)) return true;
     if (p.tier === 'LFT') return true;
-    if (p.tier === 'MDL') return p.clubId !== userAcad && !affiliated.has(p.clubId ?? '');
+    if (p.tier === 'MDL') return p.clubId !== userAcad && !affiliated.has(p.clubId ?? '') && calcMarketValueJt(p) <= budgetJt;
     return false;
   });
   let best: { p: Player; source: 'ACADEMY' | 'LFT' | 'MDL'; score: number } | null = null;
@@ -153,6 +155,57 @@ export function ensureAiSquads(only?: string): number {
     });
   });
   return moves;
+}
+
+/** How far a reserve may be below the player who left before the coach looks for someone better. */
+const RESERVE_GAP = 7;
+
+/**
+ * Someone left an AI club: its coach reacts the same day. A decent reserve of the role moves up. Without one he takes
+ * the best of his own academy, the free agents and the independent MDL clubs he can pay for.
+ */
+export function coverDeparture(orgId: string | null | undefined, left: Player): Player | null {
+  if (!isCareer() || !orgId || !aiOrgIds().includes(orgId)) return null;
+  const squad = mplOf(orgId);
+  const reserve = Math.max(0, ...squad.filter((p) => p.role === left.role && !p.transferListed).map((p) => p.rating));
+  if (reserve >= left.rating - RESERVE_GAP) return null;
+  if (reserve > 0 && squad.length >= MAX_SQUAD) return null;
+  const c = bestCandidate(orgId, left.role, squad.filter(isForeign).length < 3, aiFreeJt(orgId));
+  if (!c || c.p.rating <= reserve) return null;
+  const club = getS18ClubProfile(orgId);
+  const from = c.p.orgName;
+  const fee = c.source === 'MDL' ? calcMarketValueJt(c.p) : 0;
+  aiTransferFee(orgId, null, fee);
+  assignToAiClub(c.p, orgId, 'STARTER');
+  if (STATE.offSeason) c.p.movedFor = STATE.offSeason.toSeason;
+  newsLine(
+    c.source === 'ACADEMY'
+      ? `${club.name} menaikkan ${c.p.baseName} (${c.p.role}, OVR ${c.p.rating}) dari akademi MDL untuk menggantikan ${left.baseName}.`
+      : `${club.name} merekrut ${c.p.baseName} (${c.p.role}, OVR ${c.p.rating}) dari ${from} untuk menggantikan ${left.baseName}.`,
+    c.source === 'ACADEMY'
+      ? `${club.name} call up ${c.p.baseName} (${c.p.role}, OVR ${c.p.rating}) from their MDL academy to replace ${left.baseName}.`
+      : `${club.name} sign ${c.p.baseName} (${c.p.role}, OVR ${c.p.rating}) from ${from} to replace ${left.baseName}.`
+  );
+  return c.p;
+}
+
+/** Every AI club without a natural player in a lane finds one. Runs each day of the window, also after retirements. */
+export function coverAiGaps(): void {
+  if (!isCareer()) return;
+  aiOrgIds().forEach((orgId) => {
+    ROLES.forEach((role) => {
+      if (mplOf(orgId).some((p) => p.role === role && !p.transferListed)) return;
+      const c = bestCandidate(orgId, role, mplOf(orgId).filter(isForeign).length < 3, aiFreeJt(orgId));
+      if (!c) return;
+      const club = getS18ClubProfile(orgId);
+      const from = c.source === 'ACADEMY' ? 'akademi MDL' : c.p.orgName;
+      const fromEn = c.source === 'ACADEMY' ? 'their MDL academy' : c.p.orgName;
+      aiTransferFee(orgId, null, c.source === 'MDL' ? calcMarketValueJt(c.p) : 0);
+      assignToAiClub(c.p, orgId, 'STARTER');
+      if (STATE.offSeason) c.p.movedFor = STATE.offSeason.toSeason;
+      newsLine(`${club.name} mengisi posisi ${role} dengan ${c.p.baseName} (OVR ${c.p.rating}) dari ${from}.`, `${club.name} fill their ${role} position with ${c.p.baseName} (OVR ${c.p.rating}) from ${fromEn}.`);
+    });
+  });
 }
 
 /** Start-of-season reset of per-season AI management state. */
@@ -390,6 +443,7 @@ export function completeInterClubMove(p: Player, buyerId: string): boolean {
   collectSellOn(p, fee);
   aiTransferFee(buyerId, sellerId, fee);
   assignToAiClub(p, buyerId, 'STARTER');
+  coverDeparture(sellerId, p);
   p.movedFor = STATE.offSeason?.toSeason;
   clubMoves(buyerId).in++;
   clubMoves(sellerId).out++;

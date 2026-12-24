@@ -241,6 +241,9 @@ export function adaptEnemyPlan(m: ActiveMatchState, lastGame: GameResultRecord |
   m.enemyPlan = ep;
 }
 
+/** Rating of a lane without a player, shown until the manager or his assistant fills it */
+const EMPTY_LANE = 55;
+
 export function calcUserTeamStats(): TeamStats {
   const starters = STATE.roster.slice(0, 5);
   const filled = starters.filter((p): p is Player => p !== null);
@@ -258,7 +261,7 @@ export function calcUserTeamStats(): TeamStats {
   starters.forEach((p, idx) => {
     const reqRole = ROLES[idx];
     if (!p) {
-      roleRatings[reqRole] = 75;
+      roleRatings[reqRole] = STATE.config.gameType === 'CAREER_S18' ? EMPTY_LANE : 75;
       return;
     }
     let eff = effRating(p);
@@ -274,7 +277,9 @@ export function calcUserTeamStats(): TeamStats {
     seasonCount[p.season] = (seasonCount[p.season] || 0) + 1;
   });
 
-  const base = sumRating / filled.length;
+  // Nobody in a lane is worse than anybody out of position
+  const missing = STATE.config.gameType === 'CAREER_S18' ? 5 - filled.length : 0;
+  const base = (sumRating + missing * EMPTY_LANE) / (filled.length + missing);
 
   let chem = 0;
   if (STATE.config.gameType === 'CAREER_S18') {

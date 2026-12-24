@@ -1,5 +1,6 @@
 import { sendLetter } from './inboxVoice';
 import { addLog } from '../core/activityLog';
+import { fillEmptyLanes } from './lineup';
 import { getClubHeadCoach } from './coachCarousel';
 import type {
   MdlBracketMatch,
@@ -395,6 +396,7 @@ export function simPreSeasonCup(silent = false): void {
   const cup = STATE.preSeasonCup;
   if (!cup || cup.status === 'COMPLETED' || cup.participants.length < 4) return;
 
+  fillEmptyLanes();
   const p = cup.participants;
   p[0].power = calcUserTeamStats().total;
 

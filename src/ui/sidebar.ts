@@ -1,4 +1,5 @@
 import type { HubTab } from '../types';
+import { emptyLanes } from '../engine/lineup';
 import { L } from '../core/i18n';
 import { STATE } from '../core/state';
 import { getSidebarCollapsed, setSidebarCollapsed } from '../core/storage';
@@ -199,7 +200,7 @@ export function renderFMShell(mainContent: string): string {
         { id: 'INBOX', ic: 'inbox', idLbl: 'Inbox', enLbl: 'Inbox', count: unreadInbox > 0 ? `${unreadInbox}` : undefined, urgentDot: hasUrgent },
         { id: 'SQUAD', ic: 'users', idLbl: 'Skuad', enLbl: 'Squad' },
         { id: 'CHAT', ic: 'message', idLbl: 'Obrolan Pemain', enLbl: 'Player Chat' },
-        { id: 'TACTICS', ic: 'map', idLbl: 'Taktik', enLbl: 'Tactics' },
+        { id: 'TACTICS', ic: 'map', idLbl: 'Taktik', enLbl: 'Tactics', urgentDot: emptyLanes().length > 0 },
         { id: 'STAFF', ic: 'graduationCap', idLbl: 'Staf & Fasilitas', enLbl: 'Staff & Facilities' },
         { id: 'MEDIA', ic: 'megaphone', idLbl: 'Media & Fans', enLbl: 'Media & Fans', urgentDot: Boolean(STATE.media?.press && !STATE.media.press.done) }
       ]

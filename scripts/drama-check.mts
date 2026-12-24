@@ -9,7 +9,7 @@ const [S, D, V, W, Q, R, X, U, A, T, Fl, B] = await Promise.all(['/engine/season
 const { playOut } = await import('./lib/play-out.mts');
 let errors = 0;
 const ok = (c: unknown, msg: string): void => { if (!c) { errors++; if (errors < 30) console.log('FAIL', msg); } };
-const open = (club: string): void => { S.startCareerS18(club); playOut(STATE, S); if (STATE.summary.wasSacked) return open(club); S.enterOffSeasonWindow(); STATE.finances.transferBudgetJt = 30000; STATE.finances.balanceJt = 40000; STATE.roster.forEach((p: any) => { p.unrest = undefined; Object.assign(p, { loyalty: 6, ambition: 6, morale: 74, rapport: 50 }); }); STATE.roster.forEach((p: any) => { if (p.contract && !p.contract.isLoan) p.contract.seasonsLeft = Math.max(2, p.contract.seasonsLeft); }); STATE.promises = []; while (STATE.roster.length > 6) S.demoteToAcademy(STATE.roster.length - 1); };
+const open = (club: string): void => { S.startCareerS18(club); playOut(STATE, S); if (STATE.summary.wasSacked) return open(club); S.enterOffSeasonWindow(); STATE.finances.transferBudgetJt = 30000; STATE.finances.balanceJt = 40000; STATE.roster.filter(Boolean).forEach((p: any) => { p.unrest = undefined; Object.assign(p, { loyalty: 6, ambition: 6, morale: 74, rapport: 50 }); }); STATE.roster.filter(Boolean).forEach((p: any) => { if (p.contract && !p.contract.isLoan) p.contract.seasonsLeft = Math.max(2, p.contract.seasonsLeft); }); STATE.promises = []; while (STATE.roster.filter(Boolean).length > 6) S.demoteToAcademy(STATE.roster.length - 1); };
 const market = (): any[] => STATE.worldPlayers.filter((p: any) => p.tier === 'MPL' && p.clubId !== STATE.config.franchiseId && p.nationality === 'ID').sort((a: any, b: any) => b.rating - a.rating);
 const until = (d: any): void => { for (let i = 0; i < 6 && (d.stage === 'CLUB_WAIT' || d.stage === 'PLAYER_WAIT'); i++) W.advanceOffSeasonDay(true); };
 
@@ -24,17 +24,17 @@ const w3 = race([w1.p.id, w2.p.id]); D.sendOffer(w3.p.id, V.cashTerms(Math.round
 const w4 = race([w1.p.id, w2.p.id, w3.p.id]); D.payReleaseClause(w4.p.id); ok(w4.d.stage === 'PLAYER_TERMS' && !w4.d.rivalClub, 'the release clause ends the race');
 
 // --- Two clubs for our player
-open('RRQ'); const s1 = STATE.roster.find((p: any) => !p.contract?.isLoan); D.restoreBid(s1.id, 'EVOS', 1000); let a = D.dealFor(s1.id);
+open('RRQ'); const s1 = STATE.roster.filter(Boolean).find((p: any) => !p.contract?.isLoan); D.restoreBid(s1.id, 'EVOS', 1000); let a = D.dealFor(s1.id);
 a.rivalClub = { clubId: 'BTR', clubName: 'BTR', valueJt: 0, limitJt: 2600, raises: 0 }; a.limitJt = 1500; const fee0 = a.terms.feeJt; D.startAuction(a.id); until(a);
 ok(a.stage === 'CLUB_REPLY' && !a.rivalClub && a.terms.feeJt >= fee0 && ['EVOS', 'BTR'].includes(a.clubId), `auction (${a.clubId} ${a.terms.feeJt})`); ok(D.counterBid(a.id, a.terms).ok === false, 'the result is final');
 
 // --- A mainstay is sold: somebody asks
 const sell = (view: string): any => { const p = STATE.roster.slice(0, 5).filter((x: any) => x && !x.contract?.isLoan).sort((x: any, y: any) => y.rating - x.rating)[0]; if (view === 'WANTS') p.unrest = { score: 90, cause: 'BIGGER_CLUB', pull: 5, since: 0, fails: 0 }; D.restoreBid(p.id, 'NAVI', 1500); const d = D.dealFor(p.id); D.acceptBid(d.id); return { p, d }; };
-const m0 = STATE.roster.reduce((x: number, p: any) => x + p.morale, 0) / STATE.roster.length; if (a.stage !== 'DONE') D.endTalks(a.id);
-const x1 = sell('WANTS'); let q = Q.questions()[0]; ok(x1.d.stage === 'DONE' && q?.soldId === x1.p.id && q.willing && STATE.inbox.some((m: any) => m.squadQuestionId === q.id), 'a teammate asks'); ok(STATE.roster.reduce((x: number, p: any) => x + p.morale, 0) / STATE.roster.length < m0, 'the squad feels it');
+const m0 = STATE.roster.filter(Boolean).reduce((x: number, p: any) => x + p.morale, 0) / STATE.roster.filter(Boolean).length; if (a.stage !== 'DONE') D.endTalks(a.id);
+const x1 = sell('WANTS'); let q = Q.questions()[0]; ok(x1.d.stage === 'DONE' && q?.soldId === x1.p.id && q.willing && STATE.inbox.some((m: any) => m.squadQuestionId === q.id), 'a teammate asks'); ok(STATE.roster.filter(Boolean).reduce((x: number, p: any) => x + p.morale, 0) / STATE.roster.filter(Boolean).length < m0, 'the squad feels it');
 Q.answerSquad(q.id, 'HIS_WISH'); ok(q.good && q.replyText && !/[{}]/.test(q.coachText + q.replyText) && q.effects.length, 'the truth is accepted'); const e0 = JSON.stringify(q.effects); Q.answerSquad(q.id, 'END_TALK'); ok(JSON.stringify(q.effects) === e0, 'one answer only');
-if (STATE.roster.length < 6) STATE.roster.push(...STATE.worldPlayers.filter((p: any) => p.tier === 'LFT').slice(0, 2)); const x2 = sell('WANTS'); q = Q.questions()[0]; ok(q.soldId === x2.p.id, 'second question'); Q.answerSquad(q.id, 'REINVEST'); ok(U.promiseOf(q.askerId)?.kind === 'STRENGTHEN', 'reinvesting is a promise');
-if (STATE.roster.length < 6) STATE.roster.push(...STATE.worldPlayers.filter((p: any) => p.tier === 'LFT' && !STATE.roster.includes(p)).slice(0, 2)); sell('WANTS'); q = Q.questions()[0]; for (let i = 0; i < 7; i++) S.advanceDay(true); ok(q.ignored && STATE.inbox.some((m: any) => /Got No Answer/.test(m.titleEn)), 'silence is noticed');
+if (STATE.roster.filter(Boolean).length < 6) STATE.roster.push(...STATE.worldPlayers.filter((p: any) => p.tier === 'LFT').slice(0, 2)); const x2 = sell('WANTS'); q = Q.questions()[0]; ok(q.soldId === x2.p.id, 'second question'); Q.answerSquad(q.id, 'REINVEST'); ok(U.promiseOf(q.askerId)?.kind === 'STRENGTHEN', 'reinvesting is a promise');
+if (STATE.roster.filter(Boolean).length < 6) STATE.roster.push(...STATE.worldPlayers.filter((p: any) => p.tier === 'LFT' && !STATE.roster.includes(p)).slice(0, 2)); sell('WANTS'); q = Q.questions()[0]; for (let i = 0; i < 7; i++) S.advanceDay(true); ok(q.ignored && STATE.inbox.some((m: any) => /Got No Answer/.test(m.titleEn)), 'silence is noticed');
 
 // --- Rumours: what is announced happens, and denials count
 const rec = { TRUE: 0, FALSE: 0, DROPPED: 0, OPEN: 0 } as Record<string, number>; let ours = 0, windows = 0, panic = 0, bargains = 0, wars = 0, seconds = 0, reports = 0; const vols: number[] = [];

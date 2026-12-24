@@ -62,6 +62,8 @@ function taskButtons(t: TodayTask): string {
     case 'SHORT_SQUAD':
       return `<button type="button" class="btn-sm" data-action="today-scout">${L('Cari sendiri', 'Look myself')}</button>
         <button type="button" class="btn-primary" data-action="today-fill">${L('Asisten carikan pemain', 'Let the assistant sign')}</button>`;
+    case 'LINEUP':
+      return `${pass}<button type="button" class="btn-primary" data-action="today-tactics">${L('Buka Taktik', 'Open Tactics')}</button>`;
     case 'CUP':
       return `<button type="button" class="btn-sm" data-action="continue-cup-sim">${t.pass}</button>
         <button type="button" class="btn-primary" data-action="continue-cup-live">${L('Mainkan', 'Play')}</button>`;
@@ -147,6 +149,10 @@ export function initContinueBindings(): void {
       closeModal();
       STATE.hubTab = 'SCOUTING';
       requestRender();
+    },
+    'today-tactics': () => {
+      closeModal();
+      navigateToHubTab('TACTICS');
     },
     'continue-cup-live': () => {
       closeModal();

@@ -247,3 +247,11 @@ src/
 - `engine/aiBudget.ts`: each window an AI club may spend 60% of its `budgetJt`, plus the fees it receives. Buyers and sellers are booked with `aiTransferFee`; ask `aiFreeJt` / `aiCanPay` before a club bids. Open bids for our players and races against us are set aside. Free agents cost no fee.
 - Every new way for an AI club to buy a player must use these functions.
 - **Check**: `npx tsx scripts/ai-budget-check.mts` must print PASS.
+
+## 31. Line-up and Tactics Page (added Dec 2026, owner request)
+- **Invariant**: `STATE.roster[0..4]` are the lanes EXP, JGL, MID, GOLD, ROAM and may be `null`; from slot 5 on are the reserves, without gaps. Never `splice`, `push` or read `.length` on the roster: use `engine/lineup.ts` (`removeFromSquad`, `addToSquad`, `movePlayer`, `autoLineup`, `squadCount`).
+- **A player leaves**: a reserve with the same main role takes the lane, otherwise it stays empty. Empty lanes are shown on the map, in the sidebar and as a task on match day. If the manager ignores them, `fillEmptyLanes()` puts someone there just before the match and marks him `standIn`.
+- **AI clubs** (`coverDeparture`, `coverAiGaps` in `engine/aiWorld.ts`): when a starter leaves they look at once for someone in the same role in their own MDL team, among free agents and in independent MDL teams, within their budget.
+- **Squad page = information only**. Every action on a player (lane, training, promotion, renewal, sale, MDL) is on the Tactics page or in his profile. Do not add buttons back to the Squad tables.
+- **Tactics page** (`ui/tacticsView.ts`, map in `ui/components/laneMap.ts`, our own drawing): at 1440x900 and 1602x832 nothing scrolls; extra content goes in a tab. Below 1180px one part at a time. Drag and drop must work with mouse and touch, and every move must also be possible with buttons.
+- **Check**: `npx tsx scripts/lineup-check.mts` must print PASS.

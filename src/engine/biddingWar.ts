@@ -3,7 +3,7 @@ import { STATE } from '../core/state';
 import { getClubRosterFromWorld } from '../data/activeDatabase';
 import { S18_CLUBS } from '../data/clubs';
 import { aiCanPay, aiFreeJt, aiTransferFee } from './aiBudget';
-import { clubAppeal, MAX_SQUAD } from './aiWorld';
+import { clubAppeal, coverDeparture, MAX_SQUAD } from './aiWorld';
 import { round10 } from './dealTerms';
 import { calcExpectedWageJt, fmtJt } from './financeEngine';
 import { collectSellOn } from './payments';
@@ -54,7 +54,9 @@ export function rivalSigns(d: TransferDeal, p: Player): boolean {
   if (p.clubId && p.tier === 'MPL') clubMoves(p.clubId).out++;
   collectSellOn(p, r.valueJt);
   aiTransferFee(r.clubId, p.clubId, r.valueJt);
+  const seller = p.clubId;
   movePlayerToAiClub(p, r.clubId, calcExpectedWageJt(p), 'STARTER');
+  coverDeparture(seller, p);
   clubMoves(r.clubId).in++;
   STATE.offSeason!.racesLost = (STATE.offSeason!.racesLost ?? 0) + 1;
   addTransferNews('OFFICIAL', `${r.clubName} memenangkan perebutan ${p.baseName} (${p.role}, OVR ${p.rating}) dari ${d.clubName}, ${fmtJt(r.valueJt)}.`, `${r.clubName} win the race for ${p.baseName} (${p.role}, OVR ${p.rating}) from ${d.clubName}, ${fmtJt(r.valueJt)}.`);

@@ -438,30 +438,35 @@ export function buildActiveWorldPlayers(): Player[] {
   return [...mplPlayers, ...mdlPlayers, ...lftPlayers, ...importPlayers];
 }
 
+/**
+ * An MPL club's squad: the starters in lane order (EXP, JGL, MID, GOLD, ROAM), then the reserves.
+ * Every lane first gets its best natural player. Only a lane without one looks further: someone who knows the
+ * role, then whoever is left, so covering one lane never pulls a player off his own.
+ */
 export function getClubRosterFromWorld(world: Player[], orgId: string): Player[] {
-  const clubPlayers = world.filter((p) => p.clubId === orgId && p.tier === 'MPL');
-  const starters: Player[] = [];
+  const club = world.filter((p) => p.clubId === orgId && p.tier === 'MPL');
+  const lanes: (Player | null)[] = ROLES.map(() => null);
   const used = new Set<string>();
-
-  // Put natural-role best starters into slots 0..4 (respecting <= 2 foreign starters)
-  let foreignStarters = 0;
-  ROLES.forEach((role) => {
-    const cands = clubPlayers
-      .filter((p) => !used.has(p.id) && p.role === role && !p.transferListed)
-      // AI coaches bench slumping players (engine/aiWorld.ts)
-      .sort((a, b) => b.rating - (b.aiBenched ? 8 : 0) - (a.rating - (a.aiBenched ? 8 : 0)));
-    const pick =
-      cands.find((p) => (p.nationality ?? 'ID') === 'ID' || foreignStarters < 2) ||
-      clubPlayers.find((p) => !used.has(p.id) && !p.transferListed);
-    if (pick) {
+  let abroad = 0;
+  // AI coaches bench slumping players (engine/aiWorld.ts)
+  const value = (p: Player): number => p.rating - (p.aiBenched ? 8 : 0);
+  const fill = (fits: (p: Player, role: Role) => boolean): void =>
+    ROLES.forEach((role, i) => {
+      if (lanes[i]) return;
+      const pick = club
+        .filter((p) => !used.has(p.id) && fits(p, role) && ((p.nationality ?? 'ID') === 'ID' || abroad < 2))
+        .sort((a, b) => value(b) - value(a))[0];
+      if (!pick) return;
       used.add(pick.id);
-      if ((pick.nationality ?? 'ID') !== 'ID') foreignStarters++;
-      starters.push(pick);
-    }
-  });
-
-  const subs = clubPlayers.filter((p) => !used.has(p.id));
-  return [...starters, ...subs];
+      if ((pick.nationality ?? 'ID') !== 'ID') abroad++;
+      lanes[i] = pick;
+    });
+  fill((p, role) => p.role === role && !p.transferListed);
+  // Better a natural who is for sale than a stranger to the lane
+  fill((p, role) => p.role === role);
+  fill((p, role) => Boolean(p.secondaryRoles?.includes(role)));
+  fill(() => true);
+  return [...lanes.filter((p): p is Player => p !== null), ...club.filter((p) => !used.has(p.id))];
 }
 
 export function getAcademyRosterFromWorld(world: Player[], orgId: string): Player[] {

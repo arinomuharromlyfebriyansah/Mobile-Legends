@@ -1,4 +1,5 @@
 import type { AddOnKind, DealTerms, InboxMessage, Player, SquadRoleType, TransferDeal } from '../types';
+import { squadCount } from '../engine/lineup';
 import { MOVE_VIEWS } from '../data/text/inbox';
 import { L } from '../core/i18n';
 import { autoSaveCareer } from '../core/persistence';
@@ -149,7 +150,7 @@ export function renderDealCard(d: TransferDeal): string {
   }
 
   const value = dealValueJt(shown, p, seller, buyer);
-  const squadAfter = STATE.roster.length - 1;
+  const squadAfter = squadCount() - 1;
   return `
     <section class="deal-card" aria-label="${L('Rincian transfer', 'Transfer details')}">
       <div class="deal-head">
@@ -496,7 +497,7 @@ export function renderWindowTile(size: 'l' | 'full'): string {
       <div class="stat-row">
         ${cell(L('Anggaran tersedia', 'Budget available'), fmtJt(freeBudgetJt()))}
         ${cell(L('Cicilan klub', 'Owed to clubs'), fmtJt(debtJt()))}
-        ${cell(L('Skuad', 'Squad'), `${STATE.roster.length} / ${MAX_ROSTER}`)}
+        ${cell(L('Skuad', 'Squad'), `${squadCount()} / ${MAX_ROSTER}`)}
         ${cell(L('Pemain asing', 'Imports'), `${quota.totalForeign} / 3`, quota.ok ? '' : 'txt-loss')}
       </div>
       ${fin.banSeason === os.toSeason ? `<p class="deal-warn">${icon('alert', 13)} ${L('Klub dilarang merekrut pemain pada bursa ini.', 'The club may not sign players in this window.')}</p>` : ''}

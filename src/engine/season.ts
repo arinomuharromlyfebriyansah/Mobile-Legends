@@ -106,6 +106,7 @@ import { tickSquadQuestions } from './squadQuestions';
 import { settleDelegated } from './assistantDesk';
 import { fillSquad, squadShort, todayTasks } from './todayTasks';
 import { GAME_DAYS, settleEverybody, speedUpSettling } from './settling';
+import { addToSquad, fillEmptyLanes, removeFromSquad, squadCount, tidyLineup } from './lineup';
 import { clearTransferList } from './transferList';
 import { settleAddOns, processPayments } from './payments';
 import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
@@ -170,6 +171,7 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   resetNarrative();
   STATE.chatSelectedId = null;
   STATE.roster = roster.map((p) => initPlayerDyn(p));
+  tidyLineup();
   settleEverybody();
   // Real S18 coach assignments, then the user replaces this club's coach -> domino chain.
   resetCoachCarousel();
@@ -218,6 +220,7 @@ export function acceptManagerJob(clubOrgId: string): void {
   STATE.config.franchiseId = club.orgId;
   STATE.config.teamName = club.name;
   STATE.roster = newRoster.map((p) => initPlayerDyn(p));
+  tidyLineup();
   clearTransferList();
   STATE.jobMarket = null;
 
@@ -406,6 +409,7 @@ export function swapStarterWithSub(starterIdx: number, subIdx = 5): void {
   const temp = STATE.roster[starterIdx];
   STATE.roster[starterIdx] = STATE.roster[subIdx];
   STATE.roster[subIdx] = temp;
+  tidyLineup();
   requestRender();
 }
 
@@ -420,7 +424,7 @@ export function promoteFromAcademy(playerId: string): void {
     }
     return;
   }
-  if (STATE.roster.length >= 8) {
+  if (squadCount() >= 8) {
     if (typeof alert !== 'undefined') {
       alert(L('Roster tim utama penuh (maks 8 pemain). Turunkan 1 pemain cadangan ke Academy dulu.', 'First team roster full (max 8 players). Send a sub to Academy first.'));
     }
@@ -442,7 +446,7 @@ export function promoteFromAcademy(playerId: string): void {
     p.contract.seasonsLeft = Math.max(1, p.contract.seasonsLeft);
   }
   initPlayerDyn(p);
-  STATE.roster.push(p);
+  addToSquad(p);
   adjustChemistry(-2);
   addLog('info', () => L(`${p.baseName} (${p.role}, OVR ${p.rating}) naik dari akademi ke tim utama.`, `⬆️ Academy Promotion: ${p.baseName} (${p.role}, OVR ${p.rating}) promoted to First Team!`));
   void autoSaveCareer();
@@ -450,7 +454,7 @@ export function promoteFromAcademy(playerId: string): void {
 }
 
 export function demoteToAcademy(rosterIdx: number): void {
-  if (rosterIdx < 5 || STATE.roster.length <= 5) {
+  if (rosterIdx < 5 || squadCount() <= 5) {
     if (typeof alert !== 'undefined') {
       alert(L('Minimal 5 starter harus tetap ada di tim utama.', 'At least 5 starters must remain on the first team.'));
     }
@@ -459,7 +463,7 @@ export function demoteToAcademy(rosterIdx: number): void {
   const p = STATE.roster[rosterIdx];
   if (!p) return;
   const club = getS18ClubProfile(STATE.config.franchiseId);
-  STATE.roster.splice(rosterIdx, 1);
+  removeFromSquad(p.id);
   p.clubId = club.academyId;
   p.orgId = club.academyId;
   p.orgName = club.academyName;
@@ -476,7 +480,7 @@ export function signWorldPlayer(playerId: string): void {
   if (STATE.roster.some((r) => r && r.id === p.id)) return;
   // Rule 02 Sec 2: Strictly Off-Season Only during Regular Season (except emergency FA if roster < 5!)
   if (STATE.screen === 'SEASON' && !registrationOpen()) {
-    const isEmergency = STATE.roster.length < 5 && p.tier === 'LFT';
+    const isEmergency = squadCount() < 5 && p.tier === 'LFT';
     if (!isEmergency) {
       if (typeof alert !== 'undefined') {
         alert(
@@ -499,7 +503,7 @@ export function signWorldPlayer(playerId: string): void {
     if (typeof alert !== 'undefined') alert(L(`${p.baseName} baru saja meninggalkan klub ini dan tidak mau kembali musim ini.`, `${p.baseName} has just left this club and will not return this season.`));
     return;
   }
-  if (STATE.roster.length >= 8) {
+  if (squadCount() >= 8) {
     if (typeof alert !== 'undefined') {
       alert(L('Slot roster utama penuh (maks 8 pemain). Turunkan 1 cadangan ke Academy dulu.', 'First team roster full (max 8 players). Demote a sub to Academy first.'));
     }
@@ -521,7 +525,7 @@ export function signWorldPlayer(playerId: string): void {
     p.contract.seasonsLeft = 2;
   }
   initPlayerDyn(p);
-  STATE.roster.push(p);
+  addToSquad(p);
   adjustChemistry(-6);
   addLog('coach', () => L(`${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) resmi bergabung dengan ${STATE.config.teamName}.`, `✍️ Official Signing: ${p.baseName} (${p.role}, OVR ${p.rating}, ${p.nationality}) joins ${STATE.config.teamName}!`));
   closeModal();
@@ -772,6 +776,7 @@ function applyQuickSimLoad(gCount: number, userWon: boolean): void {
 export function quickSimMatchToday(silent = false): void {
   if (playedToday()) return;
   if (squadShort()) fillSquad();
+  fillEmptyLanes();
   const um = getUserMatchOnDay(STATE.calDay);
   if (!um) {
     quickSimKnockoutToday(silent);

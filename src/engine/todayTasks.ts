@@ -1,4 +1,5 @@
 import type { Player, TaskArea, TransferDeal } from '../types';
+import { emptyLanes, fillEmptyLanes, LANES, slotOf, squadCount } from './lineup';
 import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
@@ -13,7 +14,7 @@ import { validateRosterAddImportQuota } from './ovr';
 import { today } from './payments';
 import { causeText, futureLevel, levelLabel, promises, promiseTitle } from './playerFuture';
 import { promoteFromAcademy, signWorldPlayer } from './season';
-import { registrationOpen } from './seasonFlow';
+import { registrationOpen, todayUserMatch } from './seasonFlow';
 import { isOpenQuestion, questions } from './squadQuestions';
 import { returnLoanPlayer } from './transferEngine';
 
@@ -24,7 +25,7 @@ import { returnLoanPlayer } from './transferEngine';
  * always works (fillSquad).
  */
 
-export type TaskKind = 'SHORT_SQUAD' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'COMPLAINT' | 'NOTICE';
+export type TaskKind = 'SHORT_SQUAD' | 'LINEUP' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'COMPLAINT' | 'NOTICE';
 
 export interface TodayTask {
   id: string;
@@ -40,14 +41,12 @@ export interface TodayTask {
   pass?: string;
 }
 
-const STARTERS = 5;
 /** Last pre-season day: advancing past it simulates an unplayed cup. */
 const CUP_LAST_DAY = 6;
 
 const career = (): boolean => STATE.config.gameType === 'CAREER_S18';
 const name = (club: string): string => club.replace(' (S18)', '');
 const letterOf = (test: (m: (typeof STATE.inbox)[number]) => boolean): string | undefined => (STATE.inbox ?? []).find(test)?.id;
-const squadSize = (): number => STATE.roster.filter(Boolean).length;
 
 function passed(id: string): boolean {
   return STATE.passedTasks?.day === today() && STATE.passedTasks.ids.includes(id);
@@ -58,9 +57,12 @@ function setPassed(id: string): void {
   STATE.passedTasks!.ids.push(id);
 }
 
+/** Our league, knockout or cup game is still to be played today. */
+const matchToday = (): boolean => todayUserMatch() !== null;
+
 /** Too few players to take part in a match, and no open window to solve it at leisure. */
 export function squadShort(): boolean {
-  return career() && !registrationOpen() && !STATE.jobMarket && !STATE.summary && squadSize() < STARTERS;
+  return career() && !registrationOpen() && !STATE.jobMarket && !STATE.summary && squadCount() < LANES;
 }
 
 function dealTask(d: TransferDeal): TodayTask | null {
@@ -104,6 +106,7 @@ function delegated(t: TodayTask): boolean {
   const deal = t.playerId ? activeDeals().find((d) => d.playerId === t.playerId) : null;
   const area: Record<Exclude<TaskKind, 'NOTICE'>, TaskArea> = {
     SHORT_SQUAD: 'SHORT_SQUAD',
+    LINEUP: 'SHORT_SQUAD',
     RACE: 'TALKS',
     DEAL: deal?.dir === 'OUT' ? 'BIDS' : 'TALKS',
     LOAN: 'LOANS',
@@ -125,8 +128,17 @@ export function todayTasks(): TodayTask[] {
     out.push({
       id: 'short',
       kind: 'SHORT_SQUAD',
-      title: L(`Skuadmu hanya ${squadSize()} pemain`, `You only have ${squadSize()} players`),
+      title: L(`Skuadmu hanya ${squadCount()} pemain`, `You only have ${squadCount()} players`),
       detail: L('Tim butuh lima pemain untuk bertanding.', 'The team needs five players to compete.')
+    });
+  } else if (emptyLanes().length && matchToday()) {
+    const lanes = emptyLanes().join(', ');
+    out.push({
+      id: 'lineup',
+      kind: 'LINEUP',
+      title: L(`Lane ${lanes} belum ada pemainnya`, `Nobody plays ${lanes}`),
+      detail: L('Hari ini ada laga. Pilih pemain di Taktik, atau biarkan asisten memasang cadangan terbaik.', 'There is a match today. Pick someone in Tactics, or let the assistant field the best reserve.'),
+      pass: L('Asisten yang isi', 'Assistant fills it')
     });
   }
   const deals = activeDeals().map(dealTask).filter((t): t is TodayTask => Boolean(t));
@@ -134,13 +146,13 @@ export function todayTasks(): TodayTask[] {
 
   const os = STATE.offSeason;
   if (os && os.day >= os.maxDays) {
-    const left = squadSize() - os.loanReviews.filter((r) => !r.resolved).length;
+    const left = squadCount() - os.loanReviews.filter((r) => !r.resolved).length;
     os.loanReviews.filter((r) => !r.resolved && STATE.roster.some((p) => p?.id === r.playerId)).forEach((r) =>
       out.push({
         id: `loan:${r.playerId}`,
         kind: 'LOAN',
         title: L(`Pinjaman ${r.playerName} berakhir`, `${r.playerName}'s loan is over`),
-        detail: `${r.optionToBuyJt > 0 ? L(`Opsi beli ${fmtJt(r.optionToBuyJt)}, hanya sampai hari ini.`, `Option to buy for ${fmtJt(r.optionToBuyJt)}, today only.`) : L(`Dia kembali ke ${name(r.parentClubName)}.`, `He goes back to ${name(r.parentClubName)}.`)}${left < STARTERS ? L(` Tanpa pemain pinjaman, skuad tinggal ${left}.`, ` Without the loans the squad is down to ${left}.`) : ''}`,
+        detail: `${r.optionToBuyJt > 0 ? L(`Opsi beli ${fmtJt(r.optionToBuyJt)}, hanya sampai hari ini.`, `Option to buy for ${fmtJt(r.optionToBuyJt)}, today only.`) : L(`Dia kembali ke ${name(r.parentClubName)}.`, `He goes back to ${name(r.parentClubName)}.`)}${left < LANES ? L(` Tanpa pemain pinjaman, skuad tinggal ${left}.`, ` Without the loans the squad is down to ${left}.`) : ''}`,
         msgId: letterOf((m) => m.loanPlayerId === r.playerId),
         playerId: r.playerId,
         pass: L('Kembalikan', 'Send back')
@@ -150,13 +162,13 @@ export function todayTasks(): TodayTask[] {
 
   if (os && os.day >= os.maxDays) {
     const gone = expiredPlayers();
-    const left = squadSize() - gone.length - os.loanReviews.filter((r) => !r.resolved).length;
+    const left = squadCount() - gone.length - os.loanReviews.filter((r) => !r.resolved).length;
     gone.forEach((p) =>
       out.push({
         id: `contract:${p.id}`,
         kind: 'CONTRACT',
         title: L(`Kontrak ${p.baseName} habis`, `${p.baseName}'s contract is over`),
-        detail: `${L(`${p.role}, OVR ${p.rating}. Dia pergi gratis malam ini.`, `${p.role}, OVR ${p.rating}. He leaves for free tonight.`)}${left < STARTERS ? L(` Skuad bisa tinggal ${left} pemain.`, ` The squad could be down to ${left} players.`) : ''}`,
+        detail: `${L(`${p.role}, OVR ${p.rating}. Dia pergi gratis malam ini.`, `${p.role}, OVR ${p.rating}. He leaves for free tonight.`)}${left < LANES ? L(` Skuad bisa tinggal ${left} pemain.`, ` The squad could be down to ${left} players.`) : ''}`,
         slot: STATE.roster.findIndex((x) => x?.id === p.id),
         playerId: p.id,
         pass: L('Lepas', 'Let him go')
@@ -260,7 +272,8 @@ export function todayTasks(): TodayTask[] {
 export function passTask(id: string): void {
   const t = todayTasks().find((x) => x.id === id);
   if (!t || !t.pass) return;
-  if (t.kind === 'DEAL') {
+  if (t.kind === 'LINEUP') fillEmptyLanes();
+  else if (t.kind === 'DEAL') {
     const d = getDeal(id.slice('deal:'.length));
     if (d) endTalks(d.id);
   } else if (t.kind === 'LOAN') returnLoanPlayer(t.playerId!);
@@ -279,41 +292,26 @@ export function passTask(id: string): void {
 
 /** The assistant fills the squad to five: own academy first, then a modest free agent. */
 export function fillSquad(): Player[] {
-  const added: Player[] = [];
+  const before = new Set(STATE.roster.map((p) => p?.id));
   const academy = getS18ClubProfile(STATE.config.franchiseId).academyId;
-  for (let guard = 0; squadSize() < STARTERS && guard < STARTERS * 2; guard++) {
-    STATE.roster = STATE.roster.filter(Boolean);
-    const roles = new Set(STATE.roster.map((p) => p!.role));
-    const usable = STATE.worldPlayers.filter((p) => !(p.tier === 'LFT' && p.movedFor === STATE.seasonNum) && !STATE.roster.some((r) => r?.id === p.id) && validateRosterAddImportQuota(STATE.roster, p, null).ok);
+  for (let guard = 0; squadCount() < LANES && guard < LANES * 2; guard++) {
+    const roles = new Set(STATE.roster.map((p) => p?.role));
+    const usable = STATE.worldPlayers.filter((p) => !(p.tier === 'LFT' && p.movedFor === STATE.seasonNum) && slotOf(p.id) < 0 && validateRosterAddImportQuota(STATE.roster, p, null).ok);
     // Fits a missing role first; then close to the level of a decent reserve, not a hidden star
     const best = (xs: Player[]): Player | undefined => [...xs].sort((a, b) => Number(roles.has(a.role)) - Number(roles.has(b.role)) || Math.abs(a.rating - 77) - Math.abs(b.rating - 77))[0];
     const young = best(usable.filter((p) => p.clubId === academy));
     const free = best(usable.filter((p) => p.tier === 'LFT'));
-    const before = squadSize();
+    const size = squadCount();
     if (young && (!roles.has(young.role) || !free)) promoteFromAcademy(young.id);
-    if (squadSize() === before && free) signWorldPlayer(free.id);
-    if (squadSize() === before) {
+    if (squadCount() === size && free) signWorldPlayer(free.id);
+    if (squadCount() === size) {
       // Nobody is free and the call-ups are used: the league allows an amateur from the MDL
       const last = best(usable.filter((p) => p.tier === 'MDL'));
       if (!last) break;
       last.tier = 'LFT';
       signWorldPlayer(last.id);
     }
-    if (squadSize() > before) added.push(STATE.roster[STATE.roster.length - 1]!);
   }
-  sortStarters();
-  return added;
-}
-
-/** Put every starter on the slot of his own role where that is possible. */
-function sortStarters(): void {
-  const order = ['EXP', 'JGL', 'MID', 'GOLD', 'ROAM'];
-  const five = STATE.roster.slice(0, STARTERS);
-  const rest = STATE.roster.slice(STARTERS);
-  const left = [...five];
-  const slots = order.map((role) => {
-    const i = left.findIndex((p) => p?.role === role);
-    return i >= 0 ? left.splice(i, 1)[0] : null;
-  });
-  STATE.roster = [...slots.map((p) => p ?? left.shift() ?? null), ...rest].filter(Boolean);
+  fillEmptyLanes();
+  return STATE.roster.filter((p): p is Player => Boolean(p && !before.has(p.id)));
 }

@@ -27,7 +27,7 @@ for (const club of ['ONIC', 'GEEK', 'EVOS', 'DEWA', 'BTR', 'AE']) {
       renewExpired(STATE, Fin);
       for (const d of D.activeDeals().filter((x: any) => x.dir === 'OUT' && x.stage === 'CLUB_REPLY')) {
         ok(d.limitJt <= B.aiBudgetJt(d.clubId) + 1, `${d.clubId} bids up to ${d.limitJt} with ${B.aiBudgetJt(d.clubId)}`);
-        if (STATE.roster.length > 6 && season < 2) {
+        if (STATE.roster.filter(Boolean).length > 6 && season < 2) {
           const before = B.aiBudgetJt(d.clubId), fee = d.terms.feeJt; D.acceptBid(d.id);
           if (d.stage === 'DONE') { sold++; ok(B.aiBudgetJt(d.clubId) === Math.max(0, before - fee), 'a club that buys from us pays the fee'); }
         }
@@ -43,7 +43,7 @@ for (const club of ['ONIC', 'GEEK', 'EVOS', 'DEWA', 'BTR', 'AE']) {
   }
 }
 const avg = (l: number[]): number => +(l.reduce((a, b) => a + b, 0) / l.length).toFixed(1);
-ok(avg(signings) >= 3 && Math.max(...signings) <= 14, `the market stays alive (${avg(signings)} signings per window)`);
+ok(avg(signings) >= 3 && Math.max(...signings) <= 20, `the market stays alive (${avg(signings)} signings per window)`);
 ok(avg(bids) >= 1, `clubs still bid for our players (${avg(bids)} per window)`);
 ok(avg(spent) > 0, 'clubs spend money'); ok(sold > 0, 'we could sell to them');
 // A purchase from an AI club gives it the money

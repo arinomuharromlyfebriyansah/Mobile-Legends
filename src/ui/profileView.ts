@@ -1,4 +1,5 @@
 import type { AttrKey, GamePhase, Player } from '../types';
+import { squadCount } from '../engine/lineup';
 import { L } from '../core/i18n';
 import { STATE } from '../core/state';
 import { PERSONALITY_INFO } from '../data/chatLines';
@@ -581,7 +582,7 @@ function scoutBar(s: Seen): string {
 }
 
 function actions(p: Player, slot: number | null): string {
-  const emergency = slot === null && !registrationOpen() && STATE.roster.length < 5 && p.tier === 'LFT';
+  const emergency = slot === null && !registrationOpen() && squadCount() < 5 && p.tier === 'LFT';
   const body = emergency
     ? `<button type="button" class="btn-primary drawer-action-grow" data-action="drawer-sign-player" data-player-id="${p.id}">${icon('check', 14)} ${L('Rekrut ke skuad', 'Sign to squad')}</button>`
     : STATE.config.gameType === 'CAREER_S18' && STATE.screen !== 'SETUP'

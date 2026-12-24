@@ -36,7 +36,7 @@ for (const tm of [{ instalments: 3, upfrontPct: 40 }, { instalments: 4, upfrontP
 ok(Math.abs(V.dealValueJt({ ...t0, instalments: 3, upfrontPct: 40, feeJt: V.feeForValueJt(1500, { ...t0, instalments: 3, upfrontPct: 40 }, p0, p0.clubId, 'ONIC') }, p0, p0.clubId, 'ONIC') - 1500) < 15, 'fee solved for a target value');
 
 // --- A purchase in instalments, followed to the last payment
-STATE.finances.transferBudgetJt = 9000; STATE.finances.balanceJt = 12000; while (STATE.roster.length > 6) S.demoteToAcademy(STATE.roster.length - 1);
+STATE.finances.transferBudgetJt = 9000; STATE.finances.balanceJt = 12000; while (STATE.roster.filter(Boolean).length > 6) S.demoteToAcademy(STATE.roster.length - 1);
 const buy = market().find((p) => p.nationality === 'ID' && p.rating >= 78 && p.rating <= 83 && !D.blockedReason(p));
 const [, hi] = D.askingRangeJt(buy); const from = buy.clubId;
 ok(!D.sendOffer(buy.id, { ...t0, feeJt: 99999 }).ok, 'cannot offer more than the budget');
@@ -53,7 +53,7 @@ ok(cash0 - STATE.finances.balanceJt === V.upfrontJt(d.terms) + D.agentFeeJt(d) +
 ok(buy.sellOn?.pct === 10 && buy.sellOn.clubId === from && STATE.finances.addOns.length === 1, 'clauses are recorded');
 // reload the save: the bought player must still be one and the same everywhere
 LS['mpl_fm_save_x'] = JSON.stringify({ id: 'x', version: 1, meta: { id: 'x' }, state: (({ rng, ...r }: any) => r)(STATE) });
-await Per.loadFromSlot('x'); ok(STATE.roster.every((p: any) => STATE.worldPlayers.includes(p)), 'squad and world share players after loading');
+await Per.loadFromSlot('x'); ok(STATE.roster.filter(Boolean).every((p: any) => STATE.worldPlayers.includes(p)), 'squad and world share players after loading');
 playOut2(); function playOut2(): void { let g2 = 0; while (STATE.offSeason && g2++ < 300) S.advanceDay(true); playOut(STATE, S); }
 ok(!STATE.finances.payments.some((x: any) => x.labelEn.startsWith('Instalment')), 'instalments were paid through the season');
 ok(STATE.finances.addOns.length === 0, 'the add-on was settled at the end of the season');
@@ -72,12 +72,12 @@ if (late) { D.sendOffer(late.id, V.cashTerms(D.askingRangeJt(late)[1] * 1.3)); o
 S.advanceDay(true); ok(!STATE.offSeason && STATE.inbox.some((m: any) => /Bursa|Waktu habis|pembicaraan/.test(m.titleId)), 'open talks lapse with the window');
 
 // --- Bids for our players
-openWindow('RRQ'); const mine = STATE.roster.find((p: any) => !p.contract?.isLoan); const before = STATE.roster.length;
+openWindow('RRQ'); const mine = STATE.roster.filter(Boolean).find((p: any) => !p.contract?.isLoan); const before = STATE.roster.filter(Boolean).length;
 mine.loyalty = 4; mine.unhappy = true; D.restoreBid(mine.id, 'EVOS', 1000); const b = D.dealFor(mine.id);
 D.askPlayer(b.id); ok(b.playerView, 'the player has an opinion');
 b.limitJt = 1500; D.counterBid(b.id, { feeJt: 1300, upfrontPct: 50, instalments: 2, addOns: [], sellOnPct: 20, swapPlayerId: null }); until(b);
 ok(b.stage === 'CLUB_REPLY' && b.terms.feeJt === 1300, 'a fair counter is agreed'); D.acceptBid(b.id);
-ok(b.stage === 'DONE' && STATE.roster.length === before - 1 && mine.clubId === 'EVOS' && P.owedJt('RECEIVE') === 650, 'sold in instalments');
+ok(b.stage === 'DONE' && STATE.roster.filter(Boolean).length === before - 1 && mine.clubId === 'EVOS' && P.owedJt('RECEIVE') === 650, 'sold in instalments');
 const inc = STATE.finances.balanceJt; P.collectSellOn(mine, 2300); ok(STATE.finances.balanceJt - inc === 200, 'our share of the next sale: 20% of the profit');
 
 // --- Unpaid instalments: warning, fine, ban
@@ -99,23 +99,23 @@ for (const club of ['EVOS', 'ONIC', 'DEWA', 'NAVI']) {
       const rnd = STATE.rng;
       for (const x of [...D.activeDeals()]) {
         if (!D.needsAnswer(x)) continue;
-        if (x.dir === 'OUT') { const r = rnd(); if (r < 0.3 && STATE.roster.length > 6) D.acceptBid(x.id); else if (r < 0.6 && x.patience > 0) D.counterBid(x.id, { ...x.terms, feeJt: Math.round(x.terms.feeJt * (1.1 + rnd() * 0.4)) }); else if (r < 0.8) D.endTalks(x.id); }
+        if (x.dir === 'OUT') { const r = rnd(); if (r < 0.3 && STATE.roster.filter(Boolean).length > 6) D.acceptBid(x.id); else if (r < 0.6 && x.patience > 0) D.counterBid(x.id, { ...x.terms, feeJt: Math.round(x.terms.feeJt * (1.1 + rnd() * 0.4)) }); else if (r < 0.8) D.endTalks(x.id); }
         else if (x.stage === 'CLUB_REPLY') { if (x.mode === 'LOAN') D.sendLoanOffer(x.playerId, { ...x.loan, feeJt: x.loan.feeJt + 60 }); else if (!D.acceptCounter(x.id).ok) D.endTalks(x.id); }
         else { const c = D.defaultContract(D.findPlayer(x.playerId)); const r = D.offerContract(x.id, { ...c, wageJt: Math.round(c.wageJt * (1 + rnd() * 0.4)) }); if (!r.ok) { count('contract blocked'); D.endTalks(x.id); } }
       }
-      if (rnd() < 0.25 && STATE.roster.length < 8) {
+      if (rnd() < 0.25 && STATE.roster.filter(Boolean).length < 8) {
         const list = STATE.worldPlayers.filter((p: any) => !D.blockedReason(p) && !D.dealFor(p.id) && p.rating >= 76); const p = list[Math.floor(rnd() * list.length)];
         if (p?.tier === 'LFT') D.approachFreeAgent(p.id);
         else if (p && rnd() < 0.2 && D.canLoan(p)) D.sendLoanOffer(p.id, D.defaultLoan(p));
-        else if (p) D.sendOffer(p.id, { feeJt: Math.round(D.askingRangeJt(p)[0] * (0.7 + rnd() * 0.5)), upfrontPct: 30 + Math.floor(rnd() * 5) * 10, instalments: Math.floor(rnd() * 5), addOns: rnd() < 0.4 ? [{ kind: 'APPS', amountJt: 60 }] : [], sellOnPct: rnd() < 0.3 ? 10 : 0, swapPlayerId: rnd() < 0.15 && STATE.roster.length > 5 ? STATE.roster[STATE.roster.length - 1].id : null });
+        else if (p) D.sendOffer(p.id, { feeJt: Math.round(D.askingRangeJt(p)[0] * (0.7 + rnd() * 0.5)), upfrontPct: 30 + Math.floor(rnd() * 5) * 10, instalments: Math.floor(rnd() * 5), addOns: rnd() < 0.4 ? [{ kind: 'APPS', amountJt: 60 }] : [], sellOnPct: rnd() < 0.3 ? 10 : 0, swapPlayerId: rnd() < 0.15 && STATE.roster.filter(Boolean).length > 5 ? STATE.roster[STATE.roster.length - 1].id : null });
       }
       if (rnd() < 0.03) { const z = STATE.roster[STATE.roster.length - 1]; if (z.transferListed) TL.unlistPlayer(z.id); else TL.listPlayer(z.id); };
       if (STATE.offSeason.day === STATE.offSeason.maxDays) { const os = STATE.offSeason; os.deals.forEach((x: any) => count(`${x.dir} ${x.stage}`)); const mv: any = Object.values(os.clubMoves); windows.push(`${os.maxDays}d:${mv.reduce((a: number, m: any) => a + m.in, 0)}`); ok(mv.every((m: any) => m.in <= 4 && m.out <= 5), 'AI clubs stay within their limits'); }
     }
     STATE.inbox.forEach((m: any) => { topics.add(m.titleEn.replace(/[A-Z]\w+/g, '').trim()); ok(m.titleId && m.bodyId && !/[{}]|undefined|NaN/.test(m.titleId + m.bodyId + (m.chips ?? []).join()), `letter text: ${m.titleId} ${m.chips}`); });
-    const ids = STATE.roster.map((p: any) => p.id); ok(new Set(ids).size === ids.length && (ids.length >= 5 || T.squadShort()) && (ids.length <= 8 || ids.length <= size), `squad size ${ids.length}`); size = ids.length;
-    ok(STATE.roster.every((p: any) => STATE.worldPlayers.includes(p) && p.clubId === STATE.config.franchiseId), 'our players belong to us');
-    ok(STATE.roster.filter((p: any) => p.nationality !== 'ID').length <= 3, 'import quota'); ok(STATE.finances.transferBudgetJt >= 0, 'budget');
+    const ids = STATE.roster.filter(Boolean).map((p: any) => p.id); ok(new Set(ids).size === ids.length && (ids.length >= 5 || T.squadShort()) && (ids.length <= 8 || ids.length <= size), `squad size ${ids.length}`); size = ids.length;
+    ok(STATE.roster.filter(Boolean).every((p: any) => STATE.worldPlayers.includes(p) && p.clubId === STATE.config.franchiseId), 'our players belong to us');
+    ok(STATE.roster.filter(Boolean).filter((p: any) => p.nationality !== 'ID').length <= 3, 'import quota'); ok(STATE.finances.transferBudgetJt >= 0, 'budget');
     if (STATE.offSeason) renewExpired(STATE, Fin);
     if (T.squadShort()) T.fillSquad();
     if (F.todayUserMatch()) S.quickSimMatchToday(true); else if (!S.advanceDay(true)) S.concludeSeason();

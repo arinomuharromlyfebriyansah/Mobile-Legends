@@ -13,15 +13,15 @@ const size = (): number => STATE.roster.filter(Boolean).length;
 
 // --- Too few players: held, never passable, always solvable
 const shorten = (n: number): void => { S.startCareerS18('ONIC'); while (STATE.offSeason) S.advanceDay(true); STATE.roster = STATE.roster.slice(0, n); };
-for (const n of [4, 2, 0]) { shorten(n); ok(kinds()[0] === 'SHORT_SQUAD', `held with ${n}`); T.passTask('short'); ok(kinds()[0] === 'SHORT_SQUAD', 'cannot be passed'); T.fillSquad(); ok(size() === 5 && !kinds().includes('SHORT_SQUAD'), `assistant fills ${n} to five`); if (n === 4) ok(new Set(STATE.roster.map((p: any) => p.role)).size === 5 && STATE.roster[0].role === 'EXP', 'every role on its own slot'); }
+for (const n of [4, 2, 0]) { shorten(n); ok(kinds()[0] === 'SHORT_SQUAD', `held with ${n}`); T.passTask('short'); ok(kinds()[0] === 'SHORT_SQUAD', 'cannot be passed'); T.fillSquad(); ok(size() === 5 && !kinds().includes('SHORT_SQUAD'), `assistant fills ${n} to five`); if (n === 4) ok(new Set(STATE.roster.filter(Boolean).map((p: any) => p.role)).size === 5 && STATE.roster[0].role === 'EXP', 'every role on its own slot'); }
 shorten(3); STATE.worldPlayers = STATE.worldPlayers.filter((p: any) => p.tier !== 'LFT' && p.clubId !== STATE.roster[0].clubId.concat('_X')); STATE.finances.academyCallUpsUsed = 2; STATE.finances.balanceJt = 0; T.fillSquad(); ok(size() === 5, 'also with no free agents, no call-ups and no money');
 shorten(4); for (let i = 0; i < 60 && !Fl.todayUserMatch(); i++) S.advanceDay(true); STATE.roster = STATE.roster.slice(0, 4); S.quickSimMatchToday(true); ok(size() === 5, 'no match with four players, whatever starts it');
 
 // --- A bid is held on its last day, not before; passing it is a refusal
-S.startCareerS18('ONIC'); while (STATE.offSeason.day < STATE.offSeason.maxDays && !D.activeDeals().length) { const p = STATE.roster.find((x: any) => !x.contract?.isLoan); D.restoreBid(p.id, 'EVOS', 900); }
+S.startCareerS18('ONIC'); while (STATE.offSeason.day < STATE.offSeason.maxDays && !D.activeDeals().length) { const p = STATE.roster.filter(Boolean).find((x: any) => !x.contract?.isLoan); D.restoreBid(p.id, 'EVOS', 900); }
 const bid = D.activeDeals().find((d: any) => d.dir === 'OUT'); bid.dueDay = STATE.calDay + 1; ok(!kinds().includes('DEAL'), 'not held a day early'); bid.dueDay = STATE.calDay; ok(kinds().includes('DEAL'), 'held on the last day'); T.passTask(`deal:${bid.id}`); ok(bid.stage === 'FAILED' && !kinds().includes('DEAL'), 'passing refuses it');
 // --- A promise and a letter that must be read
-const k = STATE.roster.find((x: any) => !x.contract?.isLoan); STATE.promises.push({ id: 'x', kind: 'CONTRACT', playerId: k.id, playerName: k.baseName, madeOn: P.today(), dueOn: P.today(), season: 18, need: 50, tried: 0, grace: false });
+const k = STATE.roster.filter(Boolean).find((x: any) => !x.contract?.isLoan); STATE.promises.push({ id: 'x', kind: 'CONTRACT', playerId: k.id, playerName: k.baseName, madeOn: P.today(), dueOn: P.today(), season: 18, need: 50, tried: 0, grace: false });
 let pt = T.todayTasks().find((t: any) => t.kind === 'PROMISE'); ok(pt && STATE.roster[pt.slot].id === k.id, 'promise due today'); T.passTask(pt.id); ok(!kinds().includes('PROMISE'), 'passed for today'); S.advanceDay(true); ok(STATE.promises[0]?.grace, 'and then he waits two more weeks');
 STATE.inbox.unshift({ id: 'n', day: 0, dayLabel: '', category: 'BOARD', titleId: 'a', titleEn: 'a', bodyId: '', bodyEn: '', read: false, stop: true }); ok(kinds().includes('NOTICE'), 'a rare warning holds'); T.passTask('note:n'); ok(!kinds().includes('NOTICE'), 'until it is read');
 

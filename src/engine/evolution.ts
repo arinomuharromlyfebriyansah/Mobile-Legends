@@ -3,6 +3,7 @@ import { convertDay } from './seasonCalendar';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
+import { addToSquad, LANES, removeFromSquad, slotOf, squadCount } from './lineup';
 import { MDL_CLUBS } from '../data/activeDatabase';
 import { canonicalPlayer, ROLES } from '../data/rosters';
 import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio } from './ovr';
@@ -244,25 +245,25 @@ export function runOffSeasonEvolution(): OffSeasonReport {
   const { newgens, wonderkids } = spawnOffSeasonNewgens(toSeason, existingCanons, rng);
   STATE.worldPlayers = [...survivors, ...newgens];
 
-  // Remove any retired players from user's active roster & backfill from own Academy or LFT if < 6
-  const keptRoster = STATE.roster.filter((p): p is Player => p !== null && !retiredIds.has(p.id));
-  while (keptRoster.length < 6) {
-    const neededRole = ROLES[Math.min(4, keptRoster.length)];
+  // Retired players leave; a squad below six gets help from the MDL, first for a lane without a natural player
+  STATE.roster.filter((p): p is Player => p !== null && retiredIds.has(p.id)).forEach((p) => removeFromSquad(p.id));
+  while (squadCount() < 6) {
+    const depth = (r: Role): number => STATE.roster.filter((p) => p?.role === r).length;
+    const neededRole = [...ROLES].sort((x, y) => depth(x) - depth(y))[0];
     const acadCand = STATE.worldPlayers
-      .filter((p) => p.tier === 'MDL' && !keptRoster.some((r) => r.id === p.id))
-      .sort((a, b) => (a.role === neededRole ? 10 : 0) + b.rating - ((b.role === neededRole ? 10 : 0) + a.rating))[0];
+      .filter((p) => p.tier === 'MDL' && slotOf(p.id) < 0)
+      .sort((x, y) => (x.role === neededRole ? 100 : 0) + x.rating < (y.role === neededRole ? 100 : 0) + y.rating ? 1 : -1)[0];
     if (!acadCand) break;
     acadCand.clubId = STATE.config.franchiseId;
     acadCand.orgId = STATE.config.franchiseId;
     acadCand.orgName = STATE.config.teamName;
     acadCand.tier = 'MPL';
+    addToSquad(acadCand);
     if (acadCand.contract) {
-      acadCand.contract.squadRole = keptRoster.length < 5 ? 'STARTER' : 'SUB';
+      acadCand.contract.squadRole = slotOf(acadCand.id) < LANES ? 'STARTER' : 'SUB';
       acadCand.contract.seasonsLeft = Math.max(1, acadCand.contract.seasonsLeft);
     }
-    keptRoster.push(acadCand);
   }
-  STATE.roster = keptRoster;
   STATE.seasonNum = toSeason;
   // Same date, counted in the new season (negative: before its pre-season). Its fixtures come at launch
   STATE.calDay = Math.min(-1, convertDay(fromSeason, STATE.calDay, toSeason));

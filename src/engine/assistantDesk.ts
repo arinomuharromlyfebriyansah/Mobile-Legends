@@ -1,4 +1,5 @@
 import type { Player, TaskArea } from '../types';
+import { fillEmptyLanes, slotOf } from './lineup';
 import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { acceptBid, activeDeals, endTalks, needsAnswer, promisedExit } from './deals';
@@ -39,7 +40,6 @@ export function setAllDelegated(on: boolean): void {
   requestRender();
 }
 
-const slotOf = (id: string): number => STATE.roster.findIndex((p) => p?.id === id);
 
 /** Bids that end today: sells only who may go and only at a fair price. */
 function settleBids(done: string[]): void {
@@ -132,6 +132,7 @@ export function settleDelegated(): void {
       done.push(c.kind === 'BODY' ? L(`Mencatat burnout ${c.p.baseName}, ${c.p.burnoutDays} hari lagi`, `Noted ${c.p.baseName}'s burnout, ${c.p.burnoutDays} days left`) : L(`Mendengarkan keluhan ${c.p.baseName}`, `Heard ${c.p.baseName}'s complaint`));
     });
   }
+  if (isDelegated('SHORT_SQUAD')) fillEmptyLanes();
   if (isDelegated('SHORT_SQUAD') && squadShort()) fillSquad().forEach((p) => done.push(L(`Merekrut ${p.baseName} (${p.role}, OVR ${p.rating}) supaya skuad lengkap`, `Signed ${p.baseName} (${p.role}, OVR ${p.rating}) to complete the squad`)));
   if (!done.length) return;
   sendLetter('assistant_report', { category: 'TRANSFER', details: done, titleEn: 'What I Settled Today', bodyEn: done.join('\n') });

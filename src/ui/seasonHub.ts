@@ -15,6 +15,7 @@ import type {
   TrainSessionId,
   TrainTemplateId
 } from '../types';
+import { squadCount } from '../engine/lineup';
 import { knockoutOn, nextKnockoutDay } from '../engine/knockout';
 import { getInternationalEventInfo } from '../engine/mdlLeague';
 import { payments } from '../engine/payments';
@@ -55,12 +56,11 @@ import { scoutKnowledgeCell, scoutOvrCell, scoutPaCell } from './components/scou
 import { renderStaffTab } from './staffView';
 import { renderAnalysisTab } from './analysisView';
 import { renderMediaTab } from './mediaView';
-import { renderInstructionsEditor } from './instructionsView';
+import { renderTacticsTab } from './tacticsView';
 import {
   DAY_SHORT_EN,
   DAY_SHORT_ID,
   GAMEPLAN_OPTS,
-  INDIV_FOCUSES,
   optLabel,
   TRAIN_LIST,
   TRAIN_SESSIONS,
@@ -100,8 +100,7 @@ import {
   promoteFromAcademy,
   quickSimMatchToday,
   quickSimRegular,
-  signWorldPlayer,
-  swapStarterWithSub
+  signWorldPlayer
 } from '../engine/season';
 import {
   calcUserTeamStats,
@@ -156,27 +155,7 @@ const tableSorts: Record<string, TableSortState> = {
   mdl_players: { key: 'rating', dir: 'desc' }
 };
 
-let openFocusSlot: number | null = null;
 let overviewBindingsReady = false;
-
-function closeAllFocusMenus(): void {
-  openFocusSlot = null;
-  if (typeof document === 'undefined') return;
-  document.querySelectorAll<HTMLElement>('.focus-menu.open').forEach((m) => m.classList.remove('open'));
-  document.querySelectorAll<HTMLElement>('[data-action="focus-menu-toggle"][aria-expanded="true"]').forEach((b) => {
-    b.setAttribute('aria-expanded', 'false');
-  });
-}
-
-/** Place an open focus menu next to its trigger, outside any scrolling table (no clipping). */
-function positionFloatingMenu(trigger: HTMLElement, menu: HTMLElement): void {
-  const r = trigger.getBoundingClientRect();
-  const h = menu.offsetHeight;
-  const below = window.innerHeight - r.bottom;
-  const top = below >= h + 8 || below >= r.top ? r.bottom + 4 : r.top - h - 4;
-  menu.style.top = `${Math.max(8, top)}px`;
-  menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`;
-}
 
 export function openInboxMessage(msgId: string | undefined): void {
   if (msgId) {
@@ -196,8 +175,6 @@ export function initOverviewBindings(): void {
   overviewBindingsReady = true;
   // Floating focus menus are positioned once on open: close them when the page moves
   if (typeof window !== 'undefined') {
-    window.addEventListener('scroll', () => openFocusSlot !== null && closeAllFocusMenus(), true);
-    window.addEventListener('resize', () => openFocusSlot !== null && closeAllFocusMenus());
   }
 
   registerActions({
@@ -227,13 +204,6 @@ export function initOverviewBindings(): void {
     'dash-open-player': (el) => {
       const slot = Number(el.dataset.slot);
       if (!Number.isNaN(slot)) openPlayerProfileModal(slot);
-    },
-    'dash-swap-starter': (el) => {
-      const slot = Number(el.dataset.slot);
-      const subSlot = el.dataset.subSlot !== undefined ? Number(el.dataset.subSlot) : undefined;
-      if (!Number.isNaN(slot)) {
-        swapStarterWithSub(slot, subSlot !== undefined && !Number.isNaN(subSlot) ? subSlot : undefined);
-      }
     },
     'dash-open-inbox-msg': (el) => {
       closeModal();
@@ -269,7 +239,6 @@ export function initOverviewBindings(): void {
       const group = el.dataset.group;
       const tabId = el.dataset.tabId;
       if (!group || !tabId) return;
-      closeAllFocusMenus();
       if (group === 'squad') {
         squadSubTab = tabId as SquadSubTabId;
         requestRender();
@@ -349,33 +318,6 @@ export function initOverviewBindings(): void {
       leagueScheduleOnlyUser = el.dataset.onlyUser === '1';
       requestRender();
     },
-    'focus-menu-toggle': (el, ev) => {
-      ev.stopPropagation();
-      const slot = Number(el.dataset.slot);
-      if (Number.isNaN(slot)) return;
-      const isSame = openFocusSlot === slot;
-      closeAllFocusMenus();
-      if (!isSame) {
-        openFocusSlot = slot;
-        const wrap = el.closest('.focus-ctrl');
-        const menu = wrap?.querySelector<HTMLElement>('.focus-menu');
-        if (menu) {
-          menu.classList.add('open', 'floating');
-          positionFloatingMenu(el, menu);
-        }
-        el.setAttribute('aria-expanded', 'true');
-      }
-    },
-    'focus-select': (el) => {
-      const slot = Number(el.dataset.slot);
-      const focus = el.dataset.focus as IndivFocusId | undefined;
-      closeAllFocusMenus();
-      if (Number.isNaN(slot) || !focus) return;
-      const p = STATE.roster[slot];
-      if (!p) return;
-      p.indivFocus = focus;
-      requestRender();
-    },
     'squad-talk': (el) => {
       const slot = Number(el.dataset.slot);
       if (!Number.isNaN(slot)) resolvePlayerComplaint(slot);
@@ -419,20 +361,6 @@ export function initOverviewBindings(): void {
       scoutAgeRange = 'ALL';
       scoutOvrRange = 'ALL';
       requestRender();
-    }
-  });
-
-  onOutsideClick((target) => {
-    if (openFocusSlot !== null && !target?.closest?.('.focus-ctrl')) {
-      closeAllFocusMenus();
-    }
-  });
-
-  onGlobalKeydown((event) => {
-    if (event.key === 'Escape' && openFocusSlot !== null) {
-      event.preventDefault();
-      closeAllFocusMenus();
-      return true;
     }
   });
 
@@ -844,14 +772,14 @@ export function renderCalendarTab(): string {
   `;
 }
 
-const FOCUS_SHORT: Record<IndivFocusId, string> = {
-  NONE: 'STD',
-  MECH: 'MEC',
-  MACRO: 'MAC',
-  TEAMFIGHT: 'TF',
-  OBJ: 'OBJ',
-  RECOVERY: 'REC',
-  MENTAL: 'MNT'
+const FOCUS_SHORT: Record<IndivFocusId, () => string> = {
+  NONE: () => L('Program tim', 'Team programme'),
+  MECH: () => L('Mekanik', 'Mechanics'),
+  MACRO: () => L('Makro', 'Macro'),
+  TEAMFIGHT: () => 'Teamfight',
+  OBJ: () => L('Objektif', 'Objectives'),
+  RECOVERY: () => L('Pemulihan', 'Recovery'),
+  MENTAL: () => 'Mental'
 };
 
 interface SquadRow {
@@ -889,49 +817,7 @@ function buildSquadRow(p: Player, slotIdx: number): SquadRow {
   };
 }
 
-function renderFocusControl(row: SquadRow): string {
-  const curFocus = (row.player.indivFocus || 'NONE') as IndivFocusId;
-  const curDef = INDIV_FOCUSES.find((f) => f.id === curFocus) || INDIV_FOCUSES[0];
-  const fullLabel = stripEmoji(L(curDef.idName, curDef.enName));
-  return `
-    <div class="focus-ctrl">
-      <button
-        type="button"
-        class="focus-trigger ${curFocus !== 'NONE' ? 'has-focus' : ''}"
-        title="${fullLabel}"
-        aria-label="${L('Fokus Latihan', 'Training Focus')}: ${fullLabel}"
-        aria-haspopup="menu"
-        aria-expanded="false"
-        data-action="focus-menu-toggle"
-        data-slot="${row.slotIdx}"
-      >
-        <span class="focus-code">${FOCUS_SHORT[curFocus]}</span>
-        ${icon('chevronDown', 11)}
-      </button>
-      <div class="focus-menu" role="menu">
-        ${INDIV_FOCUSES.map((f) => {
-          const active = curFocus === f.id;
-          return `
-            <button
-              type="button"
-              class="focus-option ${active ? 'active' : ''}"
-              role="menuitemradio"
-              aria-checked="${active ? 'true' : 'false'}"
-              data-action="focus-select"
-              data-slot="${row.slotIdx}"
-              data-focus="${f.id}"
-            >
-              <span class="focus-opt-code">${FOCUS_SHORT[f.id]}</span>
-              <span>${stripEmoji(L(f.idName, f.enName))}</span>
-            </button>
-          `;
-        }).join('')}
-      </div>
-    </div>
-  `;
-}
-
-function buildFirstTeamColumns(subsCount: number, isCareer: boolean, isSubsTable: boolean): DataTableColumn<SquadRow>[] {
+function buildFirstTeamColumns(isSubsTable: boolean): DataTableColumn<SquadRow>[] {
   return [
     {
       key: 'slot',
@@ -1057,52 +943,8 @@ function buildFirstTeamColumns(subsCount: number, isCareer: boolean, isSubsTable
     },
     {
       key: 'focus',
-      label: L('Fokus', 'Focus'),
-      render: (r) => renderFocusControl(r)
-    },
-    {
-      key: 'actions',
-      label: L('Aksi', 'Action'),
-      align: 'right',
-      render: (r) => {
-        const p = r.player;
-        const swapBtns =
-          !isSubsTable && subsCount > 0
-            ? Array.from({ length: subsCount }, (_, sIdx) =>
-                `<button type="button" class="btn-sm dt-act-btn" data-action="dash-swap-starter" data-slot="${r.slotIdx}" data-sub-slot="${5 + sIdx}" title="${L('Tukar dengan Cadangan', 'Swap with Sub')} ${sIdx + 1}">S${sIdx + 1}</button>`
-              ).join('')
-            : '';
-
-        const roleMatchIdx = isSubsTable ? ROLES.indexOf(p.role as Role) : -1;
-        const promoteToStartBtn =
-          isSubsTable && roleMatchIdx >= 0
-            ? `<button type="button" class="btn-sm dt-act-btn" data-action="dash-swap-starter" data-slot="${roleMatchIdx}" data-sub-slot="${r.slotIdx}" title="${L(`Jadikan Starter ${p.role}`, `Start at ${p.role}`)}">${icon('swap', 11)} ${p.role}</button>`
-            : '';
-
-        const demoteBtn =
-          isSubsTable && isCareer && STATE.roster.length > 5
-            ? `<button type="button" class="btn-sm dt-act-btn" data-action="squad-demote" data-slot="${r.slotIdx}" title="${L('Turunkan ke Akademi MDL', 'Send to MDL Academy')}">${icon('arrowDown', 11)} MDL</button>`
-            : '';
-
-        // Restless players: the talk about their future takes the place of small talk
-        const persuade = futureLevel(p) !== 'CALM' && !talkBlocked(p);
-        const talkBtn = persuade
-          ? `<button type="button" class="btn-sm dt-act-btn dt-act-warn" data-action="future-open" data-player-id="${p.id}" title="${L('Bicarakan masa depan', 'Discuss his future')}" aria-label="${L('Bicarakan masa depan', 'Discuss the future of')} ${p.baseName}">${L('Bujuk', 'Persuade')}</button>`
-          : p.unhappy && !wantsOut(p)
-          ? `<button type="button" class="btn-sm dt-act-btn dt-act-warn" data-action="squad-talk" data-slot="${r.slotIdx}" title="${L('Bicara 4 Mata', '1-on-1 Talk')}" aria-label="${L('Bicara 4 Mata', '1-on-1 Talk')}">${icon('message', 12)}</button>`
-          : '';
-
-        return `
-          <div class="dt-actions">
-            ${persuade ? '' : `<button type="button" class="btn-icon dt-icon-btn" data-action="chat-open-player" data-player-id="${p.id}" title="${L('Ajak Ngobrol', 'Chat')}" aria-label="${L('Ajak ngobrol', 'Chat with')} ${p.baseName}">${icon('message', 13)}</button>`}
-            <button type="button" class="btn-icon dt-icon-btn" data-action="dash-open-player" data-slot="${r.slotIdx}" title="${L('Inspeksi Pemain', 'Inspect Player')}" aria-label="${L('Inspeksi', 'Inspect')} ${p.baseName}">${icon('barChart', 13)}</button>
-            ${talkBtn}
-            ${swapBtns}
-            ${promoteToStartBtn}
-            ${demoteBtn}
-          </div>
-        `;
-      }
+      label: L('Latihan', 'Training'),
+      render: (r) => `<span class="txt-sec">${FOCUS_SHORT[(r.player.indivFocus || 'NONE') as IndivFocusId]()}</span>`
     }
   ];
 }
@@ -1115,9 +957,6 @@ export function renderSquadTab(): string {
   const academy = isCareer ? getAcademyRosterFromWorld(STATE.worldPlayers, STATE.config.franchiseId) : [];
   const fin = isCareer ? ensureClubFinances() : null;
   const selectedId = getSelectedPlayerId();
-
-  // Reset popover open state on re-render
-  openFocusSlot = null;
 
   const starterRows: SquadRow[] = [];
   const subRows: SquadRow[] = [];
@@ -1151,7 +990,7 @@ export function renderSquadTab(): string {
   if (squadSubTab === 'STARTERS') {
     activeTableHtml = renderDataTable<SquadRow>({
       tableId: 'squad_starters',
-      columns: buildFirstTeamColumns(subRows.length, isCareer, false),
+      columns: buildFirstTeamColumns(false),
       rows: starterRows,
       rowKey: (r) => r.player.id,
       sort: tableSorts.squad_starters,
@@ -1162,7 +1001,7 @@ export function renderSquadTab(): string {
   } else if (squadSubTab === 'SUBS') {
     activeTableHtml = renderDataTable<SquadRow>({
       tableId: 'squad_subs',
-      columns: buildFirstTeamColumns(subRows.length, isCareer, true),
+      columns: buildFirstTeamColumns(true),
       rows: subRows,
       rowKey: (r) => r.player.id,
       sort: tableSorts.squad_subs,
@@ -1235,24 +1074,6 @@ export function renderSquadTab(): string {
         sortable: true,
         sortValue: (p) => p.contract?.wageMonthlyIDR ?? 0,
         render: (p) => `<span class="txt-sec">${p.contract ? fmtIDR(p.contract.wageMonthlyIDR) : '–'}</span>`
-      },
-      {
-        key: 'actions',
-        label: L('Aksi', 'Action'),
-        align: 'right',
-        render: (p) => `
-          <div class="dt-actions">
-            <button type="button" class="btn-icon dt-icon-btn" data-action="scout-open-player" data-player-id="${p.id}" title="${L('Inspeksi Pemain', 'Inspect Player')}" aria-label="${L('Inspeksi', 'Inspect')} ${p.baseName}">${icon('barChart', 13)}</button>
-            <button
-              type="button"
-              class="btn-sm dt-act-btn"
-              data-action="squad-promote"
-              data-player-id="${p.id}"
-              ${callUpsLeft <= 0 ? 'disabled' : ''}
-              title="${callUpsLeft <= 0 ? L('Batas promosi MDL musim ini (2/2) sudah habis', 'Season MDL promotion limit (2/2) reached') : L('Promosikan ke Tim Utama', 'Promote to First Team')}"
-            >${icon('arrowUp', 11)} ${L('Promosi', 'Promote')}</button>
-          </div>
-        `
       }
     ];
 
@@ -1350,21 +1171,6 @@ export function renderSquadTab(): string {
         sortable: true,
         sortValue: (r) => r.marketValueJt,
         render: (r) => fmtJt(r.marketValueJt)
-      },
-      {
-        key: 'actions',
-        label: L('Aksi', 'Action'),
-        align: 'right',
-        render: (r) => `
-          <div class="dt-actions">
-            <button type="button" class="btn-icon dt-icon-btn" data-action="dash-open-player" data-slot="${r.slotIdx}" title="${L('Inspeksi Pemain', 'Inspect Player')}" aria-label="${L('Inspeksi', 'Inspect')} ${r.player.baseName}">${icon('barChart', 13)}</button>
-            ${
-              isCareer
-                ? `<button type="button" class="btn-sm dt-act-btn" data-action="squad-renew" data-slot="${r.slotIdx}">${L('Perpanjang', 'Renew')}</button>`
-                : ''
-            }
-          </div>
-        `
       }
     ];
 
@@ -1386,7 +1192,7 @@ export function renderSquadTab(): string {
         <div>
           <h1 class="page-title">${L('Skuad & Akademi', 'Squad & Academy')}</h1>
           <div class="page-subtitle">
-            ${L('Klik pemain untuk membuka profilnya. Klik judul kolom untuk mengurutkan. OVR = kemampuan asli, PA = potensi maksimal.', 'Click a player to open his profile. Click column headers to sort. OVR = true ability, PA = potential.')}
+            ${L('Klik pemain untuk membuka profilnya. OVR = kemampuan asli, PA = potensi maksimal. Susunan, latihan, promosi, dan penjualan diatur di Taktik.', 'Click a player to open his profile. OVR = true ability, PA = potential. Line-up, training, promotions and sales are managed in Tactics.')}
           </div>
         </div>
         <div class="page-head-metrics">
@@ -1609,7 +1415,7 @@ export function renderScoutingTab(): string {
       align: 'right',
       render: (p) => {
         const owned = STATE.roster.some((r) => r && r.id === p.id);
-        const emergency = !registrationOpen() && STATE.roster.length < 5 && p.tier === 'LFT';
+        const emergency = !registrationOpen() && squadCount() < 5 && p.tier === 'LFT';
         return `
           <div class="dt-actions">
             <button type="button" class="btn-icon dt-icon-btn" data-action="scout-open-player" data-player-id="${p.id}" title="${L('Inspeksi Pemain', 'Inspect Player')}" aria-label="${L('Inspeksi', 'Inspect')} ${p.baseName}">${icon('barChart', 13)}</button>
@@ -1837,7 +1643,7 @@ function inboxContextTarget(cat: Exclude<InboxCategory, 'ALL'>): { tab: string; 
       return { tab: 'SCOUTING', label: L('Buka Scouting', 'Open Scouting') };
     case 'MORALE':
     case 'BURNOUT':
-      return { tab: 'SQUAD', label: L('Kelola Skuad', 'Manage Squad') };
+      return { tab: 'TACTICS', label: L('Atur di Taktik', 'Manage in Tactics') };
     case 'MEDIA':
       return { tab: 'MEDIA', label: L('Buka Media & Fans', 'Open Media & Fans') };
     default:
@@ -2730,13 +2536,6 @@ function renderOverviewDashboard(
             ${statBar(stam, 'auto', `Stamina ${p.baseName}`)}
           </div>
           <div class="squad-mini-morale ${moraleTextClass(mb.cls)}">${mb.txt}</div>
-          <div>
-            ${
-              !isSub
-                ? `<button type="button" class="btn-icon squad-mini-swap" data-action="dash-swap-starter" data-slot="${i}" title="${L('Tukar dengan cadangan', 'Swap with sub')}" aria-label="${L('Tukar', 'Swap')} ${p.baseName}">${icon('swap', 12)}</button>`
-                : ''
-            }
-          </div>
         </div>
       `;
     })
@@ -2746,7 +2545,7 @@ function renderOverviewDashboard(
     title: L('Kondisi Skuad', 'Squad Status'),
     iconName: 'users',
     size: 'm5',
-    action: `<button type="button" class="tile-link-btn" data-action="nav-tab" data-tab="SQUAD">${L('Kelola', 'Manage')} ${icon('chevronRight', 13)}</button>`,
+    action: `<button type="button" class="tile-link-btn" data-action="nav-tab" data-tab="TACTICS">${L('Kelola', 'Manage')} ${icon('chevronRight', 13)}</button>`,
     body: squadRowsHtml
       ? `<div class="squad-mini-list">${squadRowsHtml}</div>`
       : renderTileEmpty(L('Skuad belum terisi.', 'No active squad members.'))
@@ -2880,21 +2679,7 @@ export function renderSeason(): string {
     ${STATE.hubTab === 'CLUB_INFO' ? renderClubInfoView() : ''}
     ${STATE.hubTab === 'INBOX' ? renderInboxTab() : ''}
     ${STATE.hubTab === 'CALENDAR' ? renderCalendarTab() : ''}
-    ${
-      STATE.hubTab === 'TACTICS'
-        ? `<div class="tile-grid">${renderTile({
-            title: L('Rencana main', 'Master Gameplan (Early → Late + Turtle & Lord)'),
-            iconName: 'map',
-            size: 'full',
-            body: renderGameplanEditor(false)
-          })}${renderTile({
-            title: L('Instruksi Pemain & Lawan', 'Player & Opposition Instructions'),
-            iconName: 'users',
-            size: 'full',
-            body: renderInstructionsEditor()
-          })}</div>`
-        : ''
-    }
+    ${STATE.hubTab === 'TACTICS' ? renderTacticsTab() : ''}
     ${STATE.hubTab === 'KNOCKOUT' ? renderKnockoutTab() : ''}
     ${STATE.hubTab === 'SQUAD' ? renderSquadTab() : ''}
     ${STATE.hubTab === 'CHAT' ? renderChatTab() : ''}

@@ -1,4 +1,5 @@
 import type { Player } from '../types';
+import { departureChip, removeFromSquad } from './lineup';
 import { STATE } from '../core/state';
 import { S18_CLUBS } from '../data/clubs';
 import { clubAppeal } from './aiWorld';
@@ -75,7 +76,7 @@ export function releaseExpired(): void {
     // Losing a mainstay for nothing is felt by everyone who stays
     const missed = isMainstay(p);
     promiseLostOnExit(p);
-    STATE.roster = STATE.roster.filter((x) => x?.id !== p.id);
+    const gap = removeFromSquad(p.id);
     if (suitor) {
       movePlayerToAiClub(p, suitor, calcExpectedWageJt(p), 'STARTER');
       clubMoves(suitor).in++;
@@ -98,7 +99,7 @@ export function releaseExpired(): void {
       key: p.id,
       facts: { hurt, joined: Boolean(suitor), trait: ensurePersonality(p) },
       slots: { pemain: p.baseName, klub: clubName },
-      chips: ['Pergi tanpa biaya transfer', missed && 'Morale skuad −4', hurt && `Menolak kembali sampai Season ${os.toSeason + GRUDGE_SEASONS}`],
+      chips: ['Pergi tanpa biaya transfer', departureChip(gap), missed && 'Morale skuad −4', hurt && `Menolak kembali sampai Season ${os.toSeason + GRUDGE_SEASONS}`],
       titleEn: `${p.baseName} Leaves for Free`,
       bodyEn: `His contract ran out and he did not sign a new one.${suitor ? ` He joins ${clubName}.` : ''}`
     });

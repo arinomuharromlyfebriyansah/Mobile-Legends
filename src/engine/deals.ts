@@ -5,7 +5,7 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getClubRosterFromWorld } from '../data/activeDatabase';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
-import { clubAppeal, clubLastRank, MAX_SQUAD } from './aiWorld';
+import { coverDeparture, clubAppeal, clubLastRank, MAX_SQUAD } from './aiWorld';
 import { canSign, rivalFor, rivalRaises, rivalSigns } from './biddingWar';
 import { recordTransferFeeInCareer } from './boardEngine';
 import {
@@ -45,6 +45,7 @@ import { brokeDenial } from './rumours';
 import { isMainstay, teammateSold } from './squadQuestions';
 import { fmtDay } from './calendar';
 import { initPlayerDyn } from './team';
+import { addToSquad, departureChip, removeFromSquad, squadCount } from './lineup';
 import { aiBudgetJt, aiCanPay, aiFreeJt, aiTransferFee } from './aiBudget';
 import { addTransferNews, calcClubAskingPriceJt, clubMoves, getClubNameById, getPlayerReleaseClauseJt, justMoved, movePlayerToAiClub, moveLimits, windowDaysLeft } from './transferEngine';
 
@@ -506,7 +507,7 @@ function openContractTalks(d: TransferDeal, p: Player, topic: string | null, bea
 function registrationProblem(d: TransferDeal, p: Player): string | null {
   const swapIdx = d.terms.swapPlayerId ? STATE.roster.findIndex((r) => r?.id === d.terms.swapPlayerId) : -1;
   if (d.terms.swapPlayerId && swapIdx < 0) return L('Pemain tukar sudah tidak ada di skuad.', 'The player offered in exchange has left the squad.');
-  if (swapIdx < 0 && STATE.roster.length >= MAX_ROSTER) return L(`Skuad sudah berisi ${MAX_ROSTER} pemain. Lepas atau turunkan satu pemain lebih dulu.`, `The squad already has ${MAX_ROSTER} players. Release or demote one first.`);
+  if (swapIdx < 0 && squadCount() >= MAX_ROSTER) return L(`Skuad sudah berisi ${MAX_ROSTER} pemain. Lepas atau turunkan satu pemain lebih dulu.`, `The squad already has ${MAX_ROSTER} players. Release or demote one first.`);
   const quota = validateRosterAddImportQuota(STATE.roster, p, swapIdx >= 0 ? swapIdx : null);
   return quota.ok ? null : quota.reason ?? L('Kuota pemain asing penuh.', 'The import quota is full.');
 }
@@ -558,6 +559,7 @@ function resolvePlayer(d: TransferDeal): void {
       collectSellOn(p, d.terms.feeJt);
       aiTransferFee(rv.clubId, d.clubId, d.terms.feeJt);
       movePlayerToAiClub(p, rv.clubId, rv.wageJt, rv.rolePromise);
+      coverDeparture(d.clubId, p);
       clubMoves(rv.clubId).in++;
       addTransferNews('OFFICIAL', `${p.baseName} memilih ${rv.clubName} setelah juga berbicara dengan ${STATE.config.teamName}.`, `${p.baseName} chooses ${rv.clubName} after also talking to ${STATE.config.teamName}.`);
       letter(d, 'rival_won', { slots: { saingan: rv.clubName }, chips: [`Gaji di sana ${fmtJt(rv.wageJt)}`], titleEn: `${d.playerName} Joins ${rv.clubName}`, bodyEn: `${d.playerName} turned down your contract and signed for ${rv.clubName}.` });
@@ -630,7 +632,7 @@ function completeSigning(d: TransferDeal, p: Player, c: DealContract): void {
   const swapIdx = d.terms.swapPlayerId ? STATE.roster.findIndex((r) => r?.id === d.terms.swapPlayerId) : -1;
   const swapped = swapIdx >= 0 ? STATE.roster[swapIdx] : null;
   if (swapped) {
-    STATE.roster.splice(swapIdx, 1);
+    removeFromSquad(swapped.id);
     if (S18_CLUBS.some((x) => x.orgId === d.clubId)) {
       movePlayerToAiClub(swapped, d.clubId, calcExpectedWageJt(swapped), 'STARTER');
       clubMoves(d.clubId).in++;
@@ -662,7 +664,8 @@ function completeSigning(d: TransferDeal, p: Player, c: DealContract): void {
   p.contractEnd = os.toSeason + c.seasons;
   p.sellOn = d.terms.sellOnPct > 0 && !free ? { clubId: d.clubId, clubName: d.clubName, pct: d.terms.sellOnPct, baseJt: fee } : undefined;
   initPlayerDyn(p);
-  STATE.roster.push(p);
+  addToSquad(p);
+  coverDeparture(d.clubId, p);
   adjustChemistry(-6);
   onSigned(p);
   const fin = ensureClubFinances();
@@ -766,7 +769,8 @@ function resolveLoan(d: TransferDeal): void {
     optionToBuyIDR: loan.optionToBuyJt > 0 ? loan.optionToBuyJt * 1_000_000 : null
   };
   initPlayerDyn(p);
-  STATE.roster.push(p);
+  addToSquad(p);
+  coverDeparture(parentId, p);
   adjustChemistry(-3);
   onSigned(p);
   d.stage = 'DONE';
@@ -843,7 +847,7 @@ export function interestedClub(p: Player): string | null {
 /** Now and then an AI club bids for one of our players; listed players draw more interest. */
 export function maybeReceiveBid(): void {
   const os = STATE.offSeason;
-  if (!os || windowDaysLeft() < 1 || STATE.roster.length <= 5) return;
+  if (!os || windowDaysLeft() < 1 || squadCount() <= 5) return;
   const players = STATE.roster.filter((p): p is Player => Boolean(p && !p.contract?.isLoan && !dealFor(p.id) && !justMoved(p)));
   const forSale = players.filter((p) => p.transferListed || p.unhappy || futureLevel(p) === 'UPSET' || promiseOf(p.id)?.kind === 'SELL_IF');
   const cap = clamp(2 + Math.floor(os.maxDays / 35), 2, 4) + forSale.length * 2;
@@ -891,7 +895,7 @@ function shapeBid(p: Player, buyer: string, valueJt: number): DealTerms {
 
 /** A bid from a club the press or the deadline brought in. */
 export function bidFrom(p: Player, clubId: string, fixed?: { terms: DealTerms; limitJt: number; topic: string }): boolean {
-  if (!STATE.offSeason || dealFor(p.id) || STATE.roster.length <= 5 || !canSign(clubId, { ...p, clubId: userClub() })) return false;
+  if (!STATE.offSeason || dealFor(p.id) || squadCount() <= 5 || !canSign(clubId, { ...p, clubId: userClub() })) return false;
   if (!aiCanPay(clubId, fixed?.limitJt ?? calcMarketValueJt(p) * 1.05)) return false;
   const limit = fixed?.limitJt ?? Math.min(aiFreeJt(clubId), calcMarketValueJt(p) * (1.05 + STATE.rng() * 0.35));
   receiveBid(p, clubId, fixed?.terms ?? shapeBid(p, clubId, limit * (0.78 + STATE.rng() * 0.12)), limit, false, fixed?.topic);
@@ -1051,7 +1055,7 @@ export function acceptBid(dealId: string): DealResult {
   const idx = STATE.roster.findIndex((x) => x?.id === d.playerId);
   const p = idx >= 0 ? STATE.roster[idx] : null;
   if (!p) return fail('Pemain ini sudah tidak ada di skuadmu.', 'He is no longer in your squad.');
-  if (STATE.roster.length <= 5) return fail('Tim harus punya lima pemain. Rekrut pengganti lebih dulu.', 'The team needs five players. Sign a replacement first.');
+  if (squadCount() <= 5) return fail('Tim harus punya lima pemain. Rekrut pengganti lebih dulu.', 'The team needs five players. Sign a replacement first.');
   const view = playerMoveView(p, d.clubId);
   const thanks = view === 'WANTS' || wantsOut(p) || promisedExit(d, p);
   if (view === 'REFUSES' && !thanks) {
@@ -1065,7 +1069,7 @@ export function acceptBid(dealId: string): DealResult {
   const owed = p.sellOn && p.sellOn.clubId !== userClub() ? { ...p.sellOn, amount: sellOnShareJt(p, fee) } : null;
   if (promisedExit(d, p)) exitAsPromised(p.id);
   const missed = isMainstay(p);
-  STATE.roster.splice(idx, 1);
+  const gap = removeFromSquad(p.id);
   movePlayerToAiClub(p, d.clubId, calcExpectedWageJt(p), 'STARTER');
   clubMoves(d.clubId).in++;
   aiTransferFee(d.clubId, null, fee);
@@ -1080,7 +1084,7 @@ export function acceptBid(dealId: string): DealResult {
   recordTransferFeeInCareer(fee, `${p.baseName} (${userClub()} → ${d.clubName}, ${fmtJt(fee)})`);
   const later = laterPayments(d.terms);
   letter(d, 'sale_done', {
-    chips: [`Biaya ${fmtJt(fee)}`, `Diterima hari ini ${fmtJt(upfrontJt(d.terms))}`, later.length > 0 && `${later.length} cicilan`, owed && owed.amount > 0 && `Bagian ${owed.clubName} ${fmtJt(owed.amount)}`],
+    chips: [departureChip(gap), `Biaya ${fmtJt(fee)}`, `Diterima hari ini ${fmtJt(upfrontJt(d.terms))}`, later.length > 0 && `${later.length} cicilan`, owed && owed.amount > 0 && `Bagian ${owed.clubName} ${fmtJt(owed.amount)}`],
     titleEn: `Sold: ${p.baseName} to ${d.clubName}`,
     bodyEn: `${p.baseName} leaves for ${fmtJt(fee)}${later.length ? `, paid in ${later.length + 1} parts` : ''}.`
   });

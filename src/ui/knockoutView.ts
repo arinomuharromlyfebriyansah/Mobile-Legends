@@ -171,7 +171,7 @@ function lineupControls(): string {
       <div class="po-controls-row">
         <span class="po-ctrl-lbl">${L('Cadangan', 'Sub')} ${sub.baseName} (${sub.role}, ${L('kondisi', 'form')} ${Math.round(effRating(sub))})</span>
         <div class="inline-row">
-          ${starters.map((p, i) => `<button type="button" class="btn-sm" data-action="po-swap" data-slot="${i}">${ROLES[i]}: ${p.baseName} (${p.stamina ?? 92}%) ${icon('swap', 11)}</button>`).join('')}
+          ${STATE.roster.slice(0, 5).map((p, i) => `<button type="button" class="btn-sm" data-action="po-swap" data-slot="${i}">${ROLES[i]}: ${p ? `${p.baseName} (${p.stamina ?? 92}%)` : L('kosong', 'empty')} ${icon('swap', 11)}</button>`).join('')}
         </div>
       </div>`
         : ''

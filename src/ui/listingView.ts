@@ -57,7 +57,7 @@ function openListing(p: Player): void {
     </div>`);
 }
 
-/** Squad page, "Daftar jual": every player with his value and one button. */
+/** Squad page, "Daftar jual": every player with his value. Listing is done in Tactics or on his profile. */
 export function renderTransferList(): string {
   const rows = STATE.roster.filter((p): p is Player => Boolean(p)).map((p) => ({ p, slot: STATE.roster.indexOf(p) })).sort((a, b) => Number(Boolean(b.p.transferListed)) - Number(Boolean(a.p.transferListed)) || a.slot - b.slot);
   const listed = rows.filter((r) => r.p.transferListed).length;
@@ -69,18 +69,14 @@ export function renderTransferList(): string {
           <span class="listing-name">${roleTag(p.role, slot >= 5)} <button type="button" class="link-btn" data-action="dash-open-player" data-slot="${slot}">${p.baseName}</button> ${ratingValue(p.rating)} ${listedTag(p)}</span>
           <span class="txt-sec num">${p.transferListed ? `${L('Kamu minta', 'You ask')} ${fmtJt(askingPriceJt(p))}, ${L('nilai pasar', 'value')} ${fmtJt(calcMarketValueJt(p))}` : `${L('Nilai pasar', 'Value')} ${fmtJt(calcMarketValueJt(p))}`}</span>
         </div>
-        <div class="today-actions">${
-          p.contract?.isLoan
-            ? `<span class="txt-muted">${L('Pinjaman', 'On loan')}</span>`
-            : `${d ? `<button type="button" class="btn-sm deal-due" data-action="deal-open" data-deal="${d.id}">${L('Lihat tawaran', 'View bid')}</button>` : ''}<button type="button" class="btn-sm" data-action="list-open" data-player-id="${p.id}" aria-label="${p.transferListed ? L('Ubah harga', 'Change price of') : L('Jual', 'Sell')} ${p.baseName}">${p.transferListed ? L('Ubah', 'Edit') : L('Jual', 'Sell')}</button>`
-        }</div>
+        <span class="txt-sec">${p.contract?.isLoan ? L('Pinjaman', 'On loan') : d ? L(`Ada pembicaraan dengan ${d.clubName}`, `In talks with ${d.clubName}`) : ''}</span>
       </li>`;
   };
   return `
     <div class="subtab-info-bar"><span class="txt-sec">${
       listed
-        ? L(`${listed} pemain ditawarkan ke klub lain. Hanya kamu yang bisa mengubah daftar ini.`, `${listed} on offer. Only you can change this list.`)
-        : L('Belum ada pemain yang kamu tawarkan. Hanya kamu yang bisa mengisi daftar ini.', 'Nobody is on offer. Only you can fill this list.')
+        ? L(`${listed} pemain ditawarkan ke klub lain. Ubah lewat kartu pemain di Taktik.`, `${listed} on offer. Change it on the player card in Tactics.`)
+        : L('Belum ada pemain yang kamu tawarkan. Tawarkan lewat kartu pemain di Taktik.', 'Nobody is on offer. Offer someone on the player card in Tactics.')
     }</span></div>
     <ul class="today-list">${rows.map(line).join('')}</ul>`;
 }

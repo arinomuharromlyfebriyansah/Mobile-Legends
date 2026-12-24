@@ -517,7 +517,7 @@ function renderPreMatch(m: ActiveMatchState): string {
                     `<span class="match-bench-item num"><span class="txt-bold">S${si + 1}:</span> ${natFlag(s.nationality)} <span class="txt-bold">${s.baseName}</span> <span class="txt-sec">(${s.role} · ${L('Kondisi', 'Form')} ${Math.round(effRating(s))} · <span class="${stamTextClass(s.stamina ?? 92)}">${s.stamina ?? 92}%</span>)</span></span>`
                 )
                 .join('')
-            : `<span class="txt-sec">${L('Kosong (promosikan dari MDL Academy di tab Skuad)', 'None (promote from MDL Academy in Squad tab)')}</span>`
+            : `<span class="txt-sec">${L('Kosong (promosikan dari MDL Academy di halaman Taktik)', 'None (promote from MDL Academy on the Tactics page)')}</span>`
         }
       </div>
 

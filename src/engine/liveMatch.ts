@@ -22,6 +22,7 @@ import { exPlayerEdge } from './exPlayers';
 import { I18N, L, t } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, setLiveTimer, STATE, stopLiveTimer } from '../core/state';
+import { fillEmptyLanes, tidyLineup } from './lineup';
 import {
   getHeroById,
   rollMapMechanic
@@ -150,6 +151,7 @@ export interface StartMatchOptions {
 export function startMatchExperience(opts: StartMatchOptions): void {
   stopLiveTimer();
   ensureSeasonalPatch();
+  if (STATE.config.gameType === 'CAREER_S18') fillEmptyLanes();
   STATE.roster.forEach((p) => initPlayerDyn(p));
   // AI coach may counter the user's habitual stance (engine/aiWorld.ts)
   const aiRead = aiMatchStance(opts.opp);
@@ -363,6 +365,7 @@ export function swapStarterInMatch(starterIdx: number, subIdx = 5): void {
   const temp = STATE.roster[starterIdx];
   STATE.roster[starterIdx] = STATE.roster[subIdx];
   STATE.roster[subIdx] = temp;
+  tidyLineup();
   if (STATE.match && STATE.match.phase === 'INTERMISSION') {
     STATE.match.subChangedThisBreak = true;
   }

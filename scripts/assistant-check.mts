@@ -30,7 +30,7 @@ for (const club of ['ONIC', 'EVOS', 'NAVI', 'RRQ', 'GEEK']) {
     if (STATE.offSeason && STATE.rng() < 0.08) { const list = STATE.worldPlayers.filter((p: any) => p.tier === 'MPL' && p.clubId !== STATE.config.franchiseId && !D.blockedReason(p) && !D.dealFor(p.id)); const p = list[Math.floor(STATE.rng() * list.length)]; if (p) D.sendOffer(p.id, V.cashTerms(D.askingRangeJt(p)[1])); }
     if (Fl.todayUserMatch()) S.quickSimMatchToday(true); else if (!S.advanceDay(true)) S.concludeSeason();
     for (const m of STATE.inbox) if (!seen.has(m.id)) { seen.add(m.id); if (/Press Conference/.test(m.titleEn)) n.press++; ok(!/^Talks Lapsed|Got No Answer/.test(m.titleEn), `nobody dealt with ${m.titleEn}`); if (m.titleEn === 'What I Settled Today') { n.reports++; n.renewed += (m.bodyId.match(/Memperpanjang/g) ?? []).length; n.letGo += (m.bodyId.match(/Tidak memperpanjang/g) ?? []).length; n.sold += (m.bodyId.match(/Menerima/g) ?? []).length; n.refused += (m.bodyId.match(/Menolak/g) ?? []).length; ok(!/undefined|NaN|[{}]/.test(m.bodyId), m.bodyId); } }
-    if (!STATE.offSeason && STATE.screen === 'SEASON') { ok(STATE.calDay < 1 || STATE.roster.length >= 5, 'always five players'); }
+    if (!STATE.offSeason && STATE.screen === 'SEASON') { ok(STATE.calDay < 1 || STATE.roster.filter(Boolean).length >= 5, 'always five players'); }
     sum += STATE.roster.slice(0, 5).reduce((s: number, p: any) => s + (p?.rating ?? 0), 0) / 5;
   }
   ok(STATE.seasonNum >= 23, `${club} reached S${STATE.seasonNum}`); ok(!n.press, 'no invitations to press conferences');

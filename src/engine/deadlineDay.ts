@@ -5,6 +5,7 @@ import { S18_CLUBS } from '../data/clubs';
 import { bidFrom, blockedReason, dealFor, interestedClub, MAX_ROSTER } from './deals';
 import { cashTerms, round10 } from './dealTerms';
 import { calcMarketValueJt, fmtJt } from './financeEngine';
+import { squadCount } from './lineup';
 import { sendLetter } from './inboxVoice';
 import { validateRosterAddImportQuota } from './ovr';
 import { calcClubAskingPriceJt, justMoved } from './transferEngine';
@@ -14,8 +15,8 @@ import { calcClubAskingPriceJt, justMoved } from './transferEngine';
 export function runDeadlineDay(): void {
   const os = STATE.offSeason;
   if (!os || os.seasonReady) return;
-  if (STATE.rng() < 0.45 && STATE.roster.length > 5) panicBid();
-  if (STATE.rng() < 0.6 && STATE.roster.length < MAX_ROSTER) bargain();
+  if (STATE.rng() < 0.45 && squadCount() > 5) panicBid();
+  if (STATE.rng() < 0.6 && squadCount() < MAX_ROSTER) bargain();
 }
 
 /** A club that found nobody pays too much, in cash, today only. */

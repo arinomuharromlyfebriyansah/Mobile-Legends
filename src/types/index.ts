@@ -993,6 +993,8 @@ export interface Player {
   unhappyReason?: string;
   /** AI coach benched this player for poor form (cleared each season). */
   aiBenched?: boolean;
+  /** Fielded out of position by the assistant because his lane was empty. Makes way for a natural player. */
+  standIn?: boolean;
   /** Hidden: how well his body copes with a full schedule, 1 to 20 (engine/fitness.ts). */
   durability?: number;
   /** New at his club and not at full level yet (engine/settling.ts). */

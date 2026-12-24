@@ -10,6 +10,7 @@ import { fmtDay } from '../engine/calendar';
 import { ensureBoardState, ensureManagerCareer } from '../engine/boardEngine';
 import { ensureClubFinances } from '../engine/financeEngine';
 import { getS18ClubProfile } from '../data/clubs';
+import { tidyLineup } from '../engine/lineup';
 import { ensureSeasonalPatch } from '../engine/heroDraft';
 
 const DB_NAME = 'mpl_id_fm_manager_v1';
@@ -208,6 +209,7 @@ function applyLoadedState(rec: SaveRecord): void {
   // Avoid landing mid-live-tick if someone exported during match
   if (STATE.screen === 'MATCH' && !STATE.match) STATE.screen = 'SEASON';
   relinkRoster();
+  if (STATE.config.gameType === 'CAREER_S18') tidyLineup();
   // Before the list was manual, the data and complaints put players on it
   if (!s.manualList) clearTransferList();
   STATE.manualList = true;

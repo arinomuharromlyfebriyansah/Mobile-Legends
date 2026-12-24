@@ -6,9 +6,10 @@ import { getClubRosterFromWorld, MDL_CLUBS } from '../data/activeDatabase';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
 import { ROLES } from '../data/rosters';
 import { aiFreeJt, aiTransferFee } from './aiBudget';
-import { clubLastRank, MAX_SQUAD, tryInterClubMove } from './aiWorld';
+import { clubLastRank, coverAiGaps, coverDeparture, MAX_SQUAD, tryInterClubMove } from './aiWorld';
 import { activeDeals, closeAllDeals, maybeReceiveBid, tickDeals } from './deals';
 import { calcExpectedWageJt, calcMarketValueJt, ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
+import { removeFromSquad, squadCount } from './lineup';
 import { sendLetter } from './inboxVoice';
 import { collectSellOn, processPayments } from './payments';
 import { forgetFuture, onWindowClosed, tickFutures, windowAmbitions } from './playerFuture';
@@ -293,7 +294,7 @@ export function returnLoanPlayer(playerId: string): void {
 
   const p = STATE.roster[idx]!;
   const parentId = p.contract?.parentClubId || 'LFT';
-  STATE.roster.splice(idx, 1);
+  removeFromSquad(p.id);
 
   if (S18_CLUBS.some((c) => c.orgId === parentId)) {
     const pc = getS18ClubProfile(parentId);
@@ -426,7 +427,9 @@ function signOutsider(orgId: string): boolean {
   if (pick.tier === 'MPL' && pick.clubId) clubMoves(pick.clubId).out++;
   aiTransferFee(orgId, pick.clubId, fee);
   collectSellOn(pick, fee);
+  const seller = pick.tier === 'MPL' ? pick.clubId : null;
   movePlayerToAiClub(pick, orgId, calcExpectedWageJt(pick), 'STARTER');
+  coverDeparture(seller, pick);
   clubMoves(orgId).in++;
   addTransferNews(
     'OFFICIAL',
@@ -451,6 +454,8 @@ export function advanceOffSeasonDay(silent = false): void {
   tickContracts();
   if (!os.seasonReady) {
     tickRumours();
+    // Free agents of the first day are there for everybody, then the coaches close their gaps
+    coverAiGaps();
     runAiMarketDay(os);
     maybeReceiveBid();
   }
@@ -459,7 +464,7 @@ export function advanceOffSeasonDay(silent = false): void {
     sendLetter('window_last', {
       category: 'TRANSFER',
       facts: { talks: activeDeals().length > 0 },
-      chips: [activeDeals().length > 0 && `${activeDeals().length} negosiasi belum selesai`, `Skuad ${STATE.roster.length} dari 8`],
+      chips: [activeDeals().length > 0 && `${activeDeals().length} negosiasi belum selesai`, `Skuad ${squadCount()} dari 8`],
       titleEn: 'Deadline Day',
       bodyEn: `The window closes tonight. Open talks: ${activeDeals().length}.`
     });
