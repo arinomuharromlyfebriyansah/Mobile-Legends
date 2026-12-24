@@ -21,6 +21,7 @@ import { payments } from '../engine/payments';
 import { absDay, dateParts, formatDate, fromAbsDay, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
 import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, betweenSeasons, todayUserMatch } from '../engine/seasonFlow';
 import { renderKnockoutTab, skipButton } from './knockoutView';
+import { listedTag, renderTransferList, squadRoleName } from './listingView';
 import { contractLeft } from './contractView';
 import { heldToday } from './continueFlow';
 import { futureTag, promisesOn } from './futureView';
@@ -128,7 +129,7 @@ import { icon, stripEmoji } from './icons';
 import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal } from './modals';
 import { renderFMShell } from './sidebar';
 
-type SquadSubTabId = 'STARTERS' | 'SUBS' | 'ACADEMY' | 'CONTRACTS';
+type SquadSubTabId = 'STARTERS' | 'SUBS' | 'ACADEMY' | 'CONTRACTS' | 'LISTING';
 type ScoutAgeRange = 'ALL' | 'U19' | '20_23' | '24P';
 type ScoutOvrRange = 'ALL' | '85P' | '80_84' | '75_79' | 'U75';
 type LeagueMainSubTab = 'MPL' | 'SCHEDULE' | 'MDL';
@@ -945,15 +946,13 @@ function buildFirstTeamColumns(subsCount: number, isCareer: boolean, isSubsTable
                   ? '<span class="tag red">OoR</span>'
                   : p.isWonderkid
                     ? '<span class="tag gold">WK</span>'
-                    : p.transferListed
-                      ? '<span class="tag red">LISTED</span>'
-                      : '';
+                    : '';
         return `
           <div class="dt-player-cell">
             ${natFlag(p.nationality)}
             ${playerPhoto(p.baseName)}<button type="button" class="link-btn dt-player-name" data-action="dash-open-player" data-slot="${r.slotIdx}">${p.baseName}</button>
             <span class="dt-player-meta num">${isSubsTable ? `${p.role} · ` : ''}${p.age ?? 20}y</span>
-            ${statusFlag}
+            ${statusFlag}${listedTag(p)}
           </div>
         `;
       }
@@ -1124,7 +1123,8 @@ export function renderSquadTab(): string {
       { id: 'STARTERS', label: L('Starter', 'Starters'), count: starterRows.length },
       { id: 'SUBS', label: L('Cadangan', 'Substitutes'), count: subRows.length },
       { id: 'ACADEMY', label: L('Akademi (MDL)', 'Academy (MDL)'), count: academy.length },
-      { id: 'CONTRACTS', label: L('Kontrak', 'Contracts'), count: allRows.length }
+      { id: 'CONTRACTS', label: L('Kontrak', 'Contracts'), count: allRows.length },
+      ...(isCareer ? [{ id: 'LISTING', label: L('Daftar jual', 'Transfer list'), count: allRows.filter((r) => r.player.transferListed).length }] : [])
     ]
   });
 
@@ -1153,6 +1153,8 @@ export function renderSquadTab(): string {
       emptyText: L('Tidak ada pemain cadangan saat ini.', 'No substitutes on the bench.'),
       emptySub: L('Promosikan pemain dari Akademi MDL atau rekrut saat Off-Season.', 'Promote players from MDL Academy or sign new talent in Off-Season.')
     });
+  } else if (squadSubTab === 'LISTING') {
+    activeTableHtml = renderTransferList();
   } else if (squadSubTab === 'ACADEMY') {
     const callUpsLeft = fin ? Math.max(0, 2 - fin.academyCallUpsUsed) : 0;
     const academyCols: DataTableColumn<Player>[] = [
@@ -1295,7 +1297,7 @@ export function renderSquadTab(): string {
         label: L('Status Skuad', 'Squad Role'),
         sortable: true,
         sortValue: (r) => r.player.contract?.squadRole || 'STARTER',
-        render: (r) => `<span class="txt-sec">${r.player.contract?.squadRole || (r.slotIdx < 5 ? 'STARTER' : 'SUB')}</span>`
+        render: (r) => `<span class="txt-sec">${squadRoleName(r.player.contract?.squadRole, r.slotIdx)}</span>`
       },
       {
         key: 'wage',

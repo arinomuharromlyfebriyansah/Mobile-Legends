@@ -315,21 +315,20 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
     p.unhappy = false;
     p.unhappyReason = undefined;
     p.benchedStreak = 0;
-    p.transferListed = false;
   }
   // A heavily negative chat with a volatile personality can trigger a transfer request.
   if (wantsOut && score < -6 && !p.unhappy && STATE.rng() < 0.6) {
     p.unhappy = true;
-    p.transferListed = true;
     p.unhappyReason = L('Percakapan terakhir dengan pelatih berakhir buruk. Dia meminta dijual.', 'Upset after a talk with the manager — wants to leave!');
     sendLetter('chat_clash', {
       category: 'MORALE',
       urgent: true,
       key: p.id,
       slots: { pemain: p.baseName },
-      chips: ['Masuk daftar transfer', `Hubungan ${p.rapport ?? 50}`],
+      futurePlayerId: p.id,
+      chips: ['Meminta dijual', `Hubungan ${p.rapport ?? 50}`],
       titleEn: `Locker Room Clash: ${p.baseName} Requests a Transfer`,
-      bodyEn: `Your last talk with ${p.baseName} went badly. He is now transfer-listed at his own request. Try to repair it with a calm talk about his role & minutes.`
+      bodyEn: `Your last talk with ${p.baseName} went badly. He asks to be sold; the decision is yours. Try to repair it with a calm talk about his role & minutes.`
     });
   }
   p.lastChatKey = chatKey();

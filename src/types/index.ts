@@ -958,7 +958,10 @@ export interface Player {
   loyalty?: number;
   signatureHeroes?: string[];
   statsS18?: PlayerSeasonStats;
+  /** Offered to other clubs. For our own players only the manager sets this (engine/transferList.ts). */
   transferListed?: boolean;
+  /** Price in Rp million we ask for him. */
+  askJt?: number;
   unrest?: PlayerUnrest;
   /** Club that talks to him because his contract is over. */
   wantedBy?: string;
@@ -1751,6 +1754,8 @@ export interface GameState {
   promises: PlayerPromise[];
   /** Promises to players over the whole career: players talk. */
   managerTrust: { kept: number; broken: number } | null;
+  /** The transfer list holds only players the manager put there (older saves are cleaned once). */
+  manualList: boolean;
   /** Matters the assistant settles instead of holding "Lanjut". */
   delegated: TaskArea[];
   /** Tasks of one date (absolute day) that the manager chose to let pass. */

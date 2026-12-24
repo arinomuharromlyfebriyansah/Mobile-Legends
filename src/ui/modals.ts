@@ -476,7 +476,7 @@ function renderPlayerDrawerHtml(p: Player, rosterSlotIdx: number | null): string
         <div class="drawer-head-meta">
           ${roleTag(slotLbl, rosterSlotIdx !== null && rosterSlotIdx >= 5)}
           ${natFlag(p.nationality)}
-          ${looksLikeWonderkid(p) ? '<span class="tag gold">WK</span>' : p.transferListed ? '<span class="tag red">LISTED</span>' : ''}
+          ${looksLikeWonderkid(p) ? '<span class="tag gold">WK</span>' : p.transferListed ? `<span class="tag red">${L('Dijual', 'For sale')}</span>` : ''}
           ${showPersona ? `<span class="tag purple">${L(PERSONALITY_INFO[ensurePersonality(p)].id, PERSONALITY_INFO[ensurePersonality(p)].en)}</span>` : `<span class="tag">${L('Kepribadian ?', 'Personality ?')}</span>`}
         </div>
         <h2 class="drawer-player-name">${p.baseName}</h2>

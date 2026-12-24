@@ -342,6 +342,7 @@ export function movePlayerToAiClub(p: Player, clubId: string, wageJt: number, ro
   p.tier = 'MPL';
   p.transferListed = false;
   p.wantedBy = undefined;
+  p.askJt = undefined;
   p.movedFor = STATE.offSeason?.toSeason;
   forgetFuture(p);
   if (p.contract) {

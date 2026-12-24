@@ -33,7 +33,6 @@ import {
   sendLoanOffer,
   sendOffer,
   startAuction,
-  toggleTransferList,
   type DealResult
 } from '../engine/deals';
 import { addOnChance, addOnLabel, AGENT_FEE_SHARE, cashTerms, cleanTerms, dealValueJt, INSTALMENT_DAYS, laterPayments, MAX_INSTALMENTS, swapCreditJt, upfrontJt } from '../engine/dealTerms';
@@ -45,6 +44,7 @@ import { getPlayerReleaseClauseJt, returnLoanPlayer, triggerLoanBuyout } from '.
 import { scoutOvrText } from './components/scoutDisplay';
 import { renderOfferLetter, renderRumourLetter, renderRumourList, renderSquadQuestion } from './dramaView';
 import { renderContractLetter, renderExpiredList } from './contractView';
+import { listButton } from './listingView';
 import { bidFeelings, renderFutureLetter, renderPromiseList } from './futureView';
 import { roleTag } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
@@ -435,7 +435,7 @@ export function profileDealActions(p: Player, slot: number | null): string {
     if (p.contract?.isLoan || STATE.config.gameType !== 'CAREER_S18') return open;
     return `${open}
       <button type="button" class="btn-sm" data-action="fin-renew" data-slot="${slot}">${icon('edit', 13)} ${L('Perpanjang kontrak', 'Renew contract')}</button>
-      <button type="button" class="btn-sm" data-action="deal-list" data-player-id="${p.id}" aria-pressed="${Boolean(p.transferListed)}" title="${p.transferListed || futureLevel(p) !== 'CALM' ? '' : L('Dia tidak memintanya, jadi dia akan kecewa', 'He did not ask for this and will be upset')}">${p.transferListed ? L('Batal dijual', 'Take off the market') : L('Tawarkan ke klub lain', 'Put up for sale')}</button>`;
+      ${listButton(p)}`;
   }
   if (d) return open;
   const blocked = blockedReason(p);
@@ -637,10 +637,6 @@ export function initTransferBindings(): void {
     'deal-end': (el) => {
       endTalks(id(el));
       afterCard(el, { ok: true, msg: '' }, id(el));
-    },
-    'deal-list': (el) => {
-      toggleTransferList(pid(el));
-      openWorldPlayerModal(pid(el));
     },
     'loan-buy': (el) => {
       triggerLoanBuyout(pid(el));

@@ -9,7 +9,7 @@ import { openModal } from './modals';
 /** Who takes care of what: the manager (holds "Lanjut" on the last day) or his assistant. */
 
 const AREAS: Record<TaskArea, [string, string, string, string]> = {
-  BIDS: ['Tawaran untuk pemainmu', 'Bids for your players', 'Asisten hanya menjual pemain yang ada di daftar jual, meminta pindah, atau kamu janjikan boleh pergi, dan hanya dengan harga pantas. Yang lain ditolak.', 'He only sells players who are listed, want out or were promised a move, and only at a fair price. He turns the rest down.'],
+  BIDS: ['Tawaran untuk pemainmu', 'Bids for your players', 'Asisten hanya menjual pemain yang ada di daftar jual, meminta pindah, atau kamu janjikan boleh pergi, dan hanya dengan harga yang kamu minta atau setara nilai pasar. Yang lain ditolak.', 'He only sells players who are listed, want out or were promised a move, and only at your asking price or market value. He turns the rest down.'],
   TALKS: ['Pembicaraan yang kamu mulai', 'Talks you started', 'Asisten mengakhiri pembicaraan yang belum kamu jawab. Dia tidak menaikkan tawaran.', 'He ends talks you have not answered. He never raises an offer.'],
   CONTRACTS: ['Kontrak habis dan janji kontrak', 'Expired and promised contracts', 'Asisten memperpanjang pemain inti dan cadangan bagus dua musim bila gajinya wajar. Yang lain dilepas.', 'He renews starters and good reserves for two seasons at a fair wage. He lets the rest go.'],
   LOANS: ['Pinjaman yang berakhir', 'Loans that end', 'Asisten membeli pemain inti bila harganya wajar dan anggarannya cukup. Yang lain dikembalikan.', 'He buys starters at a fair price if the budget allows. He sends the rest back.'],

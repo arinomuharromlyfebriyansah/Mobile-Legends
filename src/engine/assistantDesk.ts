@@ -9,6 +9,7 @@ import { sendLetter } from './inboxVoice';
 import { today } from './payments';
 import { promises, wantsOut } from './playerFuture';
 import { answerBlocked, answerSquad, hasReplacement, isOpenQuestion, questions } from './squadQuestions';
+import { askingPriceJt } from './transferList';
 import { fillSquad, squadShort } from './todayTasks';
 import { returnLoanPlayer, triggerLoanBuyout } from './transferEngine';
 
@@ -42,7 +43,7 @@ function settleBids(done: string[]): void {
     const p = STATE.roster[slotOf(d.playerId)];
     if (!p) return;
     const mayGo = p.transferListed || wantsOut(p) || promisedExit(d, p);
-    const fair = dealValueJt(d.terms, p, STATE.config.franchiseId, d.clubId) >= calcMarketValueJt(p) * 0.95;
+    const fair = dealValueJt(d.terms, p, STATE.config.franchiseId, d.clubId) >= (p.transferListed ? askingPriceJt(p) : calcMarketValueJt(p)) * 0.95;
     if (mayGo && (fair || promisedExit(d, p)) && acceptBid(d.id).ok) done.push(L(`Menerima tawaran ${d.clubName} untuk ${d.playerName}, ${fmtJt(d.terms.feeJt)}`, `Accepted ${d.clubName}'s bid for ${d.playerName}, ${fmtJt(d.terms.feeJt)}`));
     else {
       endTalks(d.id);

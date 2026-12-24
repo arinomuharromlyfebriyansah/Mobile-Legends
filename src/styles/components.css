@@ -6441,3 +6441,21 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 .inbox-detail-body p + p {
   margin-top: 14px;
 }
+
+.listing-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+@media (max-width: 640px) {
+  .listing-item {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .listing-item .today-actions {
+    flex-direction: column;
+  }
+}

@@ -23,6 +23,7 @@ import {
 } from './components/dataTable';
 import { ratingValue, roleTag, statBar } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
+import { squadRoleName } from './listingView';
 import { contractLeft, expiryNote } from './contractView';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
@@ -106,7 +107,7 @@ export function renderFinancesTab(): string {
       seasonsLeft: p.contract?.seasonsLeft ?? 1,
       isLoan: Boolean(p.contract?.isLoan),
       marketValJt: calcMarketValueJt(p),
-      squadRole: p.contract?.squadRole ?? (idx < 5 ? 'STARTER' : 'SUB')
+      squadRole: squadRoleName(p.contract?.squadRole, idx)
     });
   });
 

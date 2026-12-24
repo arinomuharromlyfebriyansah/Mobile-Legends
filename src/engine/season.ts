@@ -101,6 +101,7 @@ import { onSeasonEnd, resetFutures, tickFutures } from './playerFuture';
 import { tickSquadQuestions } from './squadQuestions';
 import { settleDelegated } from './assistantDesk';
 import { fillSquad, squadShort, todayTasks } from './todayTasks';
+import { clearTransferList } from './transferList';
 import { settleAddOns, processPayments } from './payments';
 import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
 import { startSeasonStaff } from './staff';
@@ -171,6 +172,7 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   initClubFinances(club.orgId, 18);
   // The career starts in the last days of the transfer window
   launchSeason(getSeasonCalendar(18).rosterLock - (FIRST_WINDOW_DAYS - 1));
+  clearTransferList();
   openFirstWindow();
   void autoSaveCareer();
   requestRender();
@@ -207,6 +209,7 @@ export function acceptManagerJob(clubOrgId: string): void {
   STATE.config.franchiseId = club.orgId;
   STATE.config.teamName = club.name;
   STATE.roster = newRoster.map((p) => initPlayerDyn(p));
+  clearTransferList();
   STATE.jobMarket = null;
 
   resetFutures();

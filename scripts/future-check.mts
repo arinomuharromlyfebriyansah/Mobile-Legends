@@ -7,6 +7,7 @@ const at = (p: string): Promise<any> => import(new URL('../src', import.meta.url
 const { STATE } = await at('/core/state.ts');
 const [S, D, U, P, Fin, W, L, Chat, A] = await Promise.all(['/engine/season.ts', '/engine/deals.ts', '/engine/playerFuture.ts', '/engine/payments.ts', '/engine/financeEngine.ts', '/engine/transferEngine.ts', '/engine/lockerRoom.ts', '/engine/playerChat.ts', '/engine/aiWorld.ts'].map(at));
 const { playOut } = await import('./lib/play-out.mts');
+const TL = await at('/engine/transferList.ts');
 let errors = 0;
 const ok = (c: unknown, msg: string): void => { if (!c) { errors++; if (errors < 30) console.log('FAIL', msg); } };
 const open = (club = 'NAVI'): void => { S.startCareerS18(club); playOut(STATE, S); if (STATE.summary.wasSacked) return open(club); STATE.roster.forEach((p: any) => Object.assign(p, { unrest: undefined, unhappy: false, loyalty: 6, ambition: 6, morale: 74, rapport: 50 })); S.enterOffSeasonWindow(); STATE.roster.forEach((p: any) => (p.unrest = undefined)); STATE.roster.forEach((p: any) => { if (p.contract && !p.contract.isLoan) p.contract.seasonsLeft = Math.max(2, p.contract.seasonsLeft); }); STATE.promises = []; };
@@ -19,7 +20,7 @@ open(); const [a, b, c, e] = STATE.roster.filter((p: any) => !p.contract?.isLoan
 Object.assign(a, { ambition: 9, loyalty: 3 }); Object.assign(b, { ambition: 5, loyalty: 9 });
 D.endTalks(bid(a, 900).id); D.endTalks(bid(b, 900).id);
 console.log('unrest after a refusal: ambitious', a.unrest?.score, 'loyal', b.unrest?.score ?? 0);
-ok(a.unrest?.score > (b.unrest?.score ?? 0) + 10 && STATE.inbox[0].futurePlayerId, 'ambitious players mind more, and write');
+ok(a.unrest?.score > (b.unrest?.score ?? 0) + 10 && STATE.inbox.some((m: any) => m.futurePlayerId === a.id), 'ambitious players mind more, and write');
 ok(!U.talkBlocked(a), 'he can be talked to');
 // --- A talk that works, one that fails, and the wait between them
 const s0 = a.unrest.score; const r1 = roll(0.0, () => U.convince(a.id, 'PROJECT'));
@@ -31,9 +32,25 @@ roll(0.999, () => U.convince(c.id, 'FIRM')); ok(U.wantsOut(c) && c.unhappy, 'a s
 L.resolvePlayerComplaint(STATE.roster.indexOf(c)); ok(c.unhappy, 'the quick talk does not settle a transfer request');
 const m0 = c.unrest.score; for (let i = 0; i < 200 && c.unrest; i++) { STATE.calDay++; U.tickFutures(); } ok(!c.unrest && !c.unhappy, `nobody stays stuck (was ${m0})`); STATE.calDay -= 0;
 
+// --- What he says about a bid is what he feels when it is refused
+for (const view of ['OPEN', 'STAY', 'REFUSES', 'WANTS']) for (const how of ['ask', 'silent']) {
+  open(); const v = STATE.roster.find((p: any) => !p.contract?.isLoan); const d = bid(v, 900); STATE.inbox = []; const m = v.morale;
+  const want = { OPEN: [6, 6], STAY: [5, 8], REFUSES: [4, 10], WANTS: [10, 2] }[view]!; Object.assign(v, { ambition: want[0], loyalty: want[1] });
+  if (how === 'ask') D.askPlayer(d.id); const said = d.playerView ?? D.playerMoveView(v, d.clubId); D.endTalks(d.id);
+  if (said === 'WANTS') ok(v.unrest?.score >= 20 && STATE.inbox.length === 1, `wanted to go: hurt (${v.unrest?.score})`); else ok(!v.unrest && v.morale >= m && !STATE.inbox.length, `said ${said}, so refusing is fine`);
+}
+open(); const fx = STATE.roster.find((p: any) => !p.contract?.isLoan); Object.assign(fx, { ambition: 10, loyalty: 2 }); const fd = bid(fx, 900); fd.playerView = 'OPEN'; D.endTalks(fd.id); ok(!fx.unrest, 'his given answer counts, whatever changed since');
+
+// --- The transfer list is only ours to fill
+open(); STATE.roster.forEach((p: any) => ok(!p.transferListed, 'the list starts empty')); const bench = STATE.roster[5]; if (bench) { Object.assign(bench, { rating: 88, unhappy: false, benchedStreak: 0 }); for (let i = 0; i < 6; i++) L.evaluatePlayingTimePromises(); ok(bench.unhappy && !bench.transferListed, 'a benched player complains but does not list himself'); }
+const lp = STATE.roster[2]; lp.contract.isLoan = false; TL.listPlayer(lp.id, 777); ok(lp.transferListed && TL.askingPriceJt(lp) === 777, 'listed by hand at a price'); TL.listPlayer(lp.id, 800); ok(lp.askJt === 800, 'price changed'); TL.unlistPlayer(lp.id); ok(!lp.transferListed && lp.askJt === undefined, 'and taken off');
+lp.unrest = undefined; lp.unhappy = true; ok(TL.listingReaction(lp) === 'RELIEVED', 'who asked to be sold is relieved'); TL.listPlayer(lp.id); ok(!lp.unrest, 'and not hurt'); lp.unhappy = false;
+const bids = (price: number): number => { let n = 0; for (let i = 0; i < 6; i++) { open('NAVI'); const s = STATE.roster.filter((p: any) => !p.contract?.isLoan).sort((x: any, y: any) => y.rating - x.rating)[0]; s.transferListed = true; s.askJt = Math.round(Fin.calcMarketValueJt(s) * price); const os = STATE.offSeason; while (STATE.offSeason === os && os.day < os.maxDays) { D.activeDeals().forEach((d: any) => D.endTalks(d.id)); S.advanceDay(true); } n += os.deals.filter((d: any) => d.dir === 'OUT' && d.playerId === s.id).length; } return n; };
+const cheap = bids(0.8), dear = bids(2.5); console.log('bids for a listed player: cheap', cheap, 'far too dear', dear); ok(cheap > dear, 'the price matters');
+
 // --- Listing
-open(); const x = STATE.roster.find((p: any) => !p.contract?.isLoan); D.toggleTransferList(x.id); const l0 = x.unrest?.score; ok(l0 >= 20, `listed unasked: upset (${l0})`); D.toggleTransferList(x.id); ok((x.unrest?.score ?? 0) < l0 - 10, 'taking him off helps');
-x.unrest = { score: 60, cause: 'BIGGER_CLUB', pull: 4, since: P.today(), fails: 0 }; D.toggleTransferList(x.id); ok(x.unrest.score < 60, 'someone who wants to go is glad to be listed');
+open(); const x = STATE.roster.find((p: any) => !p.contract?.isLoan); TL.listPlayer(x.id); const l0 = x.unrest?.score; ok(l0 >= 20, `listed unasked: upset (${l0})`); TL.unlistPlayer(x.id); ok((x.unrest?.score ?? 0) < l0 - 10, 'taking him off helps');
+x.unrest = { score: 60, cause: 'BIGGER_CLUB', pull: 4, since: P.today(), fails: 0 }; TL.listPlayer(x.id); ok(x.unrest.score < 60, 'someone who wants to go is glad to be listed');
 
 // --- Promises: contract
 open(); const k = STATE.roster.find((p: any) => !p.contract?.isLoan); const promise = (p: any, o: string): any => { p.unrest = { score: 50, cause: 'BIGGER_CLUB', pull: 2, since: P.today(), fails: 0 }; const r = roll(0, () => U.convince(p.id, o)); ok(r?.ok && U.promiseOf(p.id), `promise ${o}`); return U.promiseOf(p.id); };

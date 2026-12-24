@@ -84,7 +84,7 @@ export function isCalmed(p: Player): boolean {
 }
 
 /** Something happened that makes a player think about leaving. */
-export function upset(p: Player, amount: number, cause: UnrestCause, about: { clubName?: string; pull?: number } = {}): void {
+export function upset(p: Player, amount: number, cause: UnrestCause, about: { clubName?: string; pull?: number; asked?: boolean } = {}): void {
   if (!ours(p) || p.contract?.isLoan) return;
   // Won over in a talk: only a broken promise or a sale listing still gets through in full
   const softened = isCalmed(p) && (cause === 'BID_REJECTED' || cause === 'BID_IGNORED' || cause === 'BIGGER_CLUB');
@@ -97,13 +97,15 @@ export function upset(p: Player, amount: number, cause: UnrestCause, about: { cl
   p.morale = addMorale(p.morale ?? 74, hit);
   sync(p);
   const after = futureLevel(p);
+  // A little grumbling is not worth a letter
+  if (after === 'CALM') return;
   const topic = after === 'WANTS_OUT' && before !== 'WANTS_OUT' ? 'transfer_request' : { BID_REJECTED: 'bid_rejected', BID_IGNORED: 'bid_ignored', LISTED: 'listed_reaction', BIGGER_CLUB: 'wants_bigger', PROMISE_BROKEN: 'promise_broken' }[cause];
   sendLetter(topic, {
     category: 'MORALE',
     urgent: after !== 'RESTLESS',
     key: p.id,
     futurePlayerId: p.id,
-    facts: { trait: ensurePersonality(p), broken: cause === 'PROMISE_BROKEN', listed: cause === 'LISTED', bigger: cause === 'BIGGER_CLUB', bid: Boolean(about.clubName) },
+    facts: { trait: ensurePersonality(p), broken: cause === 'PROMISE_BROKEN', listed: cause === 'LISTED', bigger: cause === 'BIGGER_CLUB', bid: Boolean(about.clubName), asked: Boolean(about.asked), silent: !about.asked },
     slots: { pemain: p.baseName, klub: about.clubName ?? '' },
     chips: [levelLabelId(after), `Morale ${hit}`.replace('-', '−')],
     titleEn: after === 'WANTS_OUT' ? `${p.baseName} Asks to Leave` : `${p.baseName} Is Unsettled`,
@@ -145,15 +147,24 @@ export function resetFutures(): void {
 // ===== TRIGGERS =====
 
 /** A bid was refused or left to lapse. */
-export function bidTurnedDown(p: Player, buyerId: string, buyerName: string, how: 'REJECTED' | 'IGNORED' | 'PRICED_OUT', wanted: boolean): void {
+export function bidTurnedDown(p: Player, buyerId: string, buyerName: string, how: 'REJECTED' | 'IGNORED' | 'PRICED_OUT', view: 'WANTS' | 'OPEN' | 'STAY' | 'REFUSES', asked: boolean): void {
+  // Only somebody who wants the move is hurt. Players who are fine here said so, and meant it
+  if (view !== 'WANTS') {
+    if (view !== 'OPEN' && how === 'REJECTED') p.rapport = clamp(getRapport(p) + 2, 0, 100);
+    return;
+  }
   const gap = clubAppeal(buyerId) - clubAppeal(STATE.config.franchiseId);
-  if (gap < 2 && !wanted) return;
-  const base = (10 + Math.max(0, gap) * 1.5 + (wanted ? 10 : 0)) * (0.5 + (p.ambition ?? 6) / 12) * (1.5 - (p.loyalty ?? 6) / 12);
-  upset(p, base * (how === 'IGNORED' ? 1.2 : how === 'PRICED_OUT' ? 0.6 : 1), how === 'IGNORED' ? 'BID_IGNORED' : 'BID_REJECTED', { clubName: buyerName, pull: Math.max(0, gap) });
+  const base = (20 + Math.max(0, gap) * 1.5) * (0.5 + (p.ambition ?? 6) / 12) * (1.5 - (p.loyalty ?? 6) / 12);
+  upset(p, base * (how === 'IGNORED' ? 1.2 : how === 'PRICED_OUT' ? 0.6 : 1), how === 'IGNORED' ? 'BID_IGNORED' : 'BID_REJECTED', { clubName: buyerName, pull: Math.max(0, gap), asked });
+}
+
+/** Would he be hurt to find himself for sale? Not when he has asked to leave. */
+export function minds(p: Player): boolean {
+  return !p.unhappy && (futureLevel(p) === 'CALM' || p.unrest?.cause === 'LISTED');
 }
 
 export function listedForSale(p: Player, on: boolean): void {
-  if (on && futureLevel(p) !== 'CALM' && p.unrest?.cause !== 'LISTED') {
+  if (on && !minds(p)) {
     // He wanted this: the way is open
     relax(p, 25);
     p.rapport = clamp(getRapport(p) + 4, 0, 100);
@@ -451,6 +462,7 @@ export function convince(playerId: string, option: ConvinceOption): ConvinceResu
     else change(5, 4);
     if (p.transferListed && option !== 'SELL_IF') {
       p.transferListed = false;
+      p.askJt = undefined;
       effects.push(L('Ditarik dari daftar jual', 'Taken off the market'));
     }
     if (row.promise) {

@@ -80,7 +80,7 @@ export function releaseExpired(): void {
       movePlayerToAiClub(p, suitor, calcExpectedWageJt(p), 'STARTER');
       clubMoves(suitor).in++;
     } else {
-      Object.assign(p, { clubId: 'LFT', orgId: 'LFT', orgName: 'Free Agent (LFT)', orgShort: 'LFT', tier: 'LFT', transferListed: false, unrest: undefined, movedFor: os.toSeason });
+      Object.assign(p, { clubId: 'LFT', orgId: 'LFT', orgName: 'Free Agent (LFT)', orgShort: 'LFT', tier: 'LFT', transferListed: false, askJt: undefined, unrest: undefined, movedFor: os.toSeason });
       if (p.contract) p.contract.squadRole = 'SUB';
     }
     if (missed) STATE.roster.forEach((x) => x && (x.morale = addMorale(x.morale ?? 74, -4)));

@@ -2,7 +2,7 @@ import type { ConvinceOption, Player, TransferDeal } from '../types';
 import { L } from '../core/i18n';
 import { autoSaveCareer } from '../core/persistence';
 import { STATE } from '../core/state';
-import { promisedExit, toggleTransferList } from '../engine/deals';
+import { promisedExit } from '../engine/deals';
 import {
   causeText,
   convince,
@@ -23,7 +23,8 @@ import {
 import { paymentDate } from '../engine/payments';
 import { registerActions } from './events';
 import { icon } from './icons';
-import { closeModal, openModal } from './modals';
+import { listButton } from './listingView';
+import { openModal } from './modals';
 
 /** A player's wish to stay or leave: status, promises, and the talk that can change his mind. */
 
@@ -62,7 +63,9 @@ export function futureStatus(p: Player, withButton = true): string {
 export function renderFutureLetter(playerId: string): string {
   const p = ours(playerId);
   if (!p) return `<p class="deal-status">${L('Pemain ini sudah tidak ada di skuadmu.', 'He is no longer in your squad.')}</p>`;
-  return `<section class="deal-card">${futureStatus(p)}</section>`;
+  // Whether he is sold is our decision, so the choice belongs under his complaint
+  const listing = p.unhappy || futureLevel(p) !== 'CALM' ? `<div class="future-actions">${listButton(p)}</div>` : '';
+  return `<section class="deal-card">${futureStatus(p)}${listing}</section>`;
 }
 
 /** What answering a bid would mean for him. */
@@ -139,7 +142,7 @@ function openTalk(p: Player): void {
      }
      <div class="talk-options">${convinceChances(p).map((c) => optionRow(p, c)).join('')}</div>
      <p class="deal-hint">${L('Satu kali bicara, lalu tunggu sepekan. Janji yang dilanggar menurunkan kepercayaan semua pemain.', 'One talk, then a week\'s wait. A broken promise costs you every player\'s trust.')}</p>`,
-    `${p.transferListed || !STATE.offSeason ? '' : `<button type="button" class="btn-sm" data-action="future-release" data-player-id="${p.id}">${L('Tawarkan ke klub lain', 'Put up for sale')}</button>`}${closeButton()}`
+    `${p.transferListed || !STATE.offSeason ? '' : `<button type="button" class="btn-sm" data-action="list-open" data-player-id="${p.id}">${L('Masukkan daftar jual', 'Put up for sale')}</button>`}${closeButton()}`
   );
 }
 
@@ -169,12 +172,5 @@ registerActions({
     if (!p || !r) return;
     void autoSaveCareer();
     showResult(p, r);
-  },
-  'future-release': (el) => {
-    const p = ours(el.dataset.playerId);
-    if (!p) return;
-    if (!p.transferListed) toggleTransferList(p.id);
-    void autoSaveCareer();
-    closeModal();
   }
 });

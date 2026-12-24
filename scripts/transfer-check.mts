@@ -10,6 +10,7 @@ const [S, D, V, P, C, F, W, Fin, Per] = await Promise.all(['/engine/season.ts', 
 const { playOut } = await import('./lib/play-out.mts');
 const { renewExpired } = await import('./lib/renew.mts');
 const T = await at('/engine/todayTasks.ts');
+const TL = await at('/engine/transferList.ts');
 let errors = 0;
 const ok = (c: unknown, msg: string): void => { if (!c) { errors++; if (errors < 30) console.log('FAIL', msg); } };
 const market = (): any[] => STATE.worldPlayers.filter((p: any) => p.tier === 'MPL' && p.clubId !== STATE.config.franchiseId);
@@ -108,7 +109,7 @@ for (const club of ['EVOS', 'ONIC', 'DEWA', 'NAVI']) {
         else if (p && rnd() < 0.2 && D.canLoan(p)) D.sendLoanOffer(p.id, D.defaultLoan(p));
         else if (p) D.sendOffer(p.id, { feeJt: Math.round(D.askingRangeJt(p)[0] * (0.7 + rnd() * 0.5)), upfrontPct: 30 + Math.floor(rnd() * 5) * 10, instalments: Math.floor(rnd() * 5), addOns: rnd() < 0.4 ? [{ kind: 'APPS', amountJt: 60 }] : [], sellOnPct: rnd() < 0.3 ? 10 : 0, swapPlayerId: rnd() < 0.15 && STATE.roster.length > 5 ? STATE.roster[STATE.roster.length - 1].id : null });
       }
-      if (rnd() < 0.03) D.toggleTransferList(STATE.roster[STATE.roster.length - 1].id);
+      if (rnd() < 0.03) { const z = STATE.roster[STATE.roster.length - 1]; if (z.transferListed) TL.unlistPlayer(z.id); else TL.listPlayer(z.id); };
       if (STATE.offSeason.day === STATE.offSeason.maxDays) { const os = STATE.offSeason; os.deals.forEach((x: any) => count(`${x.dir} ${x.stage}`)); const mv: any = Object.values(os.clubMoves); windows.push(`${os.maxDays}d:${mv.reduce((a: number, m: any) => a + m.in, 0)}`); ok(mv.every((m: any) => m.in <= 4 && m.out <= 5), 'AI clubs stay within their limits'); }
     }
     STATE.inbox.forEach((m: any) => { topics.add(m.titleEn.replace(/[A-Z]\w+/g, '').trim()); ok(m.titleId && m.bodyId && !/[{}]|undefined|NaN/.test(m.titleId + m.bodyId + (m.chips ?? []).join()), `letter text: ${m.titleId} ${m.chips}`); });

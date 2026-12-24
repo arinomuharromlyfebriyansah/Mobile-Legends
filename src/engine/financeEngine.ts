@@ -351,6 +351,7 @@ export function renewPlayerContract(
   p.unhappy = false;
   p.unhappyReason = undefined;
   p.transferListed = false;
+  p.askJt = undefined;
   p.wantedBy = undefined;
   onRenewed(p, Math.round(wageJt));
 

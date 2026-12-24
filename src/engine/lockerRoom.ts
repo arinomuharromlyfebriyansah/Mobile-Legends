@@ -180,7 +180,6 @@ export function evaluatePlayingTimePromises(): void {
       p.benchedStreak = (p.benchedStreak ?? 0) + 1;
       if (p.benchedStreak >= 3 && !p.unhappy) {
         p.unhappy = true;
-        p.transferListed = true;
         p.morale = addMorale(p.morale ?? 74, -14);
         p.unhappyReason = L(
           `Sudah ${p.benchedStreak} seri beruntun di bangku cadangan. Dia meminta tempat di susunan utama atau dijual.`,
@@ -197,11 +196,12 @@ export function evaluatePlayingTimePromises(): void {
           category: 'MORALE',
           urgent: true,
           key: p.id,
+          futurePlayerId: p.id,
           facts: { trait: ensurePersonality(p) },
           slots: { pemain: p.baseName, beruntun: numberWord(p.benchedStreak) },
-          chips: [`${p.role}, OVR ${p.rating}`, `Dicadangkan ${p.benchedStreak} seri`, 'Morale −14', 'Masuk daftar transfer'],
+          chips: [`${p.role}, OVR ${p.rating}`, `Dicadangkan ${p.benchedStreak} seri`, 'Morale −14', 'Minta dimainkan atau dijual'],
           titleEn: `Locker Room Complaint: ${p.baseName} Demands Playing Time`,
-          bodyEn: `${p.baseName} (${p.role}, OVR ${p.rating}) has been benched for ${p.benchedStreak} consecutive series despite star/starter expectations. Morale dropped sharply and he requested a transfer listing unless played or reassured in the Squad tab.`
+          bodyEn: `${p.baseName} (${p.role}, OVR ${p.rating}) has been benched for ${p.benchedStreak} consecutive series despite star/starter expectations. Morale dropped sharply. He asks to play or to be sold; the decision is yours.`
         });
       }
     }
@@ -214,7 +214,6 @@ export function resolvePlayerComplaint(rosterIdx: number): void {
   p.unhappy = false;
   p.unhappyReason = undefined;
   p.benchedStreak = 0;
-  p.transferListed = false;
   p.morale = addMorale(p.morale ?? 74, 9);
   adjustChemistry(2);
   sendLetter('complaint_settled', {

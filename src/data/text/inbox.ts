@@ -78,12 +78,15 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
   bid_rejected: {
     sender: 'player',
     lines: [
-      { title: 'Tentang tawaran {klub}', body: 'Aku mendengar tawaran {klub} ditolak. Kesempatan seperti itu tidak datang setiap tahun. Setidaknya aku berharap diajak bicara lebih dulu.' },
-      { title: 'Aku kecewa', body: '{klub} menginginkanku, dan aku mengetahuinya dari orang lain. Aku akan tetap bekerja, tetapi jangan minta aku berpura-pura senang.' },
-      { when: 'trait=AMBITIOUS', title: 'Karierku, bukan hanya jadwal tim', body: 'Aku berlatih sejak kecil untuk bermain di klub seperti {klub}. Coach menutup pintunya tanpa bertanya apa yang kuinginkan. Aku butuh alasan yang lebih baik daripada diam.' },
+      { when: 'silent', title: 'Tentang tawaran {klub}', body: 'Aku mendengar tawaran {klub} ditolak. Kesempatan seperti itu tidak datang setiap tahun. Setidaknya aku berharap diajak bicara lebih dulu.' },
+      { when: 'silent', title: 'Aku kecewa', body: '{klub} menginginkanku, dan aku mengetahuinya dari orang lain. Aku akan tetap bekerja, tetapi jangan minta aku berpura-pura senang.' },
+      { when: 'silent trait=AMBITIOUS', title: 'Karierku, bukan hanya jadwal tim', body: 'Aku berlatih sejak kecil untuk bermain di klub seperti {klub}. Coach menutup pintunya tanpa bertanya apa yang kuinginkan. Aku butuh alasan yang lebih baik daripada diam.' },
+      { when: 'asked', title: 'Aku sudah mengatakannya', body: 'Coach bertanya, dan aku menjawab dengan jujur bahwa aku ingin ke {klub}. Tawarannya tetap ditolak. Aku ingin tahu apa rencana Coach untukku sekarang.' },
+      { when: 'asked', title: 'Soal jawabanku tentang {klub}', body: 'Aku tidak menyembunyikan keinginanku, jadi keputusan ini sulit kuterima. Aku akan tetap berlatih. Tetapi aku butuh alasan untuk percaya bahwa bertahan adalah pilihan yang benar.' },
+      { when: 'asked trait=TEMPERAMENTAL', title: 'Untuk apa bertanya?', body: 'Coach menanyakan pendapatku soal {klub}, lalu mengabaikannya. Lain kali tidak usah bertanya.' },
       { when: 'trait=PROFESSIONAL', title: 'Penolakan tawaran {klub}', body: 'Aku menghormati keputusan klub soal {klub}. Aku tetap ingin tahu apa rencana Coach untukku, karena saat ini aku tidak melihatnya.' },
       { when: 'trait=LOYAL', title: 'Aku tidak menyangka akan menulis ini', body: 'Aku mencintai tim ini, Coach. Tetapi tawaran {klub} membuatku berpikir, dan aku tidak suka menyimpannya sendirian. Bisakah kita bicara?' },
-      { when: 'trait=TEMPERAMENTAL', title: 'Kenapa ditolak?', body: '{klub} datang dengan tawaran serius, dan jawabannya tidak begitu saja. Aku bukan barang yang disimpan di gudang.' }
+      { when: 'silent trait=TEMPERAMENTAL', title: 'Kenapa ditolak?', body: '{klub} datang dengan tawaran serius, dan jawabannya tidak begitu saja. Aku bukan barang yang disimpan di gudang.' }
     ]
   },
   bid_ignored: {

@@ -3,6 +3,7 @@ import type { GameState, SaveSlotMeta } from '../types';
 import { L } from './i18n';
 import { hashSeed } from './rng';
 import { requestRender, setSaveSlotsCache, STATE, stopLiveTimer } from './state';
+import { clearTransferList } from '../engine/transferList';
 import { migrateCalendar, migrateWindow } from './saveMigration';
 import { fmtDay } from '../engine/calendar';
 import { ensureBoardState, ensureManagerCareer } from '../engine/boardEngine';
@@ -181,6 +182,9 @@ function applyLoadedState(rec: SaveRecord): void {
   // Avoid landing mid-live-tick if someone exported during match
   if (STATE.screen === 'MATCH' && !STATE.match) STATE.screen = 'SEASON';
   relinkRoster();
+  // Before the list was manual, the data and complaints put players on it
+  if (!s.manualList) clearTransferList();
+  STATE.manualList = true;
   migrateCalendar();
   migrateWindow();
   ensureManagerCareer();

@@ -33,13 +33,13 @@ import {
   futureLevel,
   GRUDGE_SEASONS,
   isCalmed,
-  listedForSale,
   onOfferMade,
   onSigned,
   promiseOf,
   sellPromiseBroken,
   wantsOut
 } from './playerFuture';
+import { askingPriceJt } from './transferList';
 import { brokeDenial } from './rumours';
 import { isMainstay, teammateSold } from './squadQuestions';
 import { fmtDay } from './calendar';
@@ -608,6 +608,7 @@ function joinClub(p: Player): void {
   p.orgColor = club.color;
   p.tier = 'MPL';
   p.transferListed = false;
+  p.askJt = undefined;
   p.unhappy = false;
   p.benchedStreak = 0;
   p.grudge = undefined;
@@ -818,14 +819,6 @@ export function askPlayer(dealId: string): void {
   requestRender();
 }
 
-export function toggleTransferList(playerId: string): void {
-  const p = STATE.roster.find((x) => x?.id === playerId);
-  if (!p || p.contract?.isLoan) return;
-  p.transferListed = !p.transferListed;
-  listedForSale(p, p.transferListed);
-  requestRender();
-}
-
 /** Clubs that would play him, best project first. */
 export function interestedClub(p: Player): string | null {
   const tried = new Set(STATE.offSeason!.deals.filter((d) => d.dir === 'OUT' && d.playerId === p.id).map((d) => d.clubId));
@@ -836,7 +829,7 @@ export function interestedClub(p: Player): string | null {
     if (squad.length >= MAX_SQUAD) return false;
     if (foreign && squad.filter((x) => (x.nationality ?? 'ID') !== 'ID').length >= 3) return false;
     const best = Math.max(60, ...squad.filter((x) => x.role === p.role).map((x) => x.rating));
-    return p.rating >= best + (p.transferListed ? -1 : 1) && c.budgetJt * 1.6 >= calcMarketValueJt(p) * 0.6;
+    return p.rating >= best + (p.transferListed ? (askingPriceJt(p) <= calcMarketValueJt(p) * 0.85 ? -3 : -1) : 1) && c.budgetJt * 1.6 >= calcMarketValueJt(p) * 0.6;
   });
   if (!options.length) return null;
   return options.map((c) => ({ id: c.orgId, w: STATE.rng() * (c.prestige + (9 - clubLastRank(c.orgId)) * 2) })).sort((a, b) => b.w - a.w)[0].id;
@@ -868,7 +861,13 @@ export function maybeReceiveBid(): void {
   if (!p || !buyer) return;
   const mv = calcMarketValueJt(p);
   const limit = mv * (p.transferListed ? 0.9 + STATE.rng() * 0.25 : 1.05 + STATE.rng() * 0.35);
-  receiveBid(p, buyer, shapeBid(p, buyer, limit * (0.78 + STATE.rng() * 0.12)), limit, false);
+  let opening = limit * (0.78 + STATE.rng() * 0.12);
+  if (p.transferListed && p.askJt) {
+    // Nobody calls about a price far above what he is worth to them
+    if (p.askJt > limit * 1.15) return;
+    opening = Math.min(limit, Math.max(limit * 0.7, p.askJt * (0.92 + STATE.rng() * 0.1)));
+  }
+  receiveBid(p, buyer, shapeBid(p, buyer, opening), limit, false);
 }
 
 /** Spread a bid the way the buying club can afford it. */
@@ -1026,14 +1025,16 @@ export function promisedExit(d: TransferDeal, p: Player): boolean {
 /** A bid did not become a transfer: tell his feelings about it. */
 function refused(d: TransferDeal, p: Player, how: 'REJECTED' | 'IGNORED' | 'PRICED_OUT', promised: boolean): void {
   if (promised) sellPromiseBroken(p.id);
-  else bidTurnedDown(p, d.clubId, d.clubName, how, playerMoveView(p, d.clubId) === 'WANTS');
+  else bidTurnedDown(p, d.clubId, d.clubName, how, (d.playerView as MoveView | undefined) ?? playerMoveView(p, d.clubId), Boolean(d.playerView));
 }
 
 function rejectBid(d: TransferDeal): void {
   const p = STATE.roster.find((r) => r?.id === d.playerId);
   const promised = p ? promisedExit(d, p) : false;
   close(d, '');
-  note(d, 'Kamu menolak tawaran ini.', REJECTED_EN);
+  const view = p ? (d.playerView ?? playerMoveView(p, d.clubId)) : null;
+  const after: Record<string, string> = { WANTS: ` ${d.playerName} ingin pindah, jadi dia kecewa.`, OPEN: ` ${d.playerName} menerima keputusanmu.`, STAY: ` ${d.playerName} senang kamu mempertahankannya.`, REFUSES: ` ${d.playerName} senang kamu mempertahankannya.` };
+  note(d, `Kamu menolak tawaran ini.${promised ? ' Janjimu kepadanya dilanggar.' : view ? after[view] : ''}`, REJECTED_EN);
   if (p) refused(d, p, 'REJECTED', promised);
   requestRender();
 }
