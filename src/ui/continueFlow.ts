@@ -1,6 +1,8 @@
 import { L } from '../core/i18n';
 import { autoSaveCareer } from '../core/persistence';
 import { requestRender, STATE } from '../core/state';
+import { navigateToHubTab } from '../engine/clubInfoEngine';
+import { markInboxRead } from '../engine/lockerRoom';
 import { playPreSeasonCupLive, simPreSeasonCup } from '../engine/mdlLeague';
 import { advanceDay, concludeSeason } from '../engine/season';
 import { pendingScreen, seasonOver } from '../engine/seasonFlow';
@@ -20,11 +22,11 @@ export function continueCareer(): void {
     requestRender();
     return;
   }
+  if (heldToday()) return;
   if (seasonOver()) {
     concludeSeason();
     return;
   }
-  if (heldToday()) return;
   advanceDay(false);
 }
 
@@ -34,7 +36,7 @@ export function heldToday(): boolean {
   if (!tasks.length) return false;
   const only = tasks.length === 1 ? tasks[0] : null;
   // A single letter opens at once. Pressing again while reading it offers the way past it.
-  if (only?.msgId && !isReading(only.msgId)) {
+  if (only && (only.kind === 'PRESS' ? STATE.hubTab !== 'MEDIA' : only.msgId && !isReading(only.msgId))) {
     openTask(only);
     return true;
   }
@@ -46,6 +48,11 @@ function openTask(t: TodayTask): void {
   // Reading the news of a rival bid is enough; the answer has its own deadline
   if (t.kind === 'RACE') passTask(t.id);
   closeModal();
+  if (t.kind === 'PRESS') {
+    if (t.msgId) markInboxRead(t.msgId);
+    navigateToHubTab('MEDIA');
+    return;
+  }
   openInboxMessage(t.msgId);
 }
 
@@ -61,6 +68,8 @@ function taskButtons(t: TodayTask): string {
     case 'CONTRACT':
     case 'PROMISE':
       return `${pass}<button type="button" class="btn-primary" data-action="fin-renew" data-slot="${t.slot}">${L('Tawarkan kontrak', 'Offer a contract')}</button>`;
+    case 'PRESS':
+      return `${pass}<button type="button" class="btn-primary" data-action="today-open" data-task="${t.id}">${L('Hadiri', 'Attend')}</button>`;
     default:
       return `${pass}${
         t.msgId

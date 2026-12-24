@@ -6,6 +6,7 @@ import { isDelegated } from './assistantDesk';
 import { expiredPlayers } from './contracts';
 import { activeDeals, endTalks, getDeal, needsAnswer } from './deals';
 import { fmtJt } from './financeEngine';
+import { skipPressConference } from './media';
 import { markInboxRead } from './lockerRoom';
 import { validateRosterAddImportQuota } from './ovr';
 import { today } from './payments';
@@ -17,12 +18,12 @@ import { returnLoanPlayer } from './transferEngine';
 
 /**
  * What holds the "Lanjut" button today. Only things whose last day is today, a race that has just
- * begun, and rare warnings. Everything else is a mark in the inbox. Rule: every task can be
+ * begun, the press after a match or before a big one, and rare warnings. Everything else is a mark in the inbox. Rule: every task can be
  * passed with a clear choice; the one that cannot (fewer than five players) has a way out that
  * always works (fillSquad).
  */
 
-export type TaskKind = 'SHORT_SQUAD' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'NOTICE';
+export type TaskKind = 'SHORT_SQUAD' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'NOTICE';
 
 export interface TodayTask {
   id: string;
@@ -108,6 +109,7 @@ function delegated(t: TodayTask): boolean {
     CONTRACT: 'CONTRACTS',
     PROMISE: 'CONTRACTS',
     SQUAD: 'SQUAD',
+    PRESS: 'PRESS',
     CUP: 'CUP'
   };
   return t.kind !== 'NOTICE' && isDelegated(area[t.kind]);
@@ -196,6 +198,19 @@ export function todayTasks(): TodayTask[] {
     });
   }
 
+  const conf = STATE.media?.press;
+  if (conf && !conf.done && !os) {
+    const left = conf.questions.filter((q) => !conf.answered[q.id]).length;
+    out.push({
+      id: `press:${conf.kind}:${conf.oppId}:${conf.day}`,
+      kind: 'PRESS',
+      title: conf.kind === 'PRE' ? L(`Wawancara sebelum laga melawan ${conf.oppShort}`, `Interview before the ${conf.oppShort} match`) : L(`Wawancara setelah laga melawan ${conf.oppShort}`, `Interview after the ${conf.oppShort} match`),
+      detail: L(`${left} pertanyaan menunggu, hanya hari ini. Bila asisten yang hadir, hubungan media turun.`, `${left} questions waiting, today only. If your assistant goes, media relations dip.`),
+      msgId: letterOf((m) => /Press Conference/.test(m.titleEn)),
+      pass: L('Kirim asisten', 'Send assistant')
+    });
+  }
+
   (STATE.inbox ?? []).filter((m) => m.stop && !m.read).forEach((m) =>
     out.push({ id: `note:${m.id}`, kind: 'NOTICE', title: L(m.titleId, m.titleEn), detail: L('Peringatan penting. Bacalah sebelum melanjutkan.', 'An important warning. Read it before you go on.'), msgId: m.id, pass: L('Mengerti', 'Understood') })
   );
@@ -210,6 +225,7 @@ export function passTask(id: string): void {
     const d = getDeal(id.slice('deal:'.length));
     if (d) endTalks(d.id);
   } else if (t.kind === 'LOAN') returnLoanPlayer(t.playerId!);
+  else if (t.kind === 'PRESS') skipPressConference();
   else if (t.kind === 'NOTICE') markInboxRead(t.msgId!);
   // The rest runs out by itself on the next day
   else setPassed(id);

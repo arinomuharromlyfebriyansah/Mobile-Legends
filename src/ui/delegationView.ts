@@ -14,7 +14,7 @@ const AREAS: Record<TaskArea, [string, string, string, string]> = {
   CONTRACTS: ['Kontrak habis dan janji kontrak', 'Expired and promised contracts', 'Asisten memperpanjang pemain inti dan cadangan bagus dua musim bila gajinya wajar. Yang lain dilepas.', 'He renews starters and good reserves for two seasons at a fair wage. He lets the rest go.'],
   LOANS: ['Pinjaman yang berakhir', 'Loans that end', 'Asisten membeli pemain inti bila harganya wajar dan anggarannya cukup. Yang lain dikembalikan.', 'He buys starters at a fair price if the budget allows. He sends the rest back.'],
   SQUAD: ['Pertanyaan rekan setim', "Teammates' questions", 'Asisten menjawab dengan jujur di hari terakhir.', 'He gives an honest answer on the last day.'],
-  PRESS: ['Konferensi pers', 'Press conferences', 'Tidak pernah menahan tombol. Asisten hadir tanpa untung dan tanpa rugi, dan undangannya tidak masuk inbox.', 'Never holds the button. He attends with nothing gained or lost, and the invitations stay out of your inbox.'],
+  PRESS: ['Konferensi pers', 'Press conferences', 'Asisten hadir tanpa untung dan tanpa rugi, dan undangannya tidak masuk inbox.', 'He attends with nothing gained or lost, and the invitations stay out of your inbox.'],
   CUP: ['Pre-Season Cup', 'Pre-Season Cup', 'Turnamen disimulasikan bila belum kamu mainkan.', 'The tournament is simulated if you have not played it.'],
   SHORT_SQUAD: ['Skuad kurang dari lima', 'Fewer than five players', 'Asisten mengambil pemain akademi atau pemain bebas sampai lengkap.', 'He signs academy players or free agents until the squad is complete.']
 };

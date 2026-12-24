@@ -27,11 +27,14 @@ export function isDelegated(area: TaskArea): boolean {
 export function setDelegated(area: TaskArea, on: boolean): void {
   STATE.delegated = (STATE.delegated ?? []).filter((x) => x !== area);
   if (on) STATE.delegated.push(area);
+  // An open invitation goes to him as well
+  if (on && area === 'PRESS' && STATE.media?.press) STATE.media.press.done = true;
   requestRender();
 }
 
 export function setAllDelegated(on: boolean): void {
   STATE.delegated = on ? [...TASK_AREAS] : [];
+  if (on && STATE.media?.press) STATE.media.press.done = true;
   requestRender();
 }
 

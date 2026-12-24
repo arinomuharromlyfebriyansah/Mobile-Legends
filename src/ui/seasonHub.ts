@@ -74,6 +74,7 @@ import {
   getRoundForDay,
   getUserMatchOnDay,
   getWeekOfDay,
+  playedToday,
   setDayTraining
 } from '../engine/calendar';
 import { trainingEffects } from '../engine/trainingNotes';
@@ -732,7 +733,7 @@ export function renderCalendarTab(): string {
               }
 
               ${
-                isPast
+                isPast || (isToday && playedToday())
                   ? `
                 <div class="sess-chip cal-past-chip">
                   ${

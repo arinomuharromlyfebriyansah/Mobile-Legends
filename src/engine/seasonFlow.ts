@@ -1,7 +1,7 @@
 import type { IntlSpec, PlayoffSpec, Screen, Team } from '../types';
 import { L } from '../core/i18n';
 import { STATE } from '../core/state';
-import { getNextUserMatch, getUserMatchOnDay } from './calendar';
+import { getNextUserMatch, getUserMatchOnDay, playedToday } from './calendar';
 import { knockoutOn, nextKnockoutDay } from './knockout';
 import { getInternationalEventInfo } from './mdlLeague';
 import { getSeasonCalendar, phaseOn, type SeasonPhase } from './seasonCalendar';
@@ -62,7 +62,7 @@ export function knockoutLabel(spec: PlayoffSpec | IntlSpec, stage: 'playoffs' | 
 
 /** The user's own series today, league or knockout. */
 export function todayUserMatch(): TodayMatch | null {
-  if (betweenSeasons() || STATE.summary) return null;
+  if (betweenSeasons() || STATE.summary || playedToday()) return null;
   const um = getUserMatchOnDay(STATE.calDay);
   if (um) return { opp: um.opp, label: um.label, bestOf: 3, knockout: false, userFirst: um.isA };
   const ko = knockoutOn(STATE.calDay);

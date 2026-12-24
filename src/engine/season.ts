@@ -31,6 +31,7 @@ import {
   fmtDay,
   getRoundForDay,
   getUserMatchOnDay,
+  playedToday,
   getWeekOfDay,
   overnightRecovery
 } from './calendar';
@@ -281,6 +282,7 @@ export function continueToNextSeason(): void {
  */
 export function launchSeason(startDay = STATE.config.gameType === 'CAREER_S18' ? getSeasonCalendar(STATE.seasonNum || 18).rosterLock : 0): void {
   STATE.calDay = Math.min(0, startDay);
+  STATE.playedDay = null;
   if (STATE.config.gameType === 'CAREER_S18') {
     // Living AI world: refill AI squads after retirements/expiries & reset per-season state
     ensureAiSquads();
@@ -626,6 +628,7 @@ export function openPreMatchForRegular(um: UserMatchInfo | null): void {
 /** Move to the next date and start whatever it brings. */
 function nextDay(): void {
   settleDelegated();
+  STATE.playedDay = null;
   STATE.calDay++;
   processPayments();
   tickFutures();
@@ -679,6 +682,14 @@ function refreshRivals(): void {
 export function advanceDay(silent = false): boolean {
   if (STATE.screen !== 'SEASON' || pendingScreen() || seasonOver()) return false;
   if (STATE.offSeason) return advanceWindow(silent);
+  if (playedToday()) {
+    endMatchDay();
+    if (!silent) {
+      void autoSaveCareer();
+      requestRender();
+    }
+    return true;
+  }
   const um = getUserMatchOnDay(STATE.calDay);
   const ko = knockoutOn(STATE.calDay);
   if (um || ko?.user) {
@@ -709,8 +720,15 @@ export function advanceDay(silent = false): boolean {
   return true;
 }
 
+/** The evening after our series: recovery, then the next date. */
+function endMatchDay(): void {
+  overnightRecovery();
+  nextDay();
+}
+
 /** Open the pre-match of today's league or knockout series. */
 export function openTodayMatch(): void {
+  if (playedToday()) return;
   // Safety net: the screens ask first (ui/continueFlow.ts)
   if (squadShort()) fillSquad();
   const um = getUserMatchOnDay(STATE.calDay);
@@ -772,7 +790,9 @@ function applyQuickSimLoad(gCount: number, userWon: boolean): void {
   STATE.scout = Math.max(0, Math.round(STATE.scout * 0.25));
 }
 
+/** Simulate today's series. The day goes on afterwards, except in a silent run of many days. */
 export function quickSimMatchToday(silent = false): void {
+  if (playedToday()) return;
   if (squadShort()) fillSquad();
   const um = getUserMatchOnDay(STATE.calDay);
   if (!um) {
@@ -789,9 +809,9 @@ export function quickSimMatchToday(silent = false): void {
   const gCount = res.games.length;
   applyQuickSimLoad(gCount, userWon);
   simRoundMatches(um.roundObj, res);
-  overnightRecovery();
-  nextDay();
-  if (!silent) {
+  STATE.playedDay = STATE.calDay;
+  if (silent) endMatchDay();
+  else {
     void autoSaveCareer();
     requestRender();
     const uScore = um.isA ? res.scoreA : res.scoreB;
@@ -809,9 +829,11 @@ function quickSimKnockoutToday(silent: boolean): void {
   applyQuickSimLoad(res.games.length, res.winner.isUser);
   const label = knockoutLabel(sp, ko.stage);
   settleKnockoutRound(ko, res);
-  overnightRecovery();
-  nextDay();
-  if (silent) return;
+  STATE.playedDay = STATE.calDay;
+  if (silent) {
+    endMatchDay();
+    return;
+  }
   STATE.hubTab = 'KNOCKOUT';
   void autoSaveCareer();
   requestRender();
@@ -827,8 +849,9 @@ export function quickSimRegular(): void {
   const half = matchDays[4][0] - 4;
   const targetDay = STATE.calDay < half ? half : regularEnd + 1;
   let guard = 0;
-  while (STATE.calDay < targetDay && !todayTasks().length && guard++ < 120) {
-    if (getUserMatchOnDay(STATE.calDay)) quickSimMatchToday(true);
+  // Nobody watches these days: the assistant meets the press
+  while (STATE.calDay < targetDay && !todayTasks().some((x) => x.kind !== 'PRESS') && guard++ < 120) {
+    if (getUserMatchOnDay(STATE.calDay) && !playedToday()) quickSimMatchToday(true);
     else if (!advanceDay(true)) break;
   }
   void autoSaveCareer();
@@ -1036,6 +1059,7 @@ facts: { userIn: po.champion.isUser || po.runnerUp.isUser }, slots: { tim: STATE
 /** Close a season whose last event has been played and open its report. */
 export function concludeSeason(): void {
   if (!seasonOver() || pendingScreen()) return;
+  if (playedToday()) endMatchDay();
   finalizeSeason(Boolean(STATE.intl));
   void autoSaveCareer();
   requestRender();
@@ -1144,8 +1168,8 @@ registerSeriesFinishHandler((fin, seriesRes) => {
       if (ko) settleKnockoutRound(ko, seriesRes);
       STATE.hubTab = 'KNOCKOUT';
     }
-    overnightRecovery();
-    nextDay();
+    // The day is not over: the press waits. "Lanjut" ends it (advanceDay)
+    STATE.playedDay = STATE.calDay;
     void autoSaveCareer();
     requestRender();
   }

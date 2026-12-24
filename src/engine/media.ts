@@ -25,7 +25,8 @@ import { addMorale } from './team';
  * - Headline generator: streaks, upsets, derbies, slumps and pressure stories around the league.
  */
 
-const PRESS_EXPIRY_DAYS = 3;
+/** The media come on the day itself; whoever is not there has sent his assistant. */
+const PRESS_EXPIRY_DAYS = 1;
 const MAX_HEADLINES = 40;
 const PLAYOFF_SPOTS = 6;
 
@@ -151,9 +152,9 @@ function openPress(kind: 'PRE' | 'POST', opp: Team, questions: PressQuestion[], 
     category: 'MEDIA',
     facts,
     slots: { lawan: opp.short, wartawan: (questions[0].reporter ?? 'Media').split(',')[0] },
-    chips: [`Tersedia ${PRESS_EXPIRY_DAYS} hari`, 'Jika dilewatkan: hubungan media turun'],
+    chips: ['Hanya hari ini', 'Jika diwakilkan: hubungan media turun'],
     titleEn: `${kind === 'PRE' ? 'Pre-Match' : 'Post-Match'} Press Conference vs ${opp.short}`,
-    bodyEn: 'The media are waiting in the Media & Fans tab. If ignored for 3 days, your assistant attends (media relations dip slightly).'
+    bodyEn: 'The media are waiting in the Media & Fans tab. Today only; if you stay away, your assistant attends (media relations dip slightly).'
   });
 }
 

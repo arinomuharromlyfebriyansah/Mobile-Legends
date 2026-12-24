@@ -1771,6 +1771,8 @@ export interface GameState {
   managerTrust: { kept: number; broken: number } | null;
   /** The transfer list holds only players the manager put there (older saves are cleaned once). */
   manualList: boolean;
+  /** Date of our series that has been played while the day itself still goes on. */
+  playedDay: number | null;
   /** Everybody's home club is known; new faces from now on have to settle in. */
   settlingReady: boolean;
   /** Matters the assistant settles instead of holding "Lanjut". */

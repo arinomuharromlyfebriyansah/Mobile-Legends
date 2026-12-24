@@ -63,6 +63,11 @@ export function getRoundForDay(d: number): CalendarRound | null {
   return null;
 }
 
+/** Our series is over but the day is not: the press waits, and "Lanjut" ends the day. */
+export function playedToday(): boolean {
+  return STATE.playedDay === STATE.calDay;
+}
+
 export function getUserMatchOnDay(d: number): UserMatchInfo | null {
   const r = getRoundForDay(d);
   if (!r) return null;
@@ -84,7 +89,7 @@ export function getUserMatchOnDay(d: number): UserMatchInfo | null {
 
 export function getNextUserMatch(fromDay = STATE.calDay): UpcomingUserMatch | null {
   const { regularEnd } = getSeasonCalendar(STATE.seasonNum || 18);
-  for (let d = Math.max(0, fromDay); d <= regularEnd; d++) {
+  for (let d = Math.max(0, playedToday() ? Math.max(fromDay, STATE.calDay + 1) : fromDay); d <= regularEnd; d++) {
     const um = getUserMatchOnDay(d);
     if (um) return { ...um, day: d, daysAway: d - fromDay };
   }

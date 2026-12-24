@@ -482,7 +482,7 @@ export function renderTopBar(): string {
       </div>
     `;
 
-    rightCta = pending || seasonOver()
+    rightCta = pending || (seasonOver() && !held)
       ? `<button type="button" class="topbar-cta" data-action="topbar-continue">
            <span>${pendingLabel(pending ?? 'SUMMARY')}</span>
            ${icon('chevronRight', 15)}

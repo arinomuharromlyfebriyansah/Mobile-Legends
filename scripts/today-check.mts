@@ -25,6 +25,15 @@ const k = STATE.roster.find((x: any) => !x.contract?.isLoan); STATE.promises.pus
 let pt = T.todayTasks().find((t: any) => t.kind === 'PROMISE'); ok(pt && STATE.roster[pt.slot].id === k.id, 'promise due today'); T.passTask(pt.id); ok(!kinds().includes('PROMISE'), 'passed for today'); S.advanceDay(true); ok(STATE.promises[0]?.grace, 'and then he waits two more weeks');
 STATE.inbox.unshift({ id: 'n', day: 0, dayLabel: '', category: 'BOARD', titleId: 'a', titleEn: 'a', bodyId: '', bodyEn: '', read: false, stop: true }); ok(kinds().includes('NOTICE'), 'a rare warning holds'); T.passTask('note:n'); ok(!kinds().includes('NOTICE'), 'until it is read');
 
+// --- After a match the day goes on: the press holds it, then "Lanjut" ends it
+const Me = await at('/engine/media.ts'); const Desk = await at('/engine/assistantDesk.ts');
+const toMatch = (): number => { S.startCareerS18('ONIC'); while (STATE.offSeason) S.advanceDay(true); for (let i = 0; i < 90 && !Fl.todayUserMatch(); i++) S.advanceDay(true); T.todayTasks().forEach((t: any) => T.passTask(t.id)); return STATE.calDay; };
+let day = toMatch(); S.quickSimMatchToday(false); const u0 = STATE.teams.find((t: any) => t.isUser); ok(STATE.calDay === day, 'the date stays after the match'); ok(!Fl.todayUserMatch() && kinds().includes('PRESS'), 'the match is over and the press waits');
+S.quickSimMatchToday(false); S.openTodayMatch(); ok(u0.wins + u0.losses === 1 && STATE.screen === 'SEASON', 'it cannot be played twice');
+STATE.media.press.questions.forEach((q: any) => Me.answerPress(q.id, q.answers[0].id)); ok(!kinds().includes('PRESS'), 'answered: free to go'); const st0 = STATE.roster[0].stamina; ok(S.advanceDay(true) && STATE.calDay === day + 1 && STATE.playedDay === null, 'one more click ends the day'); ok(STATE.roster[0].stamina > st0, 'and the squad rests at night');
+day = toMatch(); S.quickSimMatchToday(false); const rel = STATE.media.mediaRel; T.passTask(T.todayTasks().find((t: any) => t.kind === 'PRESS').id); ok(STATE.media.press.done && STATE.media.mediaRel < rel, 'the assistant goes, at a price');
+day = toMatch(); Desk.setDelegated('PRESS', true); S.quickSimMatchToday(false); ok(!kinds().includes('PRESS'), 'handed over: no hold'); Desk.setDelegated('PRESS', false);
+
 // --- Careers played by someone who lets everything pass
 for (const club of ['ONIC', 'EVOS', 'NAVI', 'RRQ', 'GEEK']) {
   S.startCareerS18(club); const n: Record<string, number> = {}; let windowDays = 0, seasonDays = 0, heldW = 0, heldS = 0, maxList = 0; const seen = new Set<string>();
@@ -43,7 +52,7 @@ for (const club of ['ONIC', 'EVOS', 'NAVI', 'RRQ', 'GEEK']) {
   }
   ok(STATE.seasonNum >= 21, `${club} reached S${STATE.seasonNum}`);
   console.log(club, JSON.stringify(n), `| held ${heldW} of ${windowDays} window days, ${heldS} of ${seasonDays} other days, longest list ${maxList}`);
-  ok(heldS / seasonDays < 0.08, 'few stops outside the window'); ok(heldW / windowDays < 0.35, 'most window days are free');
+  ok(heldS / seasonDays < 0.25, 'few stops outside the window'); ok(heldW / windowDays < 0.35, 'most window days are free');
 }
 void V; void U; void W;
 console.log(errors ? `FAILED (${errors})` : 'PASS'); process.exit(errors ? 1 : 0);
