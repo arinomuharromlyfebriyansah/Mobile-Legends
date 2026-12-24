@@ -270,6 +270,6 @@ src/
 - **Check**: `npx tsx scripts/future-check.mts` must print PASS.
 
 ## 34. Before the Match (added Dec 2026, owner request)
-- `ui/prematchView.ts`: one screen without scrolling from 1000px wide (check 1534x690, 1280x720, 1440x900), one column at a time on a phone. Three columns in the order of the coach's decisions: line-up, plan, team talk. The owner asked for the look of the player profile here too (club colours, Saira Condensed), so the general UI rules do not apply.
+- `ui/prematchView.ts`: one screen without scrolling from 1000px wide (check 1534x690, 1280x720, 1440x900), one column at a time on a phone. Three columns in the order of the coach's decisions: line-up, plan, team talk. The owner tried the look of the player profile here and turned it down: keep the usual tiles, team plates and general UI rules.
 - What we know about the opponent stands beside the choice it matters for. Details (options of a phase, a talk with one player, a substitution) open inside their column; never add a block below the columns.
 - The opponent's Turtle call is not revealed; his other calls only from `VOD_REVEAL_LEVEL`.

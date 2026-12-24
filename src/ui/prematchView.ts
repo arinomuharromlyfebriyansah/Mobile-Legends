@@ -6,17 +6,19 @@ import { GAMEPLAN_OPTS, INDIV_TALKS, optLabel, PRE_TALKS } from '../data/tactics
 import { counterOption, getStaffAdvice, VOD_REVEAL_LEVEL, type AdviceChange } from '../engine/gameplanAdvice';
 import { ensureSeasonalPatch } from '../engine/heroDraft';
 import { deliverIndivTalk, deliverPreTalk, liveChangeFocus, liveChangePlan, liveChangeStance, swapStarterInMatch } from '../engine/liveMatch';
-import { checkImportQuota, validateSwapImportQuota } from '../engine/ovr';
+import { checkImportQuota, natFlag, validateSwapImportQuota } from '../engine/ovr';
 import { getMatchStarters } from '../engine/playerPerformance';
 import { estOvr } from '../engine/scouting';
 import { calcUserTeamStats, effRating, evalPhaseMatchup, getTacticalMatchup, moraleBadge } from '../engine/team';
 import { talkQuote } from '../engine/teamTalk';
-import { clubDevice, clubEmblem } from './components/emblem';
 import { playerPhoto } from './components/packImage';
+import { ratingValue, roleTag, statBar } from './components/primitives';
+import { teamPlate } from './components/scoreboard';
 import { renderSubTabs } from './components/tabs';
+import { renderTile } from './components/tile';
 import { exPlayerNote } from './dramaView';
 import { registerActions } from './events';
-import { icon, stripEmoji } from './icons';
+import { icon, stripEmoji, type IconName } from './icons';
 
 /**
  * Before the match, on one screen: both clubs, then the three decisions side by side in the order they
@@ -41,45 +43,49 @@ const PANES: [Pane, string, string][] = [
   ['TALK', 'Arahan', 'Team talk']
 ];
 
+interface Panel {
+  title: string;
+  iconName: IconName;
+  action: string;
+  body: string;
+}
+
 const club = (name: string): string => name.replace(/ \(S\d+\)$/, '');
 const verdict = (bonus: number): string =>
   bonus > 0 ? `<em class="txt-win">${L('Unggul', 'We win this')}</em>` : bonus < 0 ? `<em class="txt-loss">${L('Kalah', 'We lose this')}</em>` : `<em>${L('Imbang', 'Even')}</em>`;
 
 // ===== Both clubs =====
 
-function band(m: ActiveMatchState, power: number): string {
-  const sideOf = (side: 'u' | 'o', id: string, name: string, value: number): string => `
-    <div class="pm-side pm-${side}">
-      ${clubDevice(id)}
-      <span class="pm-emblem">${clubEmblem(id, 50)}</span>
-      <h2 class="pm-club">${name}</h2>
-      <span class="pm-power"><b class="num">${value.toFixed(0)}</b><small>${t('power')}</small></span>
-    </div>`;
-  return `
-    <div class="pm-band">
-      ${sideOf('u', 'USER', club(m.uTeam.name), power)}
-      ${sideOf('o', m.opp.id, `<button type="button" class="pm-opp" data-action="match-open-club" data-club="${m.opp.id}" data-subtab="TACTICS">${club(m.opp.name)}</button>`, m.opp.power)}
-    </div>`;
-}
-
-function factLine(m: ActiveMatchState): string {
-  const facts: [string, string, string?][] = [
-    [L('Laga', 'Match'), `${m.label}, Bo${m.bestOf}`],
-    ['Map', L(m.mapMechanic.nameId, m.mapMechanic.nameEn), L(m.mapMechanic.descId, m.mapMechanic.descEn)],
-    ['Patch', ensureSeasonalPatch().version.replace(/^Patch /, '')],
-    [L('Pelatih', 'Coach'), `${STATE.coach?.name ?? '–'}${STATE.coach?.tag ? `<small> ${STATE.coach.tag}</small>` : ''}`],
-    [
-      L('Pengetahuan lawan', 'Scouting'),
-      `<span class="num">${m.scoutLevel}%</span><small> ${m.scoutLevel >= VOD_REVEAL_LEVEL ? L('rencananya terbaca', 'plan revealed') : L(`terbaca mulai ${VOD_REVEAL_LEVEL}%`, `revealed from ${VOD_REVEAL_LEVEL}%`)}</small>`,
-      L('Naik lewat sesi bedah rekaman di Kalender', 'Grows with video sessions in the Calendar')
-    ]
-  ];
-  return `<dl class="pm-facts">${facts.map(([k, v, tip]) => `<div ${tip ? `title="${stripEmoji(tip)}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+function matchTile(m: ActiveMatchState, power: number): string {
+  const tac = getTacticalMatchup(STATE.stance, m.enemyPlan.stance);
+  const read = m.scoutLevel >= VOD_REVEAL_LEVEL;
+  const styles = t('styles');
+  return renderTile({
+    title: `${L('Persiapan laga', 'Pre-match briefing')} · ${m.label} (Bo${m.bestOf})`,
+    iconName: 'megaphone',
+    size: 'full',
+    accent: 'club',
+    cls: 'pm-top',
+    action: `
+      <span class="pm-meta" title="${stripEmoji(L(m.mapMechanic.descId, m.mapMechanic.descEn))}">${icon('map', 13)} <b>${L(m.mapMechanic.nameId, m.mapMechanic.nameEn)}</b></span>
+      <span class="pm-meta">${icon('flask', 13)} ${ensureSeasonalPatch().version}</span>
+      <span class="pm-meta">Coach: <b>${STATE.coach?.name ?? '–'}</b></span>
+      <span class="tag ${read ? 'green' : ''}" title="${L('Naik lewat sesi bedah rekaman di Kalender', 'Grows with video sessions in the Calendar')}">${icon('eye', 12)} ${read ? L(`VOD terbuka ${m.scoutLevel}%`, `VOD open ${m.scoutLevel}%`) : L(`Scouting ${m.scoutLevel}%, rencana lawan terbaca mulai ${VOD_REVEAL_LEVEL}%`, `Scouting ${m.scoutLevel}%, their plan shows from ${VOD_REVEAL_LEVEL}%`)}</span>`,
+    body: `
+      <div class="pm-board">
+        <div>${teamPlate({ teamId: 'USER', nameHtml: club(m.uTeam.name), side: 'u' })}</div>
+        <div class="score-num sb-vs">VS</div>
+        <div>${teamPlate({ teamId: m.opp.id, nameHtml: `<button type="button" class="link-btn match-opp-link" data-action="match-open-club" data-club="${m.opp.id}" data-subtab="TACTICS">${club(m.opp.name)}</button>`, side: 'o' })}</div>
+        <div class="pm-under num">${t('power')} ${ratingValue(power)} · ${styles[STATE.stance].name}</div>
+        <div class="pm-under"><span class="tag ${tac.bonus > 0 ? 'green' : tac.bonus < 0 ? 'red' : ''}">${stripEmoji(tac.note)}</span></div>
+        <div class="pm-under pm-under-o num">${t('power')} ${ratingValue(m.opp.power)} · ${styles[m.enemyPlan.stance].name}</div>
+      </div>`
+  });
 }
 
 // ===== Who plays =====
 
-function lineup(m: ActiveMatchState): string {
+function lineup(m: ActiveMatchState): Panel {
   const mine = calcUserTeamStats().roleRatings;
   const their = getMatchStarters(m.opp);
   const subs = STATE.roster.map((p, i) => ({ p, i })).filter((x): x is { p: Player; i: number } => Boolean(x.p && x.i >= 5));
@@ -93,14 +99,17 @@ function lineup(m: ActiveMatchState): string {
     const name = opp?.baseName ?? m.opp.rosterNames?.[i]?.split(':')[1] ?? '–';
     const stam = p?.stamina ?? 92;
     const mood = moraleBadge(p?.morale ?? 74);
-    const moodCls = mood.cls === 'red' ? 'txt-loss' : mood.cls === 'gold' ? 'txt-warn' : '';
+    const moodCls = { green: 'txt-win', cyan: 'txt-info', gold: 'txt-warn', red: 'txt-loss' }[mood.cls] ?? 'txt-sec';
+    const can = Boolean(p && subs.length);
     return `
       <li>
-        <button type="button" class="pm-duel ${swapping === i ? 'active' : ''}" data-action="pm-swap" data-slot="${i}" aria-pressed="${swapping === i}" ${p && subs.length ? '' : 'disabled'} title="${p && subs.length ? L(`Ganti ${p.baseName}`, `Replace ${p.baseName}`) : ''}">
-          <span class="pm-man">${p ? playerPhoto(p.baseName, 30) : ''}<span><b>${p?.baseName ?? L('Kosong', 'Empty')}</b><small><span class="num ${stam < 55 ? 'txt-loss' : stam < 75 ? 'txt-warn' : ''}">${stam}%</span> stamina, <span class="${moodCls}">${mood.txt.toLowerCase()}</span></small></span></span>
-          <span class="pm-num num ${a >= b ? 'pm-up' : ''}">${a || '–'}</span>
-          <span class="pm-lane">${role}</span>
-          <span class="pm-num num ${b >= a ? 'pm-up' : ''}">${b}</span>
+        <button type="button" class="pm-duel ${swapping === i ? 'active' : ''}" data-action="pm-swap" data-slot="${i}" aria-pressed="${swapping === i}" ${can ? '' : 'disabled'} title="${can ? L(`Ganti ${p!.baseName}`, `Replace ${p!.baseName}`) : ''}">
+          ${roleTag(role)}
+          <span class="pm-man">${p ? `${natFlag(p.nationality)}${playerPhoto(p.baseName, 26)}` : ''}<b>${p?.baseName ?? L('Kosong', 'Empty')}</b></span>
+          <span class="pm-cond"><span class="pm-stam num">${statBar(stam, 'auto', `Stamina ${p?.baseName ?? ''}`)}${stam}%</span><span class="${moodCls}">${mood.txt}</span></span>
+          <span class="pm-num">${a ? ratingValue(a) : '–'}</span>
+          <span class="pm-vs">vs</span>
+          <span class="pm-num">${ratingValue(b)}</span>
           <span class="pm-foe">${name}</span>
         </button>
       </li>`;
@@ -110,18 +119,22 @@ function lineup(m: ActiveMatchState): string {
       const check = picked && STATE.config.gameType === 'CAREER_S18' ? validateSwapImportQuota(STATE.roster, swapping!, i) : { ok: true, reason: '' };
       const label = `<b>${p.baseName}</b><small>${p.role} <span class="num">${Math.round(effRating(p))}</span>, <span class="num">${p.stamina ?? 92}%</span></small>`;
       return picked
-        ? `<button type="button" class="pm-sub ${p.role === ROLES[swapping!] ? 'pm-fit' : ''}" data-action="pm-swap-in" data-sub="${i}" ${check.ok ? '' : `disabled title="${stripEmoji(check.reason ?? '')}"`}>${label}</button>`
+        ? `<button type="button" class="opt-btn pm-sub ${p.role === ROLES[swapping!] ? 'pm-fit' : ''}" data-action="pm-swap-in" data-sub="${i}" ${check.ok ? '' : `disabled title="${stripEmoji(check.reason ?? '')}"`}>${label}</button>`
         : `<span class="pm-sub">${label}</span>`;
     })
     .join('');
-  return `
-    <div class="pm-head"><h3>${L('Susunan', 'Line-up')}</h3><span class="${quota.ok ? 'txt-sec' : 'txt-loss'} num">${L('Asing', 'Imports')} ${quota.starterForeign}/2</span></div>
+  return {
+    title: L('Susunan pemain', 'Starting line-up'),
+    iconName: 'users',
+    action: `<span class="tag ${quota.ok ? 'cyan' : 'red'} num">${L('Asing', 'Imports')} ${quota.starterForeign}/2</span>`,
+    body: `
     <ul class="pm-duels">${rows}</ul>
     <div class="pm-bench">
       <p>${picked ? L(`Ganti ${picked.baseName} dengan`, `Replace ${picked.baseName} with`) : subs.length ? L('Cadangan. Klik pemain inti untuk menggantinya.', 'Bench. Click a starter to replace him.') : L('Tidak ada cadangan. Promosikan pemain akademi di Taktik.', 'No reserves. Promote an academy player in Tactics.')}</p>
-      ${bench ? `<div class="pm-subs">${bench}${picked ? `<button type="button" class="pm-cancel" data-action="pm-swap" data-slot="${swapping}">${L('Batal', 'Cancel')}</button>` : ''}</div>` : ''}
+      ${bench ? `<div class="pm-subs">${bench}${picked ? `<button type="button" class="btn-sm pm-cancel" data-action="pm-swap" data-slot="${swapping}">${L('Batal', 'Cancel')}</button>` : ''}</div>` : ''}
     </div>
-    ${exPlayerNote(m.opp)}`;
+    ${exPlayerNote(m.opp)}`
+  };
 }
 
 // ===== How we play =====
@@ -178,39 +191,45 @@ function planLines(m: ActiveMatchState, advice: AdviceChange[]): PlanLine[] {
   return out;
 }
 
-function planChoices(m: ActiveMatchState, x: PlanLine): string {
+function planChoices(m: ActiveMatchState, x: PlanLine): Panel {
   const beats = (id: string): boolean => {
     if (!x.foe) return false;
     if (x.key === 'stance') return getTacticalMatchup(id as TacticalStyle, m.enemyPlan.stance).bonus > 1;
     if (x.key === 'early' || x.key === 'mid' || x.key === 'late') return counterOption(x.key, m.enemyPlan[x.key]) === id;
     return x.key !== 'focus' && evalPhaseMatchup(x.key, id, m.enemyPlan[x.key]).bonus > 0;
   };
-  return `
-    <div class="pm-head"><h3>${x.label}</h3><button type="button" class="pm-link" data-action="pm-edit" data-row="">${icon('chevronLeft', 14)} ${L('Semua rencana', 'Whole plan')}</button></div>
+  return {
+    title: x.label,
+    iconName: 'map',
+    action: `<button type="button" class="btn-sm" data-action="pm-edit" data-row="">${icon('chevronLeft', 13)} ${L('Semua rencana', 'Whole plan')}</button>`,
+    body: `
     <p class="pm-note">${x.foe ? L(`${club(m.opp.name)} memilih ${x.foe}.`, `${club(m.opp.name)} go for ${x.foe}.`) : x.key === 'focus' ? L('Roam dan Mid lebih sering membantu lane ini.', 'Roam and Mid help this lane more often.') : L('Pilihan mereka belum terbaca.', 'Their choice is unknown.')}</p>
     <div class="pm-choices">
       ${x.options
         .map(
           (o) => `
-        <button type="button" class="pm-choice ${o.id === x.current ? 'active' : ''}" data-action="pm-set" data-row="${x.key}" data-value="${o.id}" aria-pressed="${o.id === x.current}">
+        <button type="button" class="opt-btn pm-choice ${o.id === x.current ? 'active' : ''}" data-action="pm-set" data-row="${x.key}" data-value="${o.id}" aria-pressed="${o.id === x.current}">
           <b>${o.name}${beats(o.id) ? `<em class="txt-win">${L('Mengalahkan pilihan mereka', 'Beats their choice')}</em>` : x.tip?.id === o.id ? `<em class="txt-win">${L('Saran staf', 'Staff pick')}</em>` : ''}</b>
           ${o.desc ? `<small>${o.desc}</small>` : ''}
         </button>`
         )
         .join('')}
-    </div>`;
+    </div>`
+  };
 }
 
-function plan(m: ActiveMatchState): string {
+function plan(m: ActiveMatchState): Panel {
   const advice = getStaffAdvice(m);
   const lines = planLines(m, advice);
   const open = lines.find((x) => x.key === editing);
   if (open) return planChoices(m, open);
-  return `
-    <div class="pm-head">
-      <h3>${L('Rencana', 'Plan')}</h3>
-      ${advice.length ? `<button type="button" class="btn-sm" data-action="match-apply-advice">${icon('check', 13)} ${L(`Pakai ${advice.length} saran staf`, `Use ${advice.length} staff ${advice.length === 1 ? 'tip' : 'tips'}`)}</button>` : `<span class="pm-agree">${icon('check', 14)} ${L('Staf setuju', 'The staff agree')}</span>`}
-    </div>
+  return {
+    title: L('Rencana main', 'Gameplan'),
+    iconName: 'map',
+    action: advice.length
+      ? `<button type="button" class="btn-sm" data-action="match-apply-advice">${icon('check', 13)} ${L(`Pakai ${advice.length} saran staf`, `Use ${advice.length} staff ${advice.length === 1 ? 'tip' : 'tips'}`)}</button>`
+      : `<span class="tag green">${icon('check', 12)} ${L('Staf setuju', 'Staff agree')}</span>`,
+    body: `
     <ul class="pm-plan">
       ${lines
         .map(
@@ -225,7 +244,8 @@ function plan(m: ActiveMatchState): string {
         </li>`
         )
         .join('')}
-    </ul>`;
+    </ul>`
+  };
 }
 
 // ===== What to say =====
@@ -237,7 +257,7 @@ function reactions(m: ActiveMatchState): string {
         .map(
           (r) => `
         <li>
-          <span class="pm-lane">${r.slot}</span>
+          ${roleTag(r.slot)}
           <span><b>${r.name}</b>${r.moodTxt ? `<small>${r.moodTxt}</small>` : ''}</span>
           <span class="num ${r.delta > 0 ? 'txt-win' : r.delta < 0 ? 'txt-loss' : ''}" title="Morale">${r.delta > 0 ? '+' : r.delta < 0 ? '−' : ''}${Math.abs(r.delta)}${r.extra ? `<small>${r.extra}</small>` : ''}</span>
         </li>`
@@ -246,38 +266,40 @@ function reactions(m: ActiveMatchState): string {
     </ul>`;
 }
 
-function talk(m: ActiveMatchState): string {
+function talk(m: ActiveMatchState): Panel {
   const one = talkTo === 'ONE' && !m.indivTalkUsed;
   const p = STATE.roster[talkSlot] ?? STATE.roster.find(Boolean);
   const slot = p ? STATE.roster.indexOf(p) : 0;
-  const tab = (id: 'TEAM' | 'ONE', label: string): string => `<button type="button" class="pm-seg ${(one ? 'ONE' : 'TEAM') === id ? 'active' : ''}" data-action="pm-talk-to" data-to="${id}" aria-pressed="${(one ? 'ONE' : 'TEAM') === id}">${label}</button>`;
+  const tab = (id: 'TEAM' | 'ONE', label: string): string => `<button type="button" class="btn-sm pm-seg ${(one ? 'ONE' : 'TEAM') === id ? 'active' : ''}" data-action="pm-talk-to" data-to="${id}" aria-pressed="${(one ? 'ONE' : 'TEAM') === id}">${label}</button>`;
   const body = one
     ? `
       <p class="pm-note">${L('Satu pemain saja sebelum laga ini.', 'One player only before this match.')}</p>
       <div class="pm-people">
         ${STATE.roster
-          .map((x, i) => (x ? `<button type="button" class="pm-person ${i === slot ? 'active' : ''}" data-action="pm-talk-slot" data-slot="${i}" aria-pressed="${i === slot}"><b>${x.baseName}</b><small>Morale <span class="num ${(x.morale ?? 74) < 45 ? 'txt-loss' : ''}">${Math.round(x.morale ?? 74)}</span></small></button>` : ''))
+          .map((x, i) => (x ? `<button type="button" class="opt-btn pm-person ${i === slot ? 'active' : ''}" data-action="pm-talk-slot" data-slot="${i}" aria-pressed="${i === slot}"><b>${x.baseName}</b><small>Morale <span class="num ${(x.morale ?? 74) < 45 ? 'txt-loss' : ''}">${Math.round(x.morale ?? 74)}</span></small></button>` : ''))
           .join('')}
       </div>
       <div class="pm-choices">
         ${INDIV_TALKS.map((tk) => {
           const note = tk.id === 'CHAL' ? L('Paling membakar, tetapi menjatuhkan pemain yang moralnya rendah.', 'The strongest push, but it crushes a player with low morale.') : tk.id === 'RELAX' ? L('Moralnya naik dan staminanya pulih sedikit.', 'Lifts his morale and gives back a little stamina.') : L('Aman untuk siapa pun.', 'Safe with anybody.');
-          return `<button type="button" class="pm-choice" data-action="pm-talk-one" data-talk-id="${tk.id}" data-slot="${slot}"><b>${stripEmoji(L(tk.idName, tk.enName))} ${p?.baseName ?? ''}</b><small>${note}</small></button>`;
+          return `<button type="button" class="opt-btn pm-choice" data-action="pm-talk-one" data-talk-id="${tk.id}" data-slot="${slot}"><b>${stripEmoji(L(tk.idName, tk.enName))} ${p?.baseName ?? ''}</b><small>${note}</small></button>`;
         }).join('')}
       </div>`
     : m.preTalkDone
       ? reactions(m)
       : `
       <div class="pm-choices">
-        ${PRE_TALKS.map((tk) => `<button type="button" class="pm-choice" data-action="pm-talk-team" data-talk-id="${tk.id}"><b>${L(tk.idName, tk.enName)}</b><small>${talkQuote(m, tk)}</small></button>`).join('')}
+        ${PRE_TALKS.map((tk) => `<button type="button" class="opt-btn pm-choice" data-action="pm-talk-team" data-talk-id="${tk.id}"><b>${L(tk.idName, tk.enName)}</b><small>${talkQuote(m, tk)}</small></button>`).join('')}
       </div>
       ${m.indivTalkUsed ? reactions(m) : ''}`;
-  return `
-    <div class="pm-head">
-      <h3>${L('Arahan', 'Team talk')}</h3>
-      ${m.indivTalkUsed ? (m.preTalkDone ? `<span class="txt-sec">${L('Perubahan morale', 'Morale change')}</span>` : `<span class="txt-sec">${L('Boleh dilewati', 'Optional')}</span>`) : `<div class="pm-segs" role="group" aria-label="${L('Bicara kepada', 'Talk to')}">${tab('TEAM', L('Satu tim', 'The team'))}${tab('ONE', L('Satu pemain', 'One player'))}</div>`}
-    </div>
-    ${body}`;
+  return {
+    title: L('Arahan sebelum laga', 'Team talk'),
+    iconName: 'message',
+    action: m.indivTalkUsed
+      ? `<span class="txt-sec">${m.preTalkDone ? L('Perubahan morale', 'Morale change') : L('Opsional', 'Optional')}</span>`
+      : `<div class="pm-segs" role="group" aria-label="${L('Bicara kepada', 'Talk to')}">${tab('TEAM', L('Satu tim', 'The team'))}${tab('ONE', L('Satu pemain', 'One player'))}</div>`,
+    body
+  };
 }
 
 // ===== Page =====
@@ -291,16 +313,15 @@ export function renderPreMatch(m: ActiveMatchState): string {
     talkTo = 'TEAM';
     talkSlot = 0;
   }
-  const col = (id: Pane, body: string): string => `<section class="pm-col pm-col-${id.toLowerCase()} ${pane === id ? 'pm-shown' : ''}">${body}</section>`;
+  const col = (id: Pane, x: Panel): string => renderTile({ ...x, size: 'full', cls: `pm-col ${pane === id ? 'pm-shown' : ''}` });
   return `
     <div class="pm">
-      ${band(m, calcUserTeamStats().total)}
-      ${factLine(m)}
+      ${matchTile(m, calcUserTeamStats().total)}
       <div class="pm-tabs">${renderSubTabs({ groupId: 'prematch', activeId: pane, action: 'pm-pane', ariaLabel: L('Persiapan laga', 'Match preparation'), tabs: PANES.map(([id, idName, en]) => ({ id, label: L(idName, en) })) })}</div>
       <div class="pm-cols">${col('LINEUP', lineup(m))}${col('PLAN', plan(m))}${col('TALK', talk(m))}</div>
       <div class="pm-go">
-        <button type="button" class="btn-sm" data-action="match-quick-draft">${icon('zap', 14)} ${L('Draft otomatis dan main', 'Auto-draft and play')}</button>
-        <button type="button" class="btn-primary" data-action="match-enter-draft">${L('Lanjut ke draft hero', 'Go to the hero draft')} ${icon('chevronRight', 16)}</button>
+        <button type="button" class="btn-sm" data-action="match-quick-draft">${icon('zap', 14)} ${L('Draft otomatis & main', 'Auto-draft & play')}</button>
+        <button type="button" class="btn-primary" data-action="match-enter-draft">${icon('target', 15)} ${L('Lanjut ke draft hero', 'Go to hero draft')}</button>
       </div>
     </div>`;
 }
