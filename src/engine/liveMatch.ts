@@ -56,6 +56,8 @@ import {
 } from './team';
 import { getAiSideMods } from './aiClubs';
 import { aiMatchStance, recordAiPlayerGame } from './aiWorld';
+import { livePressureEdge, tellPressure } from './pressure';
+import { GAME_DAYS, speedUpSettling } from './settling';
 import {
   attributeEdge,
   buildMatchProfile,
@@ -861,6 +863,8 @@ function calcLiveEdge(m: ActiveMatchState): LiveEdgeInfo {
 
   // Individual attributes: form swing (consistency), phase strengths, clutch
   if (live.perfU && live.perfO) edge += attributeEdge(live.perfU, live.perfO, phase, isDecider) * 0.72;
+  // Personality when behind or when much is at stake (engine/pressure.ts)
+  edge += livePressureEdge(m) * 0.72;
 
   // Opponent's style-bonus change when it adapted its stance to counter us
   edge -= m.oppStanceDelta ?? 0;
@@ -1164,6 +1168,9 @@ export function tickLiveGame(): void {
 
   const info = calcLiveEdge(m);
   const phase = info.phase;
+  tellPressure(m);
+  live.pressureSum = (live.pressureSum ?? 0) + livePressureEdge(m);
+  live.pressureTicks = (live.pressureTicks ?? 0) + 1;
 
   const baseIncome = phase === 'early' ? 350 : phase === 'mid' ? 460 : 540;
   const uFarmMult = phase === 'early' && STATE.plan.early === 'FREEZE' ? 1.09 : phase === 'mid' && STATE.plan.mid === 'SPLIT' ? 1.07 : 1.0;
@@ -1524,6 +1531,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
       if (!p.seasonRatings) p.seasonRatings = [];
       p.seasonRatings.push(ps.rating);
       p.gamesPlayed = (p.gamesPlayed ?? 0) + 1;
+      speedUpSettling(p, GAME_DAYS);
       p.fatigue = 100 - (p.stamina ?? 92);
     } else {
       p.stamina = clamp((p.stamina ?? 92) + 6, 20, 100);
@@ -1666,7 +1674,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     COACH: +(-oppModsFin.mod).toFixed(2),
     DRAFT: +(draftImpact(live.draftAdvantage || 0) + (draftEv ? brokenDraftEdge(draftEv.userComp.structuralPenalty, draftEv.oppComp.structuralPenalty) : 0)).toFixed(2),
     INSTRUCTIONS: +avgPh(live.instrEdge).toFixed(2),
-    FORM: +((live.perfU && live.perfO ? attributeEdge(live.perfU, live.perfO, 'all', false) * 0.72 : 0) + (live.momentsNet ?? 0) * 0.1).toFixed(2),
+    FORM: +((live.perfU && live.perfO ? attributeEdge(live.perfU, live.perfO, 'all', false) * 0.72 : 0) + (live.momentsNet ?? 0) * 0.1 + ((live.pressureSum ?? 0) / Math.max(1, live.pressureTicks ?? 0)) * 0.72).toFixed(2),
     FLOW: +avgPh(live.flow).toFixed(2)
   };
   gRec.factors = factors;

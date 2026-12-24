@@ -5,6 +5,7 @@ import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
 import { getClubRosterFromWorld } from '../data/activeDatabase';
 import { ROLES } from '../data/rosters';
+import { ensurePersonality } from './playerChat';
 import { calcRoleOvr } from './ovr';
 
 /**
@@ -70,7 +71,8 @@ export function buildTeamPerfProfile(starters: (Player | null)[], rng: () => num
       role,
       ovr: p ? calcRoleOvr(attrs, role) : 75,
       attrs,
-      form: +(gauss(rng) * formSd(attrs.consistency)).toFixed(2)
+      form: +(gauss(rng) * formSd(attrs.consistency)).toFixed(2),
+      trait: p ? ensurePersonality(p) : undefined
     };
   });
   const avgOvr = slots.reduce((s, x) => s + x.ovr, 0) / slots.length;

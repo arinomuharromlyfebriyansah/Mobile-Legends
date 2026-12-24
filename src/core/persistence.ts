@@ -3,6 +3,7 @@ import type { GameState, SaveSlotMeta } from '../types';
 import { L } from './i18n';
 import { hashSeed } from './rng';
 import { requestRender, setSaveSlotsCache, STATE, stopLiveTimer } from './state';
+import { settleEverybody } from '../engine/settling';
 import { clearTransferList } from '../engine/transferList';
 import { migrateCalendar, migrateWindow } from './saveMigration';
 import { fmtDay } from '../engine/calendar';
@@ -185,6 +186,8 @@ function applyLoadedState(rec: SaveRecord): void {
   // Before the list was manual, the data and complaints put players on it
   if (!s.manualList) clearTransferList();
   STATE.manualList = true;
+  // Saves from before players had to settle in: everybody is at home where he is
+  if (!s.settlingReady) settleEverybody();
   migrateCalendar();
   migrateWindow();
   ensureManagerCareer();

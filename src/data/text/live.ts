@@ -135,6 +135,25 @@ export const LIVE_LINES: Record<string, string[]> = {
     'even :: Setelah sekian lama, jaraknya nyaris tidak ada. Fase akhir akan memutuskan.',
     'decider :: Fase akhir di game penentuan. Tidak ada yang duduk lagi di tribun.'
   ],
+  // {nama}: pemain yang paling menunjukkan tekanan itu; bisa dari kedua tim
+  pressure_up: [
+    'trailing :: Timnya tertinggal, tetapi suara {nama} tetap terdengar tenang.',
+    'trailing :: Makin sulit keadaannya, makin rapi permainan {nama}.',
+    'trailing :: {nama} menolak menyerah. Rekan-rekannya mengikuti.',
+    'stage :: Panggung sebesar ini cocok untuk {nama}. Gerakannya terlihat lepas.',
+    'stage :: {nama} seperti sudah menunggu laga ini sejak lama.',
+    'stage :: Ketika taruhannya naik, {nama} justru terlihat makin yakin.',
+    '{nama} menikmati tekanan ini.'
+  ],
+  pressure_down: [
+    'trailing :: Keadaan tertinggal mulai mengganggu {nama}. Keputusannya terburu-buru.',
+    'trailing :: {nama} terlihat kesal, dan posisinya mulai terlalu maju.',
+    'trailing :: Bahu {nama} turun. Dia butuh satu momen baik untuk kembali percaya diri.',
+    'stage :: Laga besar ini terasa berat untuk {nama}. Dia ragu di setiap langkah.',
+    'stage :: {nama} belum menemukan permainannya. Sorotan malam ini terlalu terang.',
+    'stage :: Ada ketegangan di wajah {nama}, dan itu terlihat dalam permainannya.',
+    '{nama} tampak tertekan.'
+  ],
   flow_U: [
     'Pergerakan {tim} terlihat menyatu. Setiap panggilan dijawab dalam sekejap.',
     '{tim} sedang menemukan ritmenya, dan {lawan} mulai terlambat setengah langkah.',

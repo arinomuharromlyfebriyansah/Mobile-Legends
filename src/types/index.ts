@@ -986,6 +986,14 @@ export interface Player {
   unhappyReason?: string;
   /** AI coach benched this player for poor form (cleared each season). */
   aiBenched?: boolean;
+  /** Hidden: how well his body copes with a full schedule, 1 to 20 (engine/fitness.ts). */
+  durability?: number;
+  /** New at his club and not at full level yet (engine/settling.ts). */
+  settling?: { clubId: string; left: number; total: number; points: number };
+  /** Club where he feels at home. */
+  settledAt?: string;
+  /** MPL clubs he has settled at before. */
+  knownClubs?: string[];
   /** Hidden development trait (1–20), derived from personality (engine/development.ts). */
   professionalism?: number;
   /** Received in-season development ticks this season. */
@@ -1377,6 +1385,8 @@ export interface PerfSlot {
   attrs: PlayerAttributes;
   /** Form for this game, in OVR points (+ = playing above level). */
   form: number;
+  /** Decides how he plays under pressure (engine/pressure.ts). */
+  trait?: PersonalityTrait;
 }
 
 /** Team-level numbers the engines use each tick (precomputed per game). */
@@ -1474,6 +1484,11 @@ export interface LiveGameState {
   instrEdge?: Record<GamePhase, number>;
   instrU?: string[];
   instrO?: string[];
+  /** Commentary has named the player who shows the pressure, per side. */
+  pressureTold?: { U?: boolean; O?: boolean };
+  /** Sum of the pressure edge over the game and the number of ticks, for the analysis. */
+  pressureSum?: number;
+  pressureTicks?: number;
   /** Sum of individual-moment shifts (user perspective) — liveMoments.ts. */
   momentsNet?: number;
   sec: number;
@@ -1756,6 +1771,8 @@ export interface GameState {
   managerTrust: { kept: number; broken: number } | null;
   /** The transfer list holds only players the manager put there (older saves are cleaned once). */
   manualList: boolean;
+  /** Everybody's home club is known; new faces from now on have to settle in. */
+  settlingReady: boolean;
   /** Matters the assistant settles instead of holding "Lanjut". */
   delegated: TaskArea[];
   /** Tasks of one date (absolute day) that the manager chose to let pass. */

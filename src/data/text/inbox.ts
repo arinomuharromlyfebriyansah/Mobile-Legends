@@ -23,12 +23,13 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
   burnout: {
     sender: 'physio',
     lines: [
-      { title: '{pemain} perlu berhenti sejenak', body: '{pemain} menyelesaikan laga tadi dengan sisa tenaga terakhirnya. Pergelangan tangannya kaku dan reaksinya akan terlambat selama sepekan. Dua hari tanpa scrim sudah banyak membantu.' },
+      { title: '{pemain} perlu berhenti sejenak', body: '{pemain} menyelesaikan laga tadi dengan sisa tenaga terakhirnya. Pergelangan tangannya kaku dan reaksinya akan terlambat selama beberapa hari. Dua hari tanpa scrim sudah banyak membantu.' },
       { title: 'Hasil pemeriksaan {pemain}', body: 'Pemeriksaan {pemain} sudah selesai. Tidak ada cedera berat, tetapi tubuhnya meminta jeda. Bila tetap dimainkan, aku tidak bisa menjanjikan kondisi yang sama pada akhir pekan.' },
       { title: 'Tangan {pemain} kelelahan', body: '{pemain} mengaku baik-baik saja. Tangannya mengatakan hal lain. Kurangi jam latihannya pekan ini, lalu kita lihat lagi.' },
       { when: 'again>=1', title: '{pemain} kelelahan lagi', body: 'Ini kali kedua dalam waktu dekat untuk {pemain}. Pekan lalu masih bisa dianggap kebetulan. Sekarang tidurnya ikut terganggu. Aku membutuhkan keputusan Coach hari ini.' },
       { when: 'again>=1', title: 'Peringatan yang sama untuk {pemain}', body: 'Aku menulis hal yang sama beberapa waktu lalu. {pemain} belum benar-benar pulih, lalu kembali dipaksa. Tubuh tidak bisa ditawar terus-menerus.' },
       { when: 'othersTired>=2', title: 'Bukan hanya {pemain}', body: '{pemain} yang tumbang lebih dulu, tetapi ada pemain lain yang menyusul bila jadwal latihan tidak dikurangi. Aku menyarankan satu hari libur untuk seluruh tim.' },
+      { when: 'fragile', title: 'Tubuh {pemain} tidak sama dengan yang lain', body: '{pemain} lebih cepat kehabisan tenaga daripada rekan-rekannya. Itu bukan soal kemauan, tubuhnya memang begitu. Istirahatkan dia lebih awal, sebelum tanda lelahnya terlihat.' },
       { when: 'mainstay', title: 'Soal {pemain} dan menit bermainnya', body: 'Aku tahu {pemain} sulit digantikan. Justru karena itu dia harus diistirahatkan sekarang, bukan nanti ketika playoff sudah dekat.' }
     ]
   },
@@ -43,6 +44,17 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
   },
 
   // ===== PEMAIN: menulis langsung =====
+  settled_in: {
+    sender: 'player',
+    lines: [
+      { title: 'Aku sudah merasa di rumah', body: 'Coach, beberapa pekan pertama tidak mudah. Sekarang aku sudah hafal cara bermain rekan-rekanku, dan mereka hafal caraku. Terima kasih sudah memberi waktu.' },
+      { title: 'Sudah mulai terbiasa', body: 'Aku tidak lagi perlu bertanya siapa yang bergerak lebih dulu. Semuanya terasa wajar sekarang. Aku siap dipakai kapan saja.' },
+      { when: 'import', title: 'Indonesia mulai terasa akrab', body: 'Bahasa di ruang latihan sudah bisa aku ikuti, dan makanannya ternyata cocok untukku. Aku siap menunjukkan permainanku yang sebenarnya.' },
+      { when: 'import', title: 'Tidak ada lagi yang asing', body: 'Awalnya aku sering terlambat menangkap maksud rekan-rekan. Sekarang satu kata saja sudah cukup. Coach bisa mengandalkanku.' },
+      { when: 'trait=SENSITIVE', title: 'Terima kasih sudah sabar', body: 'Aku sempat takut tidak cocok di sini. Ternyata aku hanya butuh waktu. Sekarang aku tidur nyenyak dan bermain lebih lepas.' },
+      { when: 'trait=ARROGANT', title: 'Sekarang giliranku', body: 'Kalian belum melihat permainanku yang sebenarnya. Mulai sekarang kalian akan melihatnya.' }
+    ]
+  },
   bench_complaint: {
     sender: 'player',
     lines: [

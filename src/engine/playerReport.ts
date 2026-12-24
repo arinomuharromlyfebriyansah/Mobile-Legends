@@ -3,10 +3,12 @@ import { L } from '../core/i18n';
 import { STATE } from '../core/state';
 import { getEffectiveMetaTier, getHeroByName } from '../data/heroes';
 import { ROLES } from '../data/rosters';
-import { ATTR_BAD, ATTR_GOOD, TRAIT_NOTES } from '../data/text/profile';
+import { ATTR_BAD, ATTR_GOOD, PRESSURE_TEXT, TRAIT_NOTES } from '../data/text/profile';
 import { ageBase, annualGrowth, environmentParts, findMentor, formFactor, gapFactor, getProfessionalism, professionalismHint, trainingShare } from './development';
 import { familiarPts, signaturePts, unfamiliarPts } from './heroDraft';
 import { getInstruction, instructionFit, instructionsFor, userInstructions, type InstructionDef } from './playerInstructions';
+import { DURABILITY, durabilityLevel } from './fitness';
+import { PRESSURE } from './pressure';
 import { futureLevel } from './playerFuture';
 import { ensurePersonality } from './playerChat';
 import { calcRoleOvr } from './ovr';
@@ -179,9 +181,24 @@ function attitudeMood(p: Player): GrowthFactor['mood'] {
 /** Stamina a game costs in a live match of normal length. */
 export const GAME_STAMINA = 11;
 
-/** Games he can play in a row before the risk of burnout begins (stamina 25 or lower). */
+/** Games he can play in a row before the risk of burnout begins. */
 export function gamesBeforeBurnout(p: Player): number {
-  return Math.max(0, Math.floor(((p.stamina ?? 92) - 26) / GAME_STAMINA));
+  return Math.max(0, Math.floor(((p.stamina ?? 92) - DURABILITY[durabilityLevel(p)].limit - 1) / GAME_STAMINA));
+}
+
+export interface PressureUse {
+  behind: number;
+  big: number;
+  /** Teammate who takes half of the weight off him. */
+  leader: string | null;
+}
+
+/** What pressure does to him, in points, with the five he plays with now. */
+export function pressureUse(p: Player, slot: number | null): PressureUse {
+  const e = PRESSURE[ensurePersonality(p)];
+  const leader = slot !== null && slot < 5 ? STATE.roster.slice(0, 5).find((x) => x && x.id !== p.id && ensurePersonality(x) === 'LEADER') : null;
+  const eased = (v: number): number => (v < 0 && leader ? v / 2 : v);
+  return { behind: eased(e.behind), big: eased(e.big), leader: leader && (e.behind < 0 || e.big < 0) ? leader.baseName : null };
 }
 
 export interface Finding {
@@ -218,10 +235,18 @@ export function assess(p: Player, slot: number | null): { good: Finding[]; bad: 
 
   if (own || view.showsPersonality) {
     TRAIT_NOTES[ensurePersonality(p)].forEach((n, i) => add(n.good, 'CLUB', 4 - i, n.id, n.en));
+    const pr = PRESSURE[ensurePersonality(p)];
+    if (pr.behind >= 2) add(true, 'MATCH', 5, ...PRESSURE_TEXT.behindGood);
+    else if (pr.behind <= -2) add(false, 'MATCH', 6, ...PRESSURE_TEXT.behindBad);
+    if (pr.big >= 2) add(true, 'MATCH', 5, ...PRESSURE_TEXT.bigGood);
+    else if (pr.big <= -2) add(false, 'MATCH', 6, ...PRESSURE_TEXT.bigBad);
+    if (durabilityLevel(p) === 'FRAGILE') add(false, 'CLUB', 7, 'Tubuhnya rapuh dan cepat terkena burnout', 'Fragile and quick to burn out');
+    else if (durabilityLevel(p) === 'TOUGH') add(true, 'CLUB', 5, 'Tubuhnya tangguh dan jarang terkena burnout', 'Tough and rarely burns out');
     if ((p.loyalty ?? 6) >= 9) add(true, 'CLUB', 5, 'Loyal, sehingga meminta gaji lebih rendah saat perpanjangan', 'Loyal, so he asks for less when renewing');
     if ((p.ambition ?? 6) >= 9) add(false, 'CLUB', 5, 'Sangat ambisius dan mudah tergoda klub yang lebih kuat', 'Very ambitious and easily tempted by stronger clubs');
   }
   if (own && slot !== null) {
+    if (p.settling) add(false, 'MATCH', 9, 'Masih beradaptasi dengan tim barunya', 'Still settling in at his new club');
     if ((p.burnoutDays ?? 0) > 0) add(false, 'MATCH', 20, `Sedang burnout, pulih dalam ${p.burnoutDays} hari`, `Burnt out, back in ${p.burnoutDays} days`);
     else if ((p.stamina ?? 92) < 55) add(false, 'MATCH', 12, 'Kelelahan dan butuh istirahat', 'Tired and in need of rest');
     if ((p.morale ?? 74) >= 85) add(true, 'MATCH', 7, 'Moralnya sedang sangat tinggi', 'Morale is very high');

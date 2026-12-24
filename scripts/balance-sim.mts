@@ -8,6 +8,7 @@ g.indexedDB = undefined;
 const SRC = new URL("../src", import.meta.url).pathname;
 const { STATE } = await import(SRC + '/core/state.ts');
 const season = await import(SRC + '/engine/season.ts');
+const flow = await import(SRC + '/engine/seasonFlow.ts');
 const { hashSeed } = await import(SRC + '/core/rng.ts');
 const { calcUserTeamStats } = await import(SRC + '/engine/team.ts');
 const clubs = ['BTR','NAVI','TLID','AE','ONIC','EVOS','DEWA','RRQ','GEEK'];
@@ -28,11 +29,12 @@ for (const c of clubs) {
     if (process.env.TRAIN) STATE.trainTemplate = process.env.TRAIN;
     up += calcUserTeamStats().total;
     ap += STATE.teams.filter((t: any) => !t.isUser).reduce((a: number, t: any) => a + t.power, 0) / 8;
-    let guard = 0;
-    while (!STATE.playoffs && guard++ < 200) {
+    while (STATE.offSeason) season.advanceDay(true);
+    let stuck = 0, guard = 0;
+    while (!STATE.playoffs && guard++ < 400) {
       const before = STATE.calDay;
-      season.quickSimRegular();
-      if (STATE.calDay === before) break;
+      if (flow.todayUserMatch()) season.quickSimMatchToday(true); else season.advanceDay(true);
+      if (STATE.calDay === before && ++stuck > 20) break; else if (STATE.calDay !== before) stuck = 0;
     }
     const st = season.getSortedStandings();
     const rank = st.findIndex((t: any) => t.isUser) + 1;

@@ -1,4 +1,5 @@
 import type { AiClubDyn, Player, Role, TacticalStyle, Team, TrainSessionId } from '../types';
+import { settlingLoss } from './settling';
 import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
 import { getClubRosterFromWorld } from '../data/activeDatabase';
@@ -186,6 +187,7 @@ export function calcAiTeamPower(team: Team): AiPowerBreakdown | null {
     // Same off-role penalty & coach perks the user's squad gets in calcUserTeamStats
     if (p && p.role !== role) eff -= p.secondaryRoles?.includes(role) ? 3 : perk === 'FLEX' ? 5 : 10;
     if (p && perk === 'MONEYBALL' && p.rating < 86) eff += 1.3;
+    if (p) eff -= settlingLoss(p);
     roleRatings[role] = +eff.toFixed(1);
     sum += eff;
   });

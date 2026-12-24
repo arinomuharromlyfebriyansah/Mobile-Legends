@@ -13,6 +13,7 @@ import { wantsOut } from './playerFuture';
 import { formatDate } from './seasonCalendar';
 import { applyAttrGrowth } from './ovr';
 import { addMorale } from './team';
+import { burnoutChance, DURABILITY, durabilityLevel } from './fitness';
 import { staffBurnoutRiskMult } from './staff';
 import { sendLetter } from './inboxVoice';
 import { numberWord } from './narrative';
@@ -103,23 +104,25 @@ export function adjustChemistry(delta: number): void {
 }
 
 /**
- * Rule 03 Sec 3: Burnout / Wrist Strain check when entering/finishing match with fatigue >= 75 (stamina <= 25).
+ * Rule 03 Sec 3: Burnout / Wrist Strain check when entering/finishing match at a stamina his body cannot take (engine/fitness.ts).
  */
 export function checkBurnoutAfterMatch(starters: (Player | null)[]): void {
   starters.forEach((p) => {
     if (!p || (p.burnoutDays ?? 0) > 0) return;
     const stam = p.stamina ?? 92;
     const fatigue = 100 - stam;
-    if (fatigue >= 75) {
-      const risk = (stam <= 20 ? 0.65 : 0.38) * staffBurnoutRiskMult();
+    const chance = burnoutChance(p, stam);
+    if (chance > 0) {
+      const risk = chance * staffBurnoutRiskMult();
+      const { days } = DURABILITY[durabilityLevel(p)];
       if (STATE.rng() < risk) {
-        p.burnoutDays = 7;
+        p.burnoutDays = days;
         p.morale = addMorale(p.morale ?? 74, -8);
         STATE.logs.unshift({
           type: 'loss',
           text: L(
-            `🏥 BURNOUT ALERT: ${p.baseName} mengalami Wrist Strain / kelelahan berat (7 hari, -6.5 OVR)! Beri sesi Rest atau rotasi cadangan.`,
-            `🏥 BURNOUT ALERT: ${p.baseName} suffered Wrist Strain / Burnout (7 days, -6.5 OVR)! Schedule Rest or rotate a sub.`
+            `🏥 BURNOUT ALERT: ${p.baseName} mengalami Wrist Strain / kelelahan berat (${days} hari, -6.5 OVR)! Beri sesi Rest atau rotasi cadangan.`,
+            `🏥 BURNOUT ALERT: ${p.baseName} suffered Wrist Strain / Burnout (${days} days, -6.5 OVR)! Schedule Rest or rotate a sub.`
           )
         });
         sendLetter('burnout', {
@@ -128,12 +131,13 @@ export function checkBurnoutAfterMatch(starters: (Player | null)[]): void {
           key: p.id,
           facts: {
             othersTired: starters.filter((x) => x && x !== p && (x.stamina ?? 92) < 40).length,
-            mainstay: p.rating >= 84
+            mainstay: p.rating >= 84,
+            fragile: durabilityLevel(p) === 'FRAGILE'
           },
           slots: { pemain: p.baseName },
-          chips: [`${p.role}`, `Stamina ${stam}%`, 'Performa turun 7 hari', 'Bantu dengan Rest & Recovery'],
+          chips: [`${p.role}`, `Stamina ${stam}%`, `Performa turun ${days} hari`, 'Bantu dengan Rest & Recovery'],
           titleEn: `Medical: ${p.baseName} Suffered Burnout / Wrist Strain`,
-          bodyEn: `${p.baseName} (${p.role}) played under extreme fatigue (Stamina ${stam}% / Fatigue ${fatigue}%). Performance drops for the next 7 days. Schedule Rest & Recovery or rotate in a bench player!`
+          bodyEn: `${p.baseName} (${p.role}) played under extreme fatigue (Stamina ${stam}% / Fatigue ${fatigue}%). Performance drops for the next ${days} days. Schedule Rest & Recovery or rotate in a bench player!`
         });
       }
     }

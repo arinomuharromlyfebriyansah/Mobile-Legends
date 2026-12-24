@@ -4,7 +4,9 @@ import { STATE } from '../core/state';
 import { PERSONALITY_INFO } from '../data/chatLines';
 import { ROLES } from '../data/rosters';
 import { INDIV_FOCUSES } from '../data/tactics';
-import { ATTR_EFFECT, FOCUS_EFFECT, TRAIT_NOTES } from '../data/text/profile';
+import { DURABILITY, durabilityLevel } from '../engine/fitness';
+import { mustSettle, settlingLoss, settlingPlan } from '../engine/settling';
+import { ATTR_EFFECT, BODY_TEXT, FOCUS_EFFECT, TRAIT_NOTES } from '../data/text/profile';
 import { calcMarketValueJt, fmtJt, renewalAskJt } from '../engine/financeEngine';
 import { ATTR_META, calcRoleOvr, natFlag, ROLE_WEIGHTS } from '../engine/ovr';
 import { ensurePersonality, getRapport } from '../engine/playerChat';
@@ -18,6 +20,7 @@ import {
   instructionUse,
   knownAttrs,
   laneComparison,
+  pressureUse,
   strengthToday,
   type Finding,
   type GrowthFactor,
@@ -128,6 +131,7 @@ function header(s: Seen): string {
           <p class="pf-tags">
             ${s.persona ? `<span class="tag purple">${L(PERSONALITY_INFO[ensurePersonality(p)].id, PERSONALITY_INFO[ensurePersonality(p)].en)}</span>` : ''}
             ${looksLikeWonderkid(p) ? '<span class="tag gold">Wonderkid</span>' : ''}
+            ${p.settling && own ? `<span class="tag gold">${L('Adaptasi', 'Settling in')}</span>` : ''}
             ${(p.burnoutDays ?? 0) > 0 && own ? '<span class="tag red">Burnout</span>' : ''}
             ${listedTag(p)} ${own ? futureTag(p) : ''}
             <span class="pf-trait">${stripEmoji(own ? p.trait : visibleTrait(p))}</span>
@@ -245,6 +249,7 @@ const PART_NAMES: Record<StrengthToday['parts'][number]['id'], [string, string]>
   STAMINA: ['Stamina', 'Stamina'],
   MORALE: ['Morale', 'Morale'],
   SHARPNESS: ['Ketajaman', 'Sharpness'],
+  SETTLING: ['Adaptasi', 'Settling in'],
   BURNOUT: ['Burnout', 'Burnout'],
   OFF_ROLE: ['Di luar posisinya', 'Out of position'],
   COACH: ['Keahlian pelatih', "Coach's speciality"]
@@ -258,6 +263,7 @@ function strengthTable(s: Seen): string {
     MORALE: moraleBadge(p.morale ?? 74).txt,
     SHARPNESS: `${p.sharpness ?? 62}%`,
     BURNOUT: L(`${p.burnoutDays} hari lagi`, `${p.burnoutDays} days left`),
+    SETTLING: p.settling ? L(`sekitar ${p.settling.left} hari`, `about ${p.settling.left} days`) : '',
     OFF_ROLE: slot !== null ? ROLES[slot] : ''
   };
   const shown = st.parts.filter((x) => x.id === 'BASE' || x.id === 'STAMINA' || x.id === 'MORALE' || x.id === 'SHARPNESS' || Math.abs(x.value) >= 0.05);
@@ -318,6 +324,20 @@ function rangeChart(level: number, sd: number): string {
     </svg>`;
 }
 
+function pressureBlock(s: Seen): string {
+  if (!s.persona) return `<p class="pf-note">${L('Belum diketahui. Pengetahuan scout perlu mencapai 60%.', 'Not known yet. Scout knowledge must reach 60%.')}</p>`;
+  const u = pressureUse(s.p, s.slot);
+  const pts = (v: number): string => `<span class="num ${tone(v)}">${signed(v)}</span>`;
+  return `
+    <p class="pf-note">${L('Bergantung pada kepribadiannya. Angkanya ditambahkan ke kekuatannya selama situasi itu berlangsung.', 'Depends on his personality. Added to his strength while the situation lasts.')}</p>
+    <div class="kv-list">
+      ${row(L('Saat tim tertinggal', 'When the team is behind'), pts(u.behind))}
+      ${row(L('Playoff, turnamen internasional, dan game penentu', 'Playoffs, international events and deciders'), pts(u.big))}
+    </div>
+    ${u.leader ? `<p class="pf-note pf-focus-note">${L(`${u.leader} menenangkannya, sehingga penurunannya tinggal separuh.`, `${u.leader} steadies him, so he loses only half as much.`)}</p>` : ''}
+    ${ensurePersonality(s.p) === 'LEADER' ? `<p class="pf-note pf-focus-note">${L('Selama dia bermain, penurunan rekan-rekannya tinggal separuh.', 'While he plays, his teammates lose only half as much.')}</p>` : ''}`;
+}
+
 function matchTab(s: Seen): string {
   const { p, slot, own } = s;
   const attrs = knownAttrs(p);
@@ -339,7 +359,7 @@ function matchTab(s: Seen): string {
       ${section(L('Fase terkuat', 'Strongest phase'), phaseChart(shape), '', L(`Paling berpengaruh di ${best[1].toLowerCase()} game. Angkanya dibandingkan dengan OVR-nya sendiri.`, `Most influential in the ${best[2].toLowerCase()} game. Compared with his own OVR.`))}
       ${section(
         L('Kestabilan', 'Steadiness'),
-        `${rangeChart(level, sd)}<div class="kv-list">${row(L('Dari game ke game', 'Game to game'), steady)}${row(L('Tekanan', 'Pressure'), clutchWord)}</div>`,
+        `${rangeChart(level, sd)}<div class="kv-list">${row(L('Dari game ke game', 'Game to game'), steady)}${row(L('Clutch', 'Clutch'), clutchWord)}</div>`,
         '',
         L('Dua dari tiga game, permainannya berada dalam rentang ini.', 'Two games out of three, his level falls in this range.')
       )}
@@ -353,6 +373,7 @@ function matchTab(s: Seen): string {
         L(`Dibandingkan ${p.role} dengan atribut 80.`, `Against a ${p.role} rated 80 in the attributes that matter.`)
       )}
     </div>
+    ${section(L('Di bawah tekanan', 'Under pressure'), pressureBlock(s))}
     ${section(
       L('Hero saat draft', 'Heroes in the draft'),
       `${
@@ -439,8 +460,38 @@ function fitnessBlock(p: Player): string {
     ${statBar(stam, 'auto', `Stamina ${stam}%`)}
     <div class="kv-list pf-under-bar">
       ${row('Stamina', `<span class="num">${stam}%</span>`)}
+      ${row(L('Ketahanan tubuh', 'Durability'), `<span class="${{ FRAGILE: 'txt-warn', NORMAL: '', TOUGH: 'txt-win' }[durabilityLevel(p)]}">${L(...BODY_TEXT[durabilityLevel(p)])}</span>`)}
+      ${row(L('Burnout mengancam', 'Burnout possible'), L(`pada stamina <span class="num">${DURABILITY[durabilityLevel(p)].limit}%</span> ke bawah`, `at <span class="num">${DURABILITY[durabilityLevel(p)].limit}%</span> stamina or lower`))}
       ${(p.burnoutDays ?? 0) > 0 ? row('Burnout', `<span class="txt-loss num">${L(`${p.burnoutDays} hari lagi`, `${p.burnoutDays} days left`)}</span>`) : row(L('Aman dimainkan', 'Safe to play'), n > 0 ? `<span class="num">${n}</span> ${L('game lagi tanpa istirahat', 'more games without rest')}` : `<span class="txt-loss">${L('Istirahatkan dulu', 'Rest him first')}</span>`)}
     </div>`;
+}
+
+/** Ours: how far along he is. Others: how long he would need with us. */
+function settlingBlock(p: Player, own: boolean): string {
+  if (own) {
+    const st = p.settling;
+    if (!st) return '';
+    const done = Math.round((1 - st.left / st.total) * 100);
+    return section(
+      L('Adaptasi', 'Settling in'),
+      `${statBar(done, 'auto', `${L('Adaptasi', 'Settling in')} ${done}%`)}
+      <div class="kv-list pf-under-bar">
+        ${row(L('Sisa waktu', 'Time left'), L(`sekitar <span class="num">${st.left}</span> hari`, `about <span class="num">${st.left}</span> days`))}
+        ${row(L('Kekuatan saat ini', 'Strength now'), `<span class="num txt-loss">${signed(-settlingLoss(p))}</span>`)}
+      </div>
+      <p class="pf-note pf-focus-note">${L('Bermain dan sesi kebersamaan tim mempercepatnya. Waktu tidak berjalan selama bursa transfer dan libur.', 'Games and team bonding speed it up. The clock stands still during the transfer window and the holidays.')}</p>`
+    );
+  }
+  if (!mustSettle(p, STATE.config.franchiseId)) return '';
+  const plan = settlingPlan(p, STATE.config.franchiseId);
+  return section(
+    L('Bila bergabung denganmu', 'If he joins you'),
+    `<div class="kv-list">
+      ${row(L('Lama adaptasi', 'Time to settle'), L(`sekitar <span class="num">${plan.days}</span> hari`, `about <span class="num">${plan.days}</span> days`))}
+      ${row(L('Kekuatan di awal', 'Strength at first'), `<span class="num txt-loss">${signed(-plan.points)}</span>`)}
+    </div>
+    ${plan.countryman ? `<p class="pf-note pf-focus-note">${L(`${plan.countryman} berasal dari negara yang sama dan akan membantunya.`, `${plan.countryman} comes from the same country and will help him.`)}</p>` : plan.abroad ? `<p class="pf-note pf-focus-note">${L('Dia belum pernah bermain di Indonesia, jadi butuh waktu lebih lama.', 'He has never played in Indonesia, so it takes longer.')}</p>` : ''}`
+  );
 }
 
 const tenth = (v: number | undefined, good: boolean): string => {
@@ -464,12 +515,14 @@ function clubTab(s: Seen): string {
          ${own ? row(L('Hubungan denganmu', 'Relationship with you'), `<span class="${rapport >= 65 ? 'txt-win' : rapport < 40 ? 'txt-loss' : ''}">${rapport >= 80 ? L('Sangat dekat', 'Very close') : rapport >= 65 ? L('Baik', 'Good') : rapport >= 40 ? L('Biasa', 'Neutral') : L('Renggang', 'Strained')} <span class="num">(${Math.round(rapport)})</span></span>`) : ''}
        </div>`
     : scoutFirst;
-  if (!own) return section(L('Kepribadian', 'Personality'), personality) + section(L('Perkembangan', 'Development'), `<p class="pf-note">${L('Perkembangannya bergantung pada klub yang memilikinya. Perkiraan muncul setelah dia bergabung.', 'His growth depends on the club that owns him. A forecast appears once he joins.')}</p>`);
+  const body = row(L('Ketahanan tubuh', 'Durability'), L(...BODY_TEXT[durabilityLevel(p)]));
+  if (!own) return section(L('Kepribadian', 'Personality'), personality) + (s.persona && STATE.config.gameType === 'CAREER_S18' ? section(L('Kebugaran', 'Fitness'), `<div class="kv-list">${body}</div>`) + settlingBlock(p, false) : '') + section(L('Perkembangan', 'Development'), `<p class="pf-note">${L('Perkembangannya bergantung pada klub yang memilikinya. Perkiraan muncul setelah dia bergabung.', 'His growth depends on the club that owns him. A forecast appears once he joins.')}</p>`);
   return `
     <div class="pf-grid">
       ${section(L('Perkembangan', 'Development'), growthBlock(p))}
       <div>
         ${section(L('Kepribadian', 'Personality'), personality)}
+        ${slot !== null ? settlingBlock(p, true) : ''}
         ${slot !== null ? section(L('Kebugaran', 'Fitness'), fitnessBlock(p)) : ''}
       </div>
     </div>

@@ -1,4 +1,5 @@
 import type { Player, Role, TacticalStyle, Team } from '../types';
+import { GAME_DAYS, speedUpSettling } from './settling';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
@@ -314,6 +315,7 @@ export function recordAiPlayerGame(p: Player | null | undefined, rating: number 
   if (p.formHistory.length > 5) p.formHistory.shift();
   p.seasonRatings.push(rating);
   p.gamesPlayed = (p.gamesPlayed ?? 0) + 1;
+  speedUpSettling(p, GAME_DAYS);
 }
 
 // ---------------------------------------------------------------------------

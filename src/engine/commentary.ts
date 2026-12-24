@@ -11,7 +11,7 @@ import { fillSlots, lines, matchScore, missingSlots, pickText, type Choice, type
  * who died, what fell. Numbers are chips next to the sentence.
  */
 const FEED_MAX = 75;
-const LEAD = 3000;
+export const LEAD = 3000;
 const BIG_LEAD = 7000;
 const BASE_LOW = 45;
 

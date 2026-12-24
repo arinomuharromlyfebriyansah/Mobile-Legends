@@ -22,6 +22,8 @@ import { ROLES } from '../data/rosters';
 import { GAMEPLAN_OPTS } from '../data/tactics';
 import { getAiSideMods } from './aiClubs';
 import { aiMatchStance, recordAiPlayerGame } from './aiWorld';
+import { isBigGame, pressurePower } from './pressure';
+import { settlingLoss } from './settling';
 import { attributeEdge, buildTeamPerfProfile, getMatchStarters, quickSimGameRating } from './playerPerformance';
 import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio } from './ovr';
 import { exPlayerEdge, exPlayersOf } from './exPlayers';
@@ -102,7 +104,7 @@ export function initPlayerDyn(p: Player | null): Player | null {
   return p;
 }
 
-export type RatingPartId = 'BASE' | 'TRAINING' | 'STAMINA' | 'MORALE' | 'SHARPNESS' | 'BURNOUT';
+export type RatingPartId = 'BASE' | 'TRAINING' | 'STAMINA' | 'MORALE' | 'SHARPNESS' | 'SETTLING' | 'BURNOUT';
 
 /** Everything that makes up a player's strength today. The profile shows these same parts. */
 export function ratingParts(p: Player): { id: RatingPartId; value: number }[] {
@@ -119,6 +121,7 @@ export function ratingParts(p: Player): { id: RatingPartId; value: number }[] {
     { id: 'STAMINA', value: stam },
     { id: 'MORALE', value: moraleMod(base, p.morale ?? 74) },
     { id: 'SHARPNESS', value: sharpnessMod(p.sharpness ?? 62) },
+    { id: 'SETTLING', value: -settlingLoss(p) },
     // Active Burnout / Wrist Strain penalty
     { id: 'BURNOUT', value: (p.burnoutDays ?? 0) > 0 ? -6.5 : 0 }
   ];
@@ -444,7 +447,9 @@ export function simulateSeries(
     // Individual attributes: this game's form (consistency), phase shape & clutch in deciders
     const perfA = buildTeamPerfProfile(startersA, rng);
     const perfB = buildTeamPerfProfile(startersB, rng);
-    const attrEdge = attributeEdge(perfA, perfB, 'all', isDecider);
+    // Personality under pressure: a game down, or a match that decides something
+    const big = isBigGame(context, bestOf > 1 && isDecider);
+    const attrEdge = attributeEdge(perfA, perfB, 'all', isDecider) + pressurePower(perfA, { behind: scoreA < scoreB, big }) - pressurePower(perfB, { behind: scoreB < scoreA, big });
     const diff = powA - powB + attrEdge + instrDiff;
     const probA = gameWinProb(diff);
     const aWins = rng() < probA;

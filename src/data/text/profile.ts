@@ -1,3 +1,4 @@
+import type { DurabilityLevel } from '../../engine/fitness';
 import type { AttrKey, IndivFocusId, PersonalityTrait } from '../../types';
 
 /** Player profile wording. Every line describes a rule the engine really applies; change both together. */
@@ -77,6 +78,20 @@ export const TRAIT_NOTES: Record<PersonalityTrait, { good: boolean; id: string; 
     { good: false, id: 'Kritik di media menurunkan moralnya dua kali lipat', en: 'Criticism in the media hurts his morale twice as much' },
     { good: false, id: 'Obrolan yang berakhir buruk bisa membuatnya minta dijual', en: 'A talk that goes badly can make him ask to leave' }
   ]
+};
+
+/** Personality under pressure, for the assistant's verdict (values in engine/pressure.ts). */
+export const PRESSURE_TEXT = {
+  behindGood: ['Bangkit saat tim tertinggal', 'Rises when the team is behind'] as Pair,
+  behindBad: ['Permainannya menurun saat tim tertinggal', 'Drops when the team is behind'] as Pair,
+  bigGood: ['Tampil lebih baik di playoff dan game penentu', 'Better in playoffs and deciding games'] as Pair,
+  bigBad: ['Tertekan di playoff dan game penentu', 'Struggles in playoffs and deciding games'] as Pair
+};
+
+export const BODY_TEXT: Record<DurabilityLevel, Pair> = {
+  FRAGILE: ['Rapuh', 'Fragile'],
+  NORMAL: ['Normal', 'Normal'],
+  TOUGH: ['Tangguh', 'Tough']
 };
 
 /** What each individual training focus changes. */

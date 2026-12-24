@@ -1,4 +1,5 @@
 import type { DealContract, DealLoan, DealTerms, Player, RivalBidOffer, SquadRoleType, TransferDeal } from '../types';
+import { noticeMove } from './settling';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
@@ -613,6 +614,7 @@ function joinClub(p: Player): void {
   p.benchedStreak = 0;
   p.grudge = undefined;
   p.movedFor = STATE.offSeason?.toSeason;
+  noticeMove(p);
   forgetFuture(p);
 }
 

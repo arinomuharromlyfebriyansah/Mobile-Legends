@@ -101,6 +101,7 @@ import { onSeasonEnd, resetFutures, tickFutures } from './playerFuture';
 import { tickSquadQuestions } from './squadQuestions';
 import { settleDelegated } from './assistantDesk';
 import { fillSquad, squadShort, todayTasks } from './todayTasks';
+import { GAME_DAYS, settleEverybody, speedUpSettling } from './settling';
 import { clearTransferList } from './transferList';
 import { settleAddOns, processPayments } from './payments';
 import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
@@ -162,6 +163,7 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   resetNarrative();
   STATE.chatSelectedId = null;
   STATE.roster = roster.map((p) => initPlayerDyn(p));
+  settleEverybody();
   // Real S18 coach assignments, then the user replaces this club's coach -> domino chain.
   resetCoachCarousel();
   syncUserCoach();
@@ -757,6 +759,7 @@ function applyQuickSimLoad(gCount: number, userWon: boolean): void {
       p.sharpness = addSharpness(p.sharpness ?? 62, gCount * 3);
       p.morale = addMorale(p.morale ?? 74, userWon ? MORALE_WIN : MORALE_LOSS);
       p.gamesPlayed = (p.gamesPlayed ?? 0) + gCount;
+      speedUpSettling(p, gCount * GAME_DAYS);
       p.fatigue = 100 - p.stamina;
     } else {
       p.stamina = clamp((p.stamina ?? 92) + 8, 25, 100);

@@ -1,3 +1,4 @@
+import { BONDING_DAYS, speedUpSettling, tickSettling } from './settling';
 import { unrestMoraleShift } from './playerFuture';
 import { trainingNote } from './trainingNotes';
 import { developmentShare, formatDate, getSeasonCalendar } from './seasonCalendar';
@@ -145,6 +146,7 @@ export function applyTrainingSlot(sessId: TrainSessionId, isSubOnly = false): vo
     p.sharpness = addSharpness(p.sharpness ?? 62, dSharp);
     p.morale = addMorale(p.morale ?? 74, dMor * TRAINING_MORALE_SCALE);
     if (dOvr > 0) p.trainBonus = +clamp((p.trainBonus ?? 0) + dOvr, 0, 2.5).toFixed(2);
+    if (sessId === 'TEAMBOND') speedUpSettling(p, BONDING_DAYS);
     if (sessId === 'HEROPOOL' && growing) tryHeroPoolExpansion(p, STATE.currentPatch);
   });
   // Attribute development: each session spends a slice of every player's yearly budget
@@ -186,6 +188,7 @@ export function overnightRecovery(): void {
   // Monthly coaching-staff development report (regular season)
   if (STATE.screen === 'SEASON' && [27, 55, getSeasonCalendar(STATE.seasonNum || 18).regularEnd].includes(STATE.calDay)) postDevelopmentReport();
   tickDailyBurnoutRecovery(0);
+  tickSettling();
 }
 
 export function executeDayTraining(d: number, morningOnly = false): [TrainSessionId, TrainSessionId] {

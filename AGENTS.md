@@ -217,3 +217,9 @@ src/
 - **Scouting still counts**: players of other clubs are read through `knownAttrs` / `scoutView`. Condition, growth and professionalism of others are never shown; personality from 60% knowledge.
 - `ambition` and `loyalty` run from 4 to 10. Do not compare them with values on a 0 to 100 scale.
 - **Check**: `npx tsx scripts/profile-check.mts` must print PASS.
+
+## 26. Pressure, Durability, Settling In (added Dec 2026, owner request)
+- **Pressure** (`engine/pressure.ts`): personality adds or takes points when a side is behind (a game down, or 3000 gold) and in big games (playoffs, international, deciders). Each column of `PRESSURE` must add up to zero. A LEADER among the five halves the losses of the others. Same rules in the live engine and quick sim, for both sides; it counts toward the FORM factor and `tellPressure` names the player in the commentary once per game and side.
+- **Durability** (`engine/fitness.ts`): fixed 1 to 20 per player, three levels. Decides from what stamina burnout is possible, its chance and length. Always ask `burnoutChance`, never compare stamina with 25.
+- **Settling in** (`engine/settling.ts`): anyone new at an MPL club starts 2.5 points down for about 6 weeks of training, imports new to Indonesia 4.5 points for about 10, scaled by character and a countryman. `noticeMove` notices every change of club by comparing `clubId` with `settledAt`, so transfer code need not do anything. The clock stops during the window and the holiday, so newcomers still feel it in the opening weeks. Academy promotions and returns to a known club are free. AI clubs pay the same price in `calcAiTeamPower`.
+- **Check**: `npx tsx scripts/character-check.mts` must print PASS.
