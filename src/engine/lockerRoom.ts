@@ -17,6 +17,7 @@ import { burnoutChance, DURABILITY, durabilityLevel } from './fitness';
 import { staffBurnoutRiskMult } from './staff';
 import { sendLetter } from './inboxVoice';
 import { numberWord } from './narrative';
+import { answerComplaints } from './complaints';
 import { ensurePersonality } from './playerChat';
 
 let msgSeq = 1;
@@ -129,6 +130,7 @@ export function checkBurnoutAfterMatch(starters: (Player | null)[]): void {
           category: 'BURNOUT',
           urgent: true,
           key: p.id,
+          complaint: 'BODY',
           facts: {
             othersTired: starters.filter((x) => x && x !== p && (x.stamina ?? 92) < 40).length,
             mainstay: p.rating >= 84,
@@ -201,6 +203,7 @@ export function evaluatePlayingTimePromises(): void {
           urgent: true,
           key: p.id,
           futurePlayerId: p.id,
+          complaint: 'BENCH',
           facts: { trait: ensurePersonality(p) },
           slots: { pemain: p.baseName, beruntun: numberWord(p.benchedStreak) },
           chips: [`${p.role}, OVR ${p.rating}`, `Dicadangkan ${p.benchedStreak} seri`, 'Morale −14', 'Minta dimainkan atau dijual'],
@@ -215,6 +218,7 @@ export function evaluatePlayingTimePromises(): void {
 export function resolvePlayerComplaint(rosterIdx: number): void {
   const p = STATE.roster[rosterIdx];
   if (!p || !p.unhappy || wantsOut(p)) return;
+  answerComplaints(p.id);
   p.unhappy = false;
   p.unhappyReason = undefined;
   p.benchedStreak = 0;

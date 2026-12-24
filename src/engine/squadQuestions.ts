@@ -55,6 +55,7 @@ export function teammateSold(sold: Player, clubName: string, willing: boolean): 
     urgent: true,
     key: asker.id,
     squadQuestionId: q.id,
+    complaint: 'SQUAD',
     facts: { trait: ensurePersonality(asker), second: again, forced: !willing },
     slots: { pemain: asker.baseName, rekan: sold.baseName, klub: clubName },
     titleEn: `${asker.baseName} Asks Why ${sold.baseName} Left`,

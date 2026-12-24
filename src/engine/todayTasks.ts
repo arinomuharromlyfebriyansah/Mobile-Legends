@@ -3,6 +3,7 @@ import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
 import { isDelegated } from './assistantDesk';
+import { ignoreComplaint, openComplaints } from './complaints';
 import { expiredPlayers } from './contracts';
 import { activeDeals, endTalks, getDeal, needsAnswer } from './deals';
 import { fmtJt } from './financeEngine';
@@ -10,7 +11,7 @@ import { skipPressConference } from './media';
 import { markInboxRead } from './lockerRoom';
 import { validateRosterAddImportQuota } from './ovr';
 import { today } from './payments';
-import { promises, promiseTitle } from './playerFuture';
+import { causeText, futureLevel, levelLabel, promises, promiseTitle } from './playerFuture';
 import { promoteFromAcademy, signWorldPlayer } from './season';
 import { registrationOpen } from './seasonFlow';
 import { isOpenQuestion, questions } from './squadQuestions';
@@ -18,12 +19,12 @@ import { returnLoanPlayer } from './transferEngine';
 
 /**
  * What holds the "Lanjut" button today. Only things whose last day is today, a race that has just
- * begun, the press after a match or before a big one, and rare warnings. Everything else is a mark in the inbox. Rule: every task can be
+ * begun, the press after a match or before a big one, complaints of our players, and rare warnings. Everything else is a mark in the inbox. Rule: every task can be
  * passed with a clear choice; the one that cannot (fewer than five players) has a way out that
  * always works (fillSquad).
  */
 
-export type TaskKind = 'SHORT_SQUAD' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'NOTICE';
+export type TaskKind = 'SHORT_SQUAD' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'COMPLAINT' | 'NOTICE';
 
 export interface TodayTask {
   id: string;
@@ -110,6 +111,7 @@ function delegated(t: TodayTask): boolean {
     PROMISE: 'CONTRACTS',
     SQUAD: 'SQUAD',
     PRESS: 'PRESS',
+    COMPLAINT: 'COMPLAINTS',
     CUP: 'CUP'
   };
   return t.kind !== 'NOTICE' && isDelegated(area[t.kind]);
@@ -176,6 +178,18 @@ export function todayTasks(): TodayTask[] {
     });
   });
 
+  // A teammate's question is put on the day it comes and once more on its last day
+  const asked = (id: string): boolean => (STATE.inbox ?? []).some((m) => m.squadQuestionId === id && m.complaint && !m.complaint.done);
+  questions().filter((q) => isOpenQuestion(q) && q.dueOn > today() && asked(q.id)).forEach((q) =>
+    out.push({
+      id: `ask:${q.id}`,
+      kind: 'SQUAD',
+      title: L(`${q.askerName} menanyakan kepergian ${q.soldName}`, `${q.askerName} asks about ${q.soldName}'s sale`),
+      detail: L(`Kamu punya ${q.dueOn - today()} hari untuk menjawab.`, `You have ${q.dueOn - today()} days to answer.`),
+      msgId: letterOf((m) => m.squadQuestionId === q.id),
+      pass: L('Nanti saja', 'Later')
+    })
+  );
   questions().filter((q) => isOpenQuestion(q) && q.dueOn === today()).forEach((q) =>
     out.push({
       id: `squad:${q.id}`,
@@ -197,6 +211,31 @@ export function todayTasks(): TodayTask[] {
       pass: L('Simulasikan', 'Simulate')
     });
   }
+
+  openComplaints().forEach((c) => {
+    const morale = Math.round(c.p.morale ?? 74);
+    const about: Record<typeof c.kind, [string, string]> = {
+      FUTURE: [`${c.p.baseName} ${futureLevel(c.p) === 'WANTS_OUT' ? 'meminta pindah' : futureLevel(c.p) === 'UPSET' ? 'kecewa' : 'gelisah'}`, `${c.p.baseName}: ${levelLabel(futureLevel(c.p)).toLowerCase()}`],
+      BENCH: [`${c.p.baseName} mengeluhkan menit bermainnya`, `${c.p.baseName} complains about his minutes`],
+      CLASH: [`${c.p.baseName} tersinggung setelah berbicara denganmu`, `${c.p.baseName} is upset after your talk`],
+      PROMISE: [`${c.p.baseName} menagih janjimu`, `${c.p.baseName} reminds you of your promise`],
+      BODY: [`${c.p.baseName} burnout`, `${c.p.baseName} is burnt out`],
+      SQUAD: ['', '']
+    };
+    out.push({
+      id: `complaint:${c.msg.id}`,
+      kind: 'COMPLAINT',
+      title: L(...about[c.kind]),
+      detail:
+        c.kind === 'BODY'
+          ? L(`Kekuatannya turun selama ${c.p.burnoutDays} hari, dan dia masih di susunan utama.`, `Weaker for ${c.p.burnoutDays} days, and still in the first five.`)
+          : L(`${c.kind === 'FUTURE' ? `${causeText(c.p)}. ` : ''}Morale ${morale}. Bila dibiarkan, hubungannya denganmu ikut turun.`, `${c.kind === 'FUTURE' ? `${causeText(c.p)}. ` : ''}Morale ${morale}. Left alone, his relationship with you suffers.`),
+      msgId: c.msg.id,
+      slot: c.slot,
+      playerId: c.p.id,
+      pass: c.kind === 'BODY' ? L('Tetap mainkan', 'Play him anyway') : L('Biarkan', 'Leave it')
+    });
+  });
 
   const conf = STATE.media?.press;
   if (conf && !conf.done && !os) {
@@ -225,7 +264,13 @@ export function passTask(id: string): void {
     const d = getDeal(id.slice('deal:'.length));
     if (d) endTalks(d.id);
   } else if (t.kind === 'LOAN') returnLoanPlayer(t.playerId!);
-  else if (t.kind === 'PRESS') skipPressConference();
+  else if (t.kind === 'COMPLAINT') {
+    const c = openComplaints().find((x) => x.msg.id === t.msgId);
+    if (c) ignoreComplaint(c);
+  } else if (id.startsWith('ask:')) {
+    const m = STATE.inbox.find((x) => x.id === t.msgId);
+    if (m?.complaint) m.complaint.done = true;
+  } else if (t.kind === 'PRESS') skipPressConference();
   else if (t.kind === 'NOTICE') markInboxRead(t.msgId!);
   // The rest runs out by itself on the next day
   else setPassed(id);

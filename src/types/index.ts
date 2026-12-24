@@ -597,7 +597,7 @@ export interface TransferRumour {
 }
 
 /** Matters that can be handed to the assistant (engine/assistantDesk.ts). */
-export type TaskArea = 'BIDS' | 'TALKS' | 'CONTRACTS' | 'LOANS' | 'SQUAD' | 'PRESS' | 'CUP' | 'SHORT_SQUAD';
+export type TaskArea = 'BIDS' | 'TALKS' | 'CONTRACTS' | 'LOANS' | 'SQUAD' | 'PRESS' | 'COMPLAINTS' | 'CUP' | 'SHORT_SQUAD';
 
 export type SquadAnswer = 'REINVEST' | 'HIS_WISH' | 'REPLACEMENT' | 'OWN_IT' | 'END_TALK';
 
@@ -794,7 +794,12 @@ export interface InboxMessage {
   contractIds?: string[];
   /** A rare warning that holds the day until it is read (engine/todayTasks.ts). */
   stop?: boolean;
+  /** A complaint that waits for the coach (engine/complaints.ts). */
+  complaint?: { playerId: string; kind: ComplaintKind; on: number; done?: boolean };
 }
+
+/** About his future, his minutes, a row with the coach, a promise, or his body. */
+export type ComplaintKind = 'FUTURE' | 'BENCH' | 'CLASH' | 'PROMISE' | 'BODY' | 'SQUAD';
 
 export interface MdlTeamStanding {
   id: string;

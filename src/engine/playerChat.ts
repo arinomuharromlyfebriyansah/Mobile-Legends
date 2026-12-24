@@ -13,6 +13,7 @@ import type {
   PersonalityTrait,
   Player
 } from '../types';
+import { answerComplaints } from './complaints';
 import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp } from '../core/rng';
@@ -233,6 +234,7 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
   const p = STATE.roster[rosterIdx];
   if (!p || !canChatToday(p)) return null;
   const trait = ensurePersonality(p);
+  answerComplaints(p.id);
   const mgr = STATE.managerProfile;
   const attrs = mgr?.attrs ?? { tactical: 10, motivation: 10, manManagement: 10, youth: 10, discipline: 10 };
 
@@ -326,6 +328,7 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
       key: p.id,
       slots: { pemain: p.baseName },
       futurePlayerId: p.id,
+      complaint: 'CLASH',
       chips: ['Meminta dijual', `Hubungan ${p.rapport ?? 50}`],
       titleEn: `Locker Room Clash: ${p.baseName} Requests a Transfer`,
       bodyEn: `Your last talk with ${p.baseName} went badly. He asks to be sold; the decision is yours. Try to repair it with a calm talk about his role & minutes.`

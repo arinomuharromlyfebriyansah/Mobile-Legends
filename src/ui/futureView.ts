@@ -65,7 +65,16 @@ export function renderFutureLetter(playerId: string): string {
   if (!p) return `<p class="deal-status">${L('Pemain ini sudah tidak ada di skuadmu.', 'He is no longer in your squad.')}</p>`;
   // Whether he is sold is our decision, so the choice belongs under his complaint
   const listing = p.unhappy || futureLevel(p) !== 'CALM' ? `<div class="future-actions">${listButton(p)}</div>` : '';
-  return `<section class="deal-card">${futureStatus(p)}${listing}</section>`;
+  // Minutes or a row: a word in private settles it, or a longer chat
+  const slot = STATE.roster.indexOf(p);
+  const minutes =
+    p.unhappy && futureLevel(p) !== 'WANTS_OUT'
+      ? `<div class="future-actions">
+          <button type="button" class="btn-primary" data-action="squad-talk" data-slot="${slot}">${slot >= 5 ? L('Janjikan menit bermain', 'Promise him minutes') : L('Selesaikan berdua', 'Settle it in private')}</button>
+          <button type="button" class="btn-sm" data-action="chat-open-player" data-player-id="${p.id}">${icon('message', 13)} ${L('Ajak bicara', 'Talk to him')}</button>
+        </div>`
+      : '';
+  return `<section class="deal-card">${futureStatus(p)}${minutes}${listing}</section>`;
 }
 
 /** What answering a bid would mean for him. */

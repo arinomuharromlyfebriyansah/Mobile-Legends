@@ -34,6 +34,18 @@ STATE.media.press.questions.forEach((q: any) => Me.answerPress(q.id, q.answers[0
 day = toMatch(); S.quickSimMatchToday(false); const rel = STATE.media.mediaRel; T.passTask(T.todayTasks().find((t: any) => t.kind === 'PRESS').id); ok(STATE.media.press.done && STATE.media.mediaRel < rel, 'the assistant goes, at a price');
 day = toMatch(); Desk.setDelegated('PRESS', true); S.quickSimMatchToday(false); ok(!kinds().includes('PRESS'), 'handed over: no hold'); Desk.setDelegated('PRESS', false);
 
+// --- Complaints of our players hold the day until they are dealt with
+const Lk = await at('/engine/lockerRoom.ts'); const Ch = await at('/engine/playerChat.ts'); const Cp = await at('/engine/complaints.ts');
+const calmDay = (): any => { S.startCareerS18('ONIC'); while (STATE.offSeason) S.advanceDay(true); T.todayTasks().forEach((t: any) => T.passTask(t.id)); STATE.inbox = []; STATE.preSeasonCup.status = 'COMPLETED'; const q = STATE.roster[1]; Object.assign(q, { loyalty: 4, ambition: 9, rapport: 50 }); return q; };
+const complain = (q: any): void => { U.upset(q, 60, 'BIGGER_CLUB', { pull: 5 }); };
+let who = calmDay(); complain(who); const hold = T.todayTasks()[0]; ok(kinds().join() === 'COMPLAINT' && STATE.roster[hold.slot].id === who.id && hold.msgId, 'a player who is upset holds the day'); const r0 = who.rapport; T.passTask(hold.id); ok(!kinds().length && who.rapport === r0 - 3, 'left alone: free to go, at a price');
+who = calmDay(); complain(who); U.convince(who.id, 'PROJECT'); ok(!kinds().includes('COMPLAINT'), 'talked to, whatever the outcome');
+who = calmDay(); complain(who); who.unrest = undefined; ok(!kinds().length, 'over by itself');
+who = calmDay(); const sixth = { ...STATE.roster[4], id: 'sub', baseName: 'Sub', rating: 84, unhappy: false, benchedStreak: 2, contract: { ...STATE.roster[4].contract, squadRole: 'STARTER' } }; STATE.roster.push(sixth); Lk.evaluatePlayingTimePromises(); ok(kinds().join() === 'COMPLAINT', 'the bench complaint holds'); Lk.resolvePlayerComplaint(STATE.roster.indexOf(sixth)); ok(!kinds().length && !sixth.unhappy, 'a promise of minutes settles it');
+sixth.benchedStreak = 2; Lk.evaluatePlayingTimePromises(); Ch.sendPlayerChat(STATE.roster.indexOf(sixth), 'REASSURE', 'CALM', ''); ok(!Cp.openComplaints().some((c: any) => c.kind === 'BENCH'), 'so does a chat');
+who = calmDay(); for (let i = 0; i < 60 && !who.burnoutDays; i++) { who.stamina = 20; Lk.checkBurnoutAfterMatch([who]); } ok(kinds().join() === 'COMPLAINT', 'burnout of a starter holds'); T.passTask(T.todayTasks()[0].id); ok(!kinds().length, 'play him anyway');
+who = calmDay(); Desk.setDelegated('COMPLAINTS', true); complain(who); const r1 = who.rapport; ok(!kinds().length, 'handed over: no hold'); S.advanceDay(true); ok(who.rapport >= r1 && STATE.inbox.some((m: any) => m.titleEn === 'What I Settled Today'), 'the assistant listens and reports'); Desk.setDelegated('COMPLAINTS', false);
+
 // --- Careers played by someone who lets everything pass
 for (const club of ['ONIC', 'EVOS', 'NAVI', 'RRQ', 'GEEK']) {
   S.startCareerS18(club); const n: Record<string, number> = {}; let windowDays = 0, seasonDays = 0, heldW = 0, heldS = 0, maxList = 0; const seen = new Set<string>();
@@ -44,6 +56,8 @@ for (const club of ['ONIC', 'EVOS', 'NAVI', 'RRQ', 'GEEK']) {
     if (tasks.length) { if (inWindow) heldW++; else heldS++; } maxList = Math.max(maxList, tasks.length);
     ok(new Set(tasks.map((t: any) => t.id)).size === tasks.length, 'task ids are unique');
     for (const t of tasks) { n[t.kind] = (n[t.kind] ?? 0) + 1; ok(!/undefined|NaN|[{}]/.test(t.title + t.detail), `text ${t.title} ${t.detail}`); if (t.kind === 'SHORT_SQUAD') T.fillSquad(); else if (t.kind === 'CUP') M.simPreSeasonCup(false); else T.passTask(t.id); }
+    // Refusing a bid can upset the player at once: that is a matter of its own
+    for (let k = 0; k < 3; k++) T.todayTasks().filter((t: any) => t.kind === 'COMPLAINT').forEach((t: any) => { n.COMPLAINT = (n.COMPLAINT ?? 0) + 1; T.passTask(t.id); });
     const rest = T.todayTasks().filter((t: any) => t.kind !== 'CUP'); ok(!rest.length, `everything can be passed (${rest.map((t: any) => t.id)})`);
     if (STATE.offSeason && STATE.rng() < 0.12) { const list = STATE.worldPlayers.filter((p: any) => p.tier === 'MPL' && p.clubId !== STATE.config.franchiseId && !D.blockedReason(p) && !D.dealFor(p.id)); const p = list[Math.floor(STATE.rng() * list.length)]; if (p) D.sendOffer(p.id, V.cashTerms(D.askingRangeJt(p)[1])); }
     if (Fl.todayUserMatch()) S.quickSimMatchToday(true); else if (!S.advanceDay(true)) S.concludeSeason();
@@ -52,7 +66,7 @@ for (const club of ['ONIC', 'EVOS', 'NAVI', 'RRQ', 'GEEK']) {
   }
   ok(STATE.seasonNum >= 21, `${club} reached S${STATE.seasonNum}`);
   console.log(club, JSON.stringify(n), `| held ${heldW} of ${windowDays} window days, ${heldS} of ${seasonDays} other days, longest list ${maxList}`);
-  ok(heldS / seasonDays < 0.25, 'few stops outside the window'); ok(heldW / windowDays < 0.35, 'most window days are free');
+  ok(heldS / seasonDays < 0.35, 'few stops outside the window'); ok(heldW / windowDays < 0.35, 'most window days are free');
 }
 void V; void U; void W;
 console.log(errors ? `FAILED (${errors})` : 'PASS'); process.exit(errors ? 1 : 0);

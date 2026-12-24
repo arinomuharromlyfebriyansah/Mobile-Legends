@@ -1,6 +1,7 @@
-import type { InboxCategory, InboxMessage, StaffRole } from '../types';
+import type { ComplaintKind, InboxCategory, InboxMessage, StaffRole } from '../types';
 import { STATE } from '../core/state';
 import { INBOX_TOPICS, type SenderId } from '../data/text/inbox';
+import { today } from './payments';
 import { pushInboxMessage } from './lockerRoom';
 import { countEvents, fillSlots, pickText, remember, type Facts, type Slots } from './narrative';
 
@@ -49,6 +50,8 @@ export interface LetterInput {
   rumourId?: string;
   offerPlayerId?: string;
   stop?: boolean;
+  /** Holds the day until the coach has dealt with it; `key` must be the player's id. */
+  complaint?: ComplaintKind;
   contractIds?: string[];
   titleEn: string;
   bodyEn: string;
@@ -78,6 +81,7 @@ export function sendLetter(topic: string, input: LetterInput): InboxMessage {
     rumourId: input.rumourId,
     offerPlayerId: input.offerPlayerId,
     stop: input.stop,
+    complaint: input.complaint ? { playerId: key, kind: input.complaint, on: today() } : undefined,
     contractIds: input.contractIds,
     from: senderLabel(def.sender, slots),
     chips: chips.length ? chips : undefined,

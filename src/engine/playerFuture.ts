@@ -1,3 +1,4 @@
+import { answerComplaints } from './complaints';
 import type { ConvinceOption, Player, PlayerPromise, PromiseKind, UnrestCause } from '../types';
 import { CONVINCE_LINES } from '../data/text/future';
 import { L } from '../core/i18n';
@@ -105,6 +106,7 @@ export function upset(p: Player, amount: number, cause: UnrestCause, about: { cl
     urgent: after !== 'RESTLESS',
     key: p.id,
     futurePlayerId: p.id,
+    complaint: 'FUTURE',
     facts: { trait: ensurePersonality(p), broken: cause === 'PROMISE_BROKEN', listed: cause === 'LISTED', bigger: cause === 'BIGGER_CLUB', bid: Boolean(about.clubName), asked: Boolean(about.asked), silent: !about.asked },
     slots: { pemain: p.baseName, klub: about.clubName ?? '' },
     chips: [levelLabelId(after), `Morale ${hit}`.replace('-', '−')],
@@ -246,6 +248,7 @@ function promiseLetter(p: Player, x: PlayerPromise, topic: string, urgent: boole
     urgent,
     key: p.id,
     futurePlayerId: p.id,
+    complaint: topic === 'promise_late' ? 'PROMISE' : undefined,
     facts: { trait: ensurePersonality(p), contract: x.kind === 'CONTRACT', squad: x.kind === 'STRENGTHEN' },
     slots: { pemain: p.baseName },
     chips: [promiseTitle(x), promiseDeadline(x).replace(/^./, (c) => c.toUpperCase())],
@@ -442,6 +445,7 @@ export function convince(playerId: string, option: ConvinceOption): ConvinceResu
   if (!p || talkBlocked(p)) return null;
   const row = convinceChances(p).find((x) => x.option === option)!;
   if (row.blocked) return null;
+  answerComplaints(playerId);
   const ok = STATE.rng() * 100 < row.chance;
   const bid = STATE.offSeason?.deals.find((d) => d.dir === 'OUT' && d.playerId === p.id && d.stage === 'CLUB_REPLY');
   const u = (p.unrest ??= { score: 0, cause: 'BIGGER_CLUB', clubName: bid?.clubName, pull: bid ? Math.max(0, clubAppeal(bid.clubId) - clubAppeal(STATE.config.franchiseId)) : 0, since: today(), fails: 0 });

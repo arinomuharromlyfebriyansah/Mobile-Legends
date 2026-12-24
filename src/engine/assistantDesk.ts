@@ -3,6 +3,7 @@ import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { acceptBid, activeDeals, endTalks, needsAnswer, promisedExit } from './deals';
 import { dealValueJt } from './dealTerms';
+import { answerComplaints, openComplaints } from './complaints';
 import { expiredPlayers } from './contracts';
 import { calcExpectedWageJt, calcMarketValueJt, ensureClubFinances, fmtJt, renewalAskJt, renewPlayerContract } from './financeEngine';
 import { sendLetter } from './inboxVoice';
@@ -18,7 +19,7 @@ import { returnLoanPlayer, triggerLoanBuyout } from './transferEngine';
  * them by fixed, modest rules on their last day and reports what he did in one letter.
  */
 
-export const TASK_AREAS: TaskArea[] = ['BIDS', 'TALKS', 'CONTRACTS', 'LOANS', 'SQUAD', 'PRESS', 'CUP', 'SHORT_SQUAD'];
+export const TASK_AREAS: TaskArea[] = ['BIDS', 'TALKS', 'CONTRACTS', 'LOANS', 'SQUAD', 'PRESS', 'COMPLAINTS', 'CUP', 'SHORT_SQUAD'];
 
 export function isDelegated(area: TaskArea): boolean {
   return (STATE.delegated ?? []).includes(area);
@@ -124,6 +125,13 @@ export function settleDelegated(): void {
   if (isDelegated('LOANS')) settleLoans(done);
   if (isDelegated('CONTRACTS')) settleContracts(done);
   if (isDelegated('SQUAD')) settleSquad(done);
+  if (isDelegated('COMPLAINTS')) {
+    // He listens, so nobody feels ignored; the matter itself stays with the coach
+    openComplaints().forEach((c) => {
+      answerComplaints(c.p.id, c.kind === 'BODY');
+      done.push(c.kind === 'BODY' ? L(`Mencatat burnout ${c.p.baseName}, ${c.p.burnoutDays} hari lagi`, `Noted ${c.p.baseName}'s burnout, ${c.p.burnoutDays} days left`) : L(`Mendengarkan keluhan ${c.p.baseName}`, `Heard ${c.p.baseName}'s complaint`));
+    });
+  }
   if (isDelegated('SHORT_SQUAD') && squadShort()) fillSquad().forEach((p) => done.push(L(`Merekrut ${p.baseName} (${p.role}, OVR ${p.rating}) supaya skuad lengkap`, `Signed ${p.baseName} (${p.role}, OVR ${p.rating}) to complete the squad`)));
   if (!done.length) return;
   sendLetter('assistant_report', { category: 'TRANSFER', details: done, titleEn: 'What I Settled Today', bodyEn: done.join('\n') });

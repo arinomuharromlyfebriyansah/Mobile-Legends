@@ -1,3 +1,4 @@
+import { answerComplaints } from './complaints';
 import type { Player } from '../types';
 import { requestRender, STATE } from '../core/state';
 import { round10 } from './dealTerms';
@@ -23,6 +24,8 @@ export function listPlayer(playerId: string, askJt?: number): void {
   const p = STATE.roster.find((x) => x?.id === playerId);
   if (!p || p.contract?.isLoan) return;
   if (askJt) p.askJt = Math.max(10, Math.round(askJt));
+  // Letting him go is an answer too; being hurt by it writes a new letter
+  answerComplaints(p.id);
   if (!p.transferListed) {
     p.transferListed = true;
     listedForSale(p, true);

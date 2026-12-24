@@ -43,6 +43,7 @@ const run = (club: string, careful: boolean): void => {
     if (STATE.offSeason && STATE.offSeason !== w) { w = STATE.offSeason; n.windows++; n.over += K.expiredPlayers().length; }
     if (careful && STATE.offSeason) renewExpired(STATE, F);
     for (const t of T.todayTasks()) { if (t.kind === 'CONTRACT') n.stops++; if (t.kind === 'SHORT_SQUAD') T.fillSquad(); else if (t.kind === 'CUP') M.simPreSeasonCup(false); else T.passTask(t.id); }
+    for (let k = 0; k < 3; k++) T.todayTasks().filter((t: any) => t.kind === 'COMPLAINT').forEach((t: any) => T.passTask(t.id));
     ok(!T.todayTasks().some((t: any) => t.kind !== 'CUP'), 'nothing keeps blocking');
     if (Fl.todayUserMatch()) S.quickSimMatchToday(true); else if (!S.advanceDay(true)) S.concludeSeason();
     for (const m of STATE.inbox) if (!seen.has(m.id)) { seen.add(m.id); if (/Leaves for Free/.test(m.titleEn)) n.left++; if (/Are Talking to/.test(m.titleEn)) n.suitors++; ok(!/[{}]|undefined|NaN/.test(m.titleId + m.bodyId + (m.chips ?? []).join()), `letter ${m.titleId} ${m.bodyId}`); }

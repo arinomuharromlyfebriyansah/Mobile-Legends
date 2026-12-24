@@ -47,7 +47,7 @@ for (const [club, seasons, live] of [['EVOS', 4, false], ['ONIC', 4, false], ['G
       } else if (STATE.calDay === 6 && STATE.preSeasonCup.status !== 'COMPLETED') S.advanceDay(true);
       else {
         const b = STATE.calDay, sn = STATE.seasonNum, pend = F.pendingScreen() || F.seasonOver();
-        const T = await import('../src/engine/todayTasks.ts'); if (!F.pendingScreen() && T.todayTasks().length) { flow.continueCareer(); ok(STATE.calDay === b, 'a held day does not move'); T.fillSquad(); T.todayTasks().forEach((t: any) => T.passTask(t.id)); ok(!T.todayTasks().length, 'every task can be passed'); }
+        const T = await import('../src/engine/todayTasks.ts'); if (!F.pendingScreen() && T.todayTasks().length) { flow.continueCareer(); ok(STATE.calDay === b, 'a held day does not move'); T.fillSquad(); for (let k = 0; k < 4; k++) T.todayTasks().forEach((t: any) => T.passTask(t.id)); ok(!T.todayTasks().length, 'every task can be passed'); }
         if (F.seasonOver() && !F.pendingScreen()) { outcomes[STATE.intl ? 'finalist' : STATE.playoffs.seeds.some((x: any) => x.isUser) ? 'playoffs' : 'missed'] = (outcomes[STATE.intl ? 'finalist' : STATE.playoffs.seeds.some((x: any) => x.isUser) ? 'playoffs' : 'missed'] ?? 0) + 1; ok(played === 16, `league matches played ${played}`); ok(STATE.teams.every((x: any) => x.wins + x.losses === 16), 'every club plays 16'); played = 0; }
         flow.continueCareer(); n++;
         ok(pend || (STATE.seasonNum === sn && STATE.calDay === b + 1), `Lanjut moved ${STATE.calDay - b} days`);
