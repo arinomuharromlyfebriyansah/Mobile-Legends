@@ -175,7 +175,7 @@ export function evaluatePlayingTimePromises(): void {
       const expectsStart =
         p.contract?.squadRole === 'STARTER' ||
         p.rating >= 82 ||
-        (p.ambition ?? 65) >= 85;
+        (p.ambition ?? 6) >= 9;
       if (!expectsStart) return;
       p.benchedStreak = (p.benchedStreak ?? 0) + 1;
       if (p.benchedStreak >= 3 && !p.unhappy) {

@@ -181,7 +181,7 @@ function renderSquadTab(d: ClubDossier): string {
   const allMain = [...d.starters, ...d.subs];
 
   const mainSquadTile = renderTile({
-    title: L('Skuad Utama (Klik Pemain untuk Inspector)', 'First Team Squad (Click Player to Inspect)'),
+    title: L('Skuad Utama (klik pemain untuk profilnya)', 'First Team Squad (Click Player to Inspect)'),
     iconName: 'users',
     action: `<span class="txt-sec num">${allMain.length} ${L('Pemain', 'Players')}</span>`,
     body:

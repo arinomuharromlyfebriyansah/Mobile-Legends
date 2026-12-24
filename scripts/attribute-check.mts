@@ -8,6 +8,7 @@ const SRC = new URL("../src", import.meta.url).pathname;
 const { STATE } = await import(SRC + '/core/state.ts');
 const { hashSeed } = await import(SRC + '/core/rng.ts');
 const season = await import(SRC + '/engine/season.ts');
+const seasonFlow = await import(SRC + '/engine/seasonFlow.ts');
 const live = await import(SRC + '/engine/liveMatch.ts');
 const { calcRoleOvr } = await import(SRC + '/engine/ovr.ts');
 const corr = (xs: number[], ys: number[]) => { const n = xs.length, mx = xs.reduce((a,b)=>a+b)/n, my = ys.reduce((a,b)=>a+b)/n; let sxy=0,sx=0,sy=0; for (let i=0;i<n;i++){sxy+=(xs[i]-mx)*(ys[i]-my);sx+=(xs[i]-mx)**2;sy+=(ys[i]-my)**2;} return sxy/Math.sqrt(sx*sy); };
@@ -15,8 +16,8 @@ const corr = (xs: number[], ys: number[]) => { const n = xs.length, mx = xs.redu
 // 1) Quick sim: season avg rating vs OVR across all clubs' starters
 const ovr: number[] = [], avgR: number[] = [], mech: number[] = [];
 for (const c of ['BTR','NAVI','TLID','AE','ONIC','EVOS','DEWA','RRQ','GEEK']) {
-  season.startCareerS18(c); STATE.screen = 'SEASON'; STATE.rng = hashSeed('Q'+c);
-  while (!STATE.playoffs) { const b = STATE.calDay; season.quickSimRegular(); if (b === STATE.calDay) break; }
+  season.startCareerS18(c); STATE.screen = 'SEASON'; STATE.rng = hashSeed('Q'+c); while (STATE.offSeason) season.advanceDay(true);
+  let stuck = 0; while (!STATE.playoffs) { const b = STATE.calDay; if (seasonFlow.todayUserMatch()) season.quickSimMatchToday(true); else season.advanceDay(true); if (b === STATE.calDay && ++stuck > 20) break; if (b !== STATE.calDay) stuck = 0; }
   STATE.roster.slice(0,5).forEach((p: any) => { if (p.seasonRatings.length) { ovr.push(calcRoleOvr(p.attrs, p.role)); avgR.push(p.seasonRatings.reduce((a:number,b:number)=>a+b,0)/p.seasonRatings.length); } });
 }
 console.log(`QUICK SIM: ${ovr.length} starters, corr(OVR, season avg rating) = ${corr(ovr, avgR).toFixed(2)}; rating range ${Math.min(...avgR).toFixed(2)}..${Math.max(...avgR).toFixed(2)}; players >=7.5: ${avgR.filter(r=>r>=7.5).length}`);

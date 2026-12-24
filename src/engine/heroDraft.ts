@@ -29,6 +29,13 @@ import {
 } from '../data/heroes';
 import { ROLES } from '../data/rosters';
 
+/** Draft points for a player on one of his signature heroes. */
+export const signaturePts = (heroPool: number): number => 4.5 + (heroPool >= 86 ? 0.8 : 0);
+/** Draft points on any other hero of his lane. */
+export const familiarPts = (heroPool: number): number => (heroPool - 74) * 0.08 + 0.5;
+/** Points lost there when his hero pool is too small. */
+export const unfamiliarPts = (heroPool: number): number => (heroPool < 78 ? clamp(3.5 + (78 - heroPool) * 0.45, 3.5, 8.0) : 0);
+
 export function ensureSeasonalPatch(): SeasonalPatch {
   if (!STATE.currentPatch || STATE.currentPatch.seasonNum !== (STATE.seasonNum || 18)) {
     STATE.currentPatch = generateSeasonalPatch(STATE.seasonNum || 18, STATE.seed || 'S18');
@@ -307,8 +314,8 @@ export function analyzeTeamComposition(
       });
     } else if (!isSig) {
       const hpl = pl?.heroPool ?? 80;
-      if (hpl < 78) {
-        const pen = -clamp(3.5 + (78 - hpl) * 0.45, 3.5, 8.0);
+      const pen = -unfamiliarPts(hpl);
+      if (pen < 0) {
         unfamiliarCount++;
         structuralPenalty += pen;
         warnings.push({
@@ -694,11 +701,10 @@ export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): H
     const isSig = Boolean(pl?.sigIds.includes(h.id));
     pk.isSig = isSig;
     if (isSig && natural) {
-      const bonus = 4.5 + ((pl?.heroPool ?? 80) >= 86 ? 0.8 : 0);
-      userProfScore += bonus;
+      userProfScore += signaturePts(pl?.heroPool ?? 80);
       userSignatureHits.push(`${pl?.name ?? pk.role} (${h.name})`);
     } else if (natural) {
-      userProfScore += ((pl?.heroPool ?? 80) - 74) * 0.08 + 0.5;
+      userProfScore += familiarPts(pl?.heroPool ?? 80);
     }
     // Note: Out-of-Role (-10.0) & Unfamiliar (-3.5..-8.0) are accounted for cleanly inside userComp.structuralPenalty
   });
@@ -711,8 +717,8 @@ export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): H
     const natural = h.primaryRoles.includes(pk.role) || h.flexRoles.includes(pk.role);
     const isSig = Boolean(pl?.sigIds.includes(h.id));
     pk.isSig = isSig;
-    if (isSig && natural) oppProfScore += 4.5 + ((pl?.heroPool ?? 80) >= 86 ? 0.8 : 0);
-    else if (natural) oppProfScore += ((pl?.heroPool ?? 80) - 74) * 0.08 + 0.5;
+    if (isSig && natural) oppProfScore += signaturePts(pl?.heroPool ?? 80);
+    else if (natural) oppProfScore += familiarPts(pl?.heroPool ?? 80);
   });
 
   // 2. Real MLBB Hard Counter-Pick Swings (+3.5 to +5.0 per counter!)

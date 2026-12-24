@@ -128,21 +128,31 @@ export function objectiveAttrEdge(a: TeamPerfProfile, b: TeamPerfProfile, late: 
   return (a.objMacro - b.objMacro) * 0.12 + (late ? (a.clutch - b.clutch) * 0.5 : 0);
 }
 
+/** How his own attributes shape the three phases, in points above or below his OVR. */
+export function phaseShape(attrs: PlayerAttributes, role: Role): Record<GamePhase, number> {
+  const ovr = calcRoleOvr(attrs, role);
+  const of = (ph: GamePhase): number => (Object.entries(PHASE_BLEND[ph]) as [AttrKey, number][]).reduce((s, [k, w]) => s + attrs[k] * w, 0) - ovr;
+  return { early: of('early'), mid: of('mid'), late: of('late') };
+}
+
+/** Kills landed and deaths suffered compared with an 80-rated player in the same lane (1 = the same). */
+export function duelProfile(attrs: PlayerAttributes): { kill: number; death: number } {
+  return { kill: Math.exp((attrs.mechanics - 80) / 20), death: Math.exp((80 - (attrs.mechanics + attrs.consistency) / 2) / 15) };
+}
+
 /** Weight for who lands a kill: role share × mechanics × this game's form. */
 export function killWeight(slot: PerfSlot | undefined, role: Role, focusBonus: number): number {
   const roleW = role === 'JGL' || role === 'GOLD' ? 2.4 : role === 'MID' ? 1.8 : 1.0;
   if (!slot) return roleW + focusBonus;
-  const mech = Math.exp((slot.attrs.mechanics - 80) / 20);
   const form = Math.exp(slot.form / 5);
-  return (roleW + focusBonus) * mech * form;
+  return (roleW + focusBonus) * duelProfile(slot.attrs).kill * form;
 }
 
 /** Weight for who gets caught: low mechanics/consistency and bad form die more. */
 export function deathWeight(slot: PerfSlot | undefined, role: Role): number {
   const roleW = role === 'ROAM' || role === 'EXP' ? 1.25 : 1.0; // frontliners absorb more
   if (!slot) return roleW;
-  const safety = (slot.attrs.mechanics + slot.attrs.consistency) / 2;
-  return roleW * Math.exp((80 - safety) / 15) * Math.exp(-slot.form / 5);
+  return roleW * duelProfile(slot.attrs).death * Math.exp(-slot.form / 5);
 }
 
 export function pickWeighted(weights: number[], rng: () => number): number {

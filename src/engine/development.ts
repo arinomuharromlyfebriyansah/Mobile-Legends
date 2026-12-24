@@ -29,7 +29,7 @@ const KEYS: AttrKey[] = ['mechanics', 'macro', 'teamfight', 'heroPool', 'clutch'
 export const IN_SEASON_SHARE = 0.6;
 
 /** Yearly growth (OVR) for a player with a 10-point gap and neutral factors. */
-function ageBase(age: number): number {
+export function ageBase(age: number): number {
   if (age <= 18) return 4.0;
   if (age <= 20) return 3.0;
   if (age <= 22) return 1.8;
@@ -128,37 +128,45 @@ export function findMentor(p: Player, squad: Player[]): Player | null {
   return cands.find((x) => x.role === p.role) ?? cands[0] ?? null;
 }
 
-/** Environment multiplier: facilities, coaching quality, mentor. */
-export function environmentFactor(p: Player, squad: Player[]): number {
+/** What the club adds to his growth: facilities, coaching, mentor (shares, 0.05 = +5%). */
+export function environmentParts(p: Player, squad: Player[]): { facilities: number; coaching: number; mentor: number } {
   const org = clubOf(p);
-  let env = 1;
-  if (org) {
-    env += (getClubFacilitiesRating(org) - 3) * 0.05;
-    if (org === STATE.config.franchiseId) {
-      const youth = STATE.managerProfile?.attrs?.youth ?? 10;
-      env += (youth - 10) * 0.02; // "Pembinaan Muda" 5..20 → −10%..+20%
-      env += (staffAbility('ASSISTANT') - 10) * 0.012; // assistant coach (staff.ts)
-    } else {
-      env += (coachRep(getClubHeadCoach(org)) - 75) * 0.005;
-    }
-    const mentor = findMentor(p, squad);
-    if (mentor) env += mentor.role === p.role ? 0.12 : 0.08;
-  }
-  return clamp(env, 0.75, 1.4);
+  if (!org) return { facilities: 0, coaching: 0, mentor: 0 };
+  const youth = STATE.managerProfile?.attrs?.youth ?? 10;
+  const mentor = findMentor(p, squad);
+  return {
+    facilities: (getClubFacilitiesRating(org) - 3) * 0.05,
+    coaching:
+      org === STATE.config.franchiseId
+        ? (youth - 10) * 0.02 + (staffAbility('ASSISTANT') - 10) * 0.012 // "Pembinaan Muda" 5..20 → −10%..+20%, assistant coach (staff.ts)
+        : (coachRep(getClubHeadCoach(org)) - 75) * 0.005,
+    mentor: mentor ? (mentor.role === p.role ? 0.12 : 0.08) : 0
+  };
 }
 
-function formFactor(p: Player): number {
+/** Environment multiplier: facilities, coaching quality, mentor. */
+export function environmentFactor(p: Player, squad: Player[]): number {
+  const e = environmentParts(p, squad);
+  return clamp(1 + e.facilities + e.coaching + e.mentor, 0.75, 1.4);
+}
+
+export function formFactor(p: Player): number {
   const r = p.seasonRatings ?? [];
   if (r.length < 3) return 1;
   const avg = r.reduce((a, b) => a + b, 0) / r.length;
   return avg >= 7.3 ? 1.15 : avg <= 6.4 ? 0.9 : 1;
 }
 
+/** The closer to his ceiling, the slower he grows. */
+export const gapFactor = (gap: number): number => clamp(gap / 8, 0, 1.25);
+/** Share of his budget a player earns in training: regulars learn faster. */
+export const trainingShare = (starter: boolean): number => (starter ? 1 : 0.75);
+
 /** Yearly development budget in OVR points (before training intensity). */
 export function annualGrowth(p: Player, squad: Player[], playingTime: number): number {
   const age = p.age ?? 20;
   const gap = (p.potential ?? currentOvr(p) + 2) - currentOvr(p);
-  const gapF = clamp(gap / 8, 0, 1.25);
+  const gapF = gapFactor(gap);
   const prof = 0.7 + (getProfessionalism(p) / 20) * 0.6;
   return ageBase(age) * gapF * prof * environmentFactor(p, squad) * playingTime * formFactor(p);
 }
@@ -203,7 +211,7 @@ export function developSquadSession(squad: Player[], sessId: TrainSessionId, onl
   const starters = new Set(squad.slice(0, 5).map((p) => p.id));
   squad.forEach((p) => {
     if (!p.attrs || (only && !only(p))) return;
-    const pt = starters.has(p.id) ? 1 : 0.75;
+    const pt = trainingShare(starters.has(p.id));
     const slice = (annualGrowth(p, squad, pt) * IN_SEASON_SHARE * intensity * share) / SEASON_INTENSITY_UNITS;
     const focus = FOCUS_DIRECTION[p.indivFocus ?? 'NONE'] ?? {};
     const weights: Partial<Record<AttrKey, number>> = { ...dir };

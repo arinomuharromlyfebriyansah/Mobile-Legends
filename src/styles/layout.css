@@ -859,7 +859,7 @@ body.sidebar-collapsed .fm-collapse-icon {
   box-shadow: var(--shadow-modal);
 }
 
-/* Right-Side Slide-Over Player Inspector Drawer (420px) */
+/* Player profile: slides over from the right, full screen on phones */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -898,18 +898,9 @@ body.sidebar-collapsed .fm-collapse-icon {
 
 .drawer-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 18px 20px 28px;
-}
-
-.drawer-header {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
 }
 
 /* 12-Column Dashboard Tile Grid (Rule 04 §3) */

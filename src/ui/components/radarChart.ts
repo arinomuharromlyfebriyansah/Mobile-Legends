@@ -5,7 +5,7 @@ import { ATTR_META } from '../../engine/ovr';
  * Renders a crisp 6-axis SVG Radar Chart styled for Rule 04 Tactical Matte Esports Pro
  * (MEC, MAC, TF, HPL, CLU, CON) using design system CSS tokens only.
  */
-export function renderRadarChart(attrs: PlayerAttributes, size = 228): string {
+export function renderRadarChart(attrs: PlayerAttributes, size = 228, compare?: PlayerAttributes): string {
   const cx = size / 2;
   const cy = size / 2;
   const maxR = size * 0.34;
@@ -32,6 +32,9 @@ export function renderRadarChart(attrs: PlayerAttributes, size = 228): string {
     return pointAt(i, maxR * norm);
   });
 
+  const comparePts = compare
+    ? ATTR_META.map((m, i) => pointAt(i, maxR * Math.max(0.12, Math.min(1, (compare[m.key] - 45) / 55))).map((v) => v.toFixed(1)).join(',')).join(' ')
+    : '';
   const polyPts = dataCoords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const dots = dataCoords.map(
     ([x, y]) =>
@@ -53,6 +56,7 @@ export function renderRadarChart(attrs: PlayerAttributes, size = 228): string {
       ${rings.join('')}
       ${axes.join('')}
       <polygon points="${polyPts}" fill="var(--accent-club-soft)" stroke="var(--accent-club)" stroke-width="1.8" />
+      ${comparePts ? `<polygon points="${comparePts}" fill="none" stroke="var(--text-secondary)" stroke-width="1.4" stroke-dasharray="4 3" />` : ''}
       ${dots.join('')}
       ${labels.join('')}
     </svg>

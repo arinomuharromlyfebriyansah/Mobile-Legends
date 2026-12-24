@@ -102,25 +102,47 @@ export function initPlayerDyn(p: Player | null): Player | null {
   return p;
 }
 
+export type RatingPartId = 'BASE' | 'TRAINING' | 'STAMINA' | 'MORALE' | 'SHARPNESS' | 'BURNOUT';
+
+/** Everything that makes up a player's strength today. The profile shows these same parts. */
+export function ratingParts(p: Player): { id: RatingPartId; value: number }[] {
+  const base = p.attrs ? calcRoleOvr(p.attrs, p.role) : p.rating;
+  const stamina = p.stamina ?? 92;
+  const fatigue = 100 - stamina;
+  let stam = 0;
+  if (stamina >= 85) stam = 0.4;
+  else if (fatigue >= 75) stam = -base * (0.06 + ((fatigue - 75) / 25) * 0.06); // Rule 03: -6% to -12%
+  else if (stamina < 65) stam = -(65 - stamina) * 0.12;
+  return [
+    { id: 'BASE', value: base },
+    { id: 'TRAINING', value: p.trainBonus || 0 },
+    { id: 'STAMINA', value: stam },
+    { id: 'MORALE', value: moraleMod(base, p.morale ?? 74) },
+    { id: 'SHARPNESS', value: sharpnessMod(p.sharpness ?? 62) },
+    // Active Burnout / Wrist Strain penalty
+    { id: 'BURNOUT', value: (p.burnoutDays ?? 0) > 0 ? -6.5 : 0 }
+  ];
+}
+
 export function effRating(p: Player | null): number {
   if (!p) return 75;
   if (p.stamina === undefined) return p.rating;
-  const baseRoleOvr = p.attrs ? calcRoleOvr(p.attrs, p.role) : p.rating;
-  let eff = baseRoleOvr + (p.trainBonus || 0);
-  const fatigue = 100 - p.stamina;
-  if (p.stamina >= 85) eff += 0.4;
-  else if (fatigue >= 75) eff -= baseRoleOvr * (0.06 + ((fatigue - 75) / 25) * 0.06); // Rule 03: -6% to -12%
-  else if (p.stamina < 65) eff -= (65 - p.stamina) * 0.12;
-  eff += moraleSharpnessMod(baseRoleOvr, p.morale ?? 74, p.sharpness ?? 62);
-  // Active Burnout / Wrist Strain penalty
-  if ((p.burnoutDays ?? 0) > 0) eff -= 6.5;
-  return +eff.toFixed(1);
+  return +ratingParts(p).reduce((a, x) => a + x.value, 0).toFixed(1);
 }
+
+/** Points lost by playing in a lane that is not his own. */
+export function offRolePenalty(p: Player, role: Role): number {
+  if (p.role === role) return 0;
+  if (p.secondaryRoles?.includes(role)) return 3;
+  return STATE.coach?.perkId === 'FLEX' ? 5 : 10;
+}
+
+const moraleMod = (baseOvr: number, morale: number): number => baseOvr * ((morale - 55) / 45) * 0.04;
+const sharpnessMod = (sharpness: number): number => ((sharpness - 60) / 40) * 1.0;
 
 /** Rule 02: morale applies a -4%..+4% modifier; sharpness adds up to +1.0. Shared by user & AI. */
 export function moraleSharpnessMod(baseOvr: number, morale: number, sharpness: number): number {
-  const morPct = ((morale - 55) / 45) * 0.04;
-  return baseOvr * morPct + ((sharpness - 60) / 40) * 1.0;
+  return moraleMod(baseOvr, morale) + sharpnessMod(sharpness);
 }
 
 /** Effective rating from club-level dynamics (used for AI clubs, which are tracked per club). */
@@ -238,8 +260,7 @@ export function calcUserTeamStats(): TeamStats {
     }
     let eff = effRating(p);
     if (p.role !== reqRole) {
-      const isSecondary = p.secondaryRoles?.includes(reqRole) ?? false;
-      const pen = isSecondary ? 3 : coachPerk === 'FLEX' ? 5 : 10;
+      const pen = offRolePenalty(p, reqRole);
       eff -= pen;
       totalPenalty += pen;
     }

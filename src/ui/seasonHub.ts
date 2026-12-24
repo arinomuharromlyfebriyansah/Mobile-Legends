@@ -126,7 +126,7 @@ import { renderTile, renderTileEmpty } from './components/tile';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
 import { handleFinanceTableSort, openRenewContractModal, renderFinancesTab } from './financesView';
 import { icon, stripEmoji } from './icons';
-import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal } from './modals';
+import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal, refreshProfile } from './modals';
 import { renderFMShell } from './sidebar';
 
 type SquadSubTabId = 'STARTERS' | 'SUBS' | 'ACADEMY' | 'CONTRACTS' | 'LISTING';
@@ -387,6 +387,7 @@ export function initOverviewBindings(): void {
     'scout-assign-player': (el) => {
       const playerId = el.dataset.playerId;
       if (playerId) assignScoutToPlayer(playerId);
+      refreshProfile('[data-action="scout-cancel"]');
     },
     'scout-assign-pool': (el) => {
       const pool = el.dataset.pool as ScoutPool | undefined;
@@ -395,6 +396,7 @@ export function initOverviewBindings(): void {
     'scout-cancel': (el) => {
       const id = el.dataset.assignId;
       if (id) cancelScoutAssignment(id);
+      refreshProfile('[data-action="scout-assign-player"]');
     },
     'scout-reset-filters': () => {
       STATE.scoutFilter = { query: '', tier: 'ALL', role: 'ALL', nat: 'ALL' };
@@ -1368,7 +1370,7 @@ export function renderSquadTab(): string {
         <div>
           <h1 class="page-title">${L('Skuad & Akademi', 'Squad & Academy')}</h1>
           <div class="page-subtitle">
-            ${L('Klik pemain untuk membuka Inspektor & Radar 6-Sumbu. Klik judul kolom untuk mengurutkan. OVR = kemampuan asli, PA = potensi maksimal.', 'Click any player to open the Inspector & 6-Axis Radar. Click column headers to sort. OVR = true ability, PA = potential.')}
+            ${L('Klik pemain untuk membuka profilnya. Klik judul kolom untuk mengurutkan. OVR = kemampuan asli, PA = potensi maksimal.', 'Click a player to open his profile. Click column headers to sort. OVR = true ability, PA = potential.')}
           </div>
         </div>
         <div class="page-head-metrics">
