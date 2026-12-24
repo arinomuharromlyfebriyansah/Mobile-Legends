@@ -95,13 +95,14 @@
   /* Motion */
   --motion-fast: 120ms;
   --motion-base: 180ms;
+  --motion-pop: 260ms;   /* player profile only */
+  --ease-pop: cubic-bezier(0.2, 0.9, 0.25, 1);
 
   /* Shell Dimensions */
   --sidebar-w:           232px;
   --sidebar-w-collapsed: 64px;
   --topbar-h:            52px;
   --mobile-nav-h:        58px;
-  --drawer-w:            860px;
 
   /* Surface overlays */
   --surface-tint:      rgba(255, 255, 255, 0.015);
@@ -109,5 +110,4 @@
   --backdrop-modal:    rgba(5, 6, 8, 0.78);
   --backdrop-drawer:   rgba(5, 6, 8, 0.55);
   --shadow-modal:      0 20px 48px rgba(0, 0, 0, 0.65);
-  --shadow-drawer:     -16px 0 40px rgba(0, 0, 0, 0.55);
 }

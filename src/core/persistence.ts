@@ -187,6 +187,7 @@ function applyLoadedState(rec: SaveRecord): void {
   if (STATE.oppTarget === undefined) STATE.oppTarget = null;
   if (!Array.isArray(STATE.matchLog)) STATE.matchLog = [];
   if (s.seasonStats === undefined) STATE.seasonStats = null;
+  STATE.statsArchive = s.statsArchive ?? {};
   if (s.media === undefined) STATE.media = null;
   if (s.narrative === undefined) STATE.narrative = null;
   STATE.promises = s.promises ?? [];

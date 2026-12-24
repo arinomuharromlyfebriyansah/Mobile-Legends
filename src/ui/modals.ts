@@ -23,7 +23,7 @@ import { renderRadarChart } from './components/radarChart';
 import { renderTileEmpty } from './components/tile';
 import { onGlobalKeydown, registerActions } from './events';
 import { icon, stripEmoji } from './icons';
-import { renderPlayerProfile, resetProfileTab, setProfileTab } from './profileView';
+import { fitProfile, renderPlayerProfile } from './profileView';
 import { renderFactorLine } from './analysisView';
 
 const FOCUSABLE_SELECTOR =
@@ -95,20 +95,6 @@ export function initDrawerBindings(): void {
     'modal-reset-hof': () => {
       resetCareerData();
     },
-    'drawer-set-focus': (el) => {
-      const slot = Number(el.dataset.slot);
-      const focus = el.dataset.focus as IndivFocusId | undefined;
-      if (Number.isNaN(slot) || !focus) return;
-      const p = STATE.roster[slot];
-      if (!p) return;
-      p.indivFocus = focus;
-      requestRender();
-      refreshProfile('.focus-seg-btn.active');
-    },
-    'profile-tab': (el) => {
-      setProfileTab(el.dataset.tabId);
-      refreshProfile('[data-action="profile-tab"][aria-selected="true"]', false);
-    },
     'profile-step': (el) => {
       openPlayerProfileModal(Number(el.dataset.slot));
       document.querySelector<HTMLElement>(`#playerDrawer [data-action="profile-step"][data-dir="${el.dataset.dir}"]`)?.focus({ preventScroll: true });
@@ -134,6 +120,18 @@ export function initDrawerBindings(): void {
   });
 
   if (typeof document !== 'undefined') {
+    window.addEventListener('resize', () => {
+      const drawer = document.getElementById('playerDrawer');
+      if (activeDrawerPlayerId && drawer) fitProfile(drawer);
+    });
+    document.addEventListener('change', (ev) => {
+      const el = ev.target as HTMLSelectElement | null;
+      const p = el?.dataset?.pfFocus ? STATE.roster[Number(el.dataset.pfFocus)] : null;
+      if (!el || !p) return;
+      p.indivFocus = el.value as IndivFocusId;
+      requestRender();
+      refreshProfile('.pf-focus');
+    });
     document.addEventListener('input', (ev) => {
       const el = ev.target as HTMLInputElement | null;
       if (!el || el.dataset?.dbSearch !== '1') return;
@@ -191,6 +189,7 @@ export function openDrawer(html: string, playerId: string | null = null): void {
   const backdrop = document.getElementById('drawerBackdrop');
   if (drawer) {
     drawer.innerHTML = html;
+    fitProfile(drawer);
     drawer.classList.add('open');
     drawer.setAttribute('aria-hidden', 'false');
     const closeBtn = drawer.querySelector<HTMLElement>('[data-action="drawer-close"]');
@@ -441,23 +440,20 @@ export function copyShareCard(): void {
 }
 
 function showProfile(p: Player, slot: number | null): void {
-  // A new visit starts on the first page; browsing from player to player keeps the page
-  if (!activeDrawerPlayerId) resetProfileTab();
   openDrawer(renderPlayerProfile(p, slot), p.id);
 }
 
 /** Draws the open profile again after a change, without losing the place on the page. */
-export function refreshProfile(focusSelector: string, keepScroll = true): void {
+export function refreshProfile(focusSelector: string): void {
   const id = activeDrawerPlayerId;
   if (!id) return;
   const drawer = document.getElementById('playerDrawer');
   const top = drawer?.querySelector('.drawer-body')?.scrollTop ?? 0;
   openWorldPlayerModal(id);
   const body = drawer?.querySelector('.drawer-body');
-  if (body && keepScroll) body.scrollTop = top;
+  if (body) body.scrollTop = top;
   const target = drawer?.querySelector<HTMLElement>(focusSelector);
   target?.focus({ preventScroll: true });
-  if (!keepScroll) target?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 export function openPlayerProfileModal(slotIdx: number): void {

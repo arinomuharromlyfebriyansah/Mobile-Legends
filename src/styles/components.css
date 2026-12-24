@@ -2210,34 +2210,6 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
    Individual training focus
    ========================================================================== */
 
-.focus-seg-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.focus-seg-btn {
-  padding: 5px 9px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 500;
-}
-
-.focus-seg-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.focus-seg-btn.active {
-  border-color: var(--accent-club);
-  background: var(--accent-club-soft);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
 .drawer-action-grow {
   flex: 1;
 }
@@ -6286,7 +6258,7 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
    ========================================================================== */
 
 .pf-head {
-  padding: 20px 24px 16px;
+  padding: 14px 24px 12px;
   background: var(--bg-surface);
   border-top: 3px solid var(--accent-club);
 }
@@ -6342,7 +6314,6 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
   display: flex;
   align-items: center;
   gap: 18px;
-  margin-top: 16px;
 }
 
 .pf-ability-mid { flex: 1; min-width: 0; }
@@ -6368,9 +6339,6 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 }
 .pf-rank .rating-val, .pf-rank b { color: var(--text-primary); }
 
-.pf-tabs { padding: 0 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); }
-.pf-tabs .subtabs { margin: 0; border-bottom: none; }
-
 .pf-scout {
   display: flex;
   align-items: center;
@@ -6383,16 +6351,16 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 .pf-scout > span, .pf-scout > button { flex: none; }
 .pf-scout > progress { flex: 1; min-width: 40px; }
 
-.player-drawer .drawer-body { padding: 20px 24px 28px; }
+/* One page: the blocks flow through as many columns as the screen needs (fitProfile) */
+.player-drawer .drawer-body { padding: 16px 24px 14px; }
 
-.pf-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 36px;
+.pf-flow {
+  columns: 3;
+  column-gap: 33px;
+  column-rule: 1px solid var(--border-subtle);
 }
-.pf-grid-wide { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
 
-.pf-block { margin: 0 0 26px; min-width: 0; }
+.pf-block { margin: 0; padding: 0 0 18px; min-width: 0; break-inside: avoid; }
 .pf-title { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
 .pf-note { margin: 0 0 10px; font-size: var(--fs-small); line-height: 1.5; color: var(--text-muted); }
 .pf-title + .pf-note { margin-top: -6px; }
@@ -6442,8 +6410,9 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 .pf-find .txt-loss + ul svg { color: var(--status-loss); }
 .pf-notes { margin-bottom: 10px; }
 
-.pf-season { display: grid; grid-template-columns: 250px minmax(0, 260px); gap: 12px 36px; align-items: end; }
-.pf-form { width: 250px; max-width: 100%; }
+.pf-season { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 20px; }
+.pf-season .kv-list { flex: 1 1 130px; }
+.pf-form { flex: 0 1 190px; width: 190px; max-width: 100%; }
 .pf-phase, .pf-range { width: 100%; max-width: 340px; }
 .pf-bar-good { fill: var(--status-win); }
 .pf-bar-bad { fill: var(--status-loss); }
@@ -6516,30 +6485,130 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 .pf-focus-note { margin: 10px 0 0; }
 .pf-under-bar { margin-top: 10px; }
 
-.drawer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 24px 16px;
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border-subtle);
+.pf-focus { width: 100%; }
+.player-drawer .kv-row { flex-wrap: wrap; gap: 0 8px; }
+.player-drawer .kv-lbl { white-space: normal; }
+.player-drawer .kv-val { margin-left: auto; white-space: normal; overflow: visible; }
+
+/* Season by season, always at the bottom of the page */
+.pf-history { padding-top: 12px; border-top: 1px solid var(--border-strong); }
+.pf-history .pf-title { margin-bottom: 6px; }
+.pf-history .pf-title small { margin-left: 8px; font-size: var(--fs-micro); font-weight: 400; color: var(--text-muted); }
+.pf-history-scroll { max-height: 136px; overflow: auto; }
+.pf-table { width: 100%; border-collapse: collapse; font-size: var(--fs-data); }
+.player-drawer .pf-table th, .player-drawer .pf-table td { height: 24px; padding: 2px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border-subtle); }
+.player-drawer .pf-table th.num, .player-drawer .pf-table td.num { text-align: right; }
+.player-drawer .pf-table thead th { position: sticky; top: 0; font-size: var(--fs-micro); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-muted); background: var(--bg-elevated); }
+.player-drawer .pf-table tbody th { font-size: var(--fs-data); font-weight: 700; color: var(--text-primary); background: none; letter-spacing: 0; text-transform: none; }
+.pf-table tbody tr:last-child > * { border-bottom: none; }
+.pf-club { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+
+/* Dense: explanations live in tooltips */
+.pf-dense .pf-help, .pf-dense .pf-attr-text, .pf-dense .pf-factors .txt-sec { display: none; }
+.pf-dense .pf-block { padding-bottom: 12px; }
+.pf-dense .pf-title { margin-bottom: 5px; font-size: 14px; }
+.pf-dense .pf-attrs li { padding: 3px 0; }
+.pf-dense .pf-attr-name, .pf-dense .pf-use-name, .pf-dense .pf-find li, .pf-dense .pf-notes li { font-size: var(--fs-small); line-height: 1.35; }
+.pf-dense .pf-attr-val .rating-val { font-size: 15px; }
+.pf-dense .pf-radar .radar-svg { max-width: 196px; }
+.pf-dense .pf-legend { margin-top: 2px; font-size: var(--fs-micro); }
+.pf-dense .pf-find { margin-bottom: 4px; }
+.pf-dense .pf-find li, .pf-dense .pf-notes li { padding: 2px 0; }
+.pf-dense .pf-form { width: 130px; flex-basis: 130px; }
+.pf-dense .pf-phase, .pf-dense .pf-range { max-width: 210px; }
+.pf-dense .kv-list { gap: 0; }
+.pf-dense .pf-step { grid-template-columns: minmax(0, 1fr) auto 36px; gap: 8px; padding: 3px 0; }
+.pf-dense .pf-step-bar, .pf-dense .pf-step:first-child > span:empty:first-of-type { display: none; }
+.pf-dense .pf-step:first-child > span:nth-child(3) { display: none; }
+.pf-dense .pf-step-total { grid-template-columns: 1fr auto; }
+.pf-dense .pf-step-total .rating-val { font-size: 16px; }
+.pf-dense .pf-uses li, .pf-dense .pf-roles li { padding: 2px 0; }
+.pf-dense .pf-factors li { grid-template-columns: minmax(0, 1fr) auto; padding: 2px 0; }
+.pf-dense .pf-headline { margin-bottom: 4px; font-size: var(--fs-small); }
+.pf-dense .pf-headline .num { font-size: 17px; }
+.pf-dense .pf-note { margin-bottom: 4px; font-size: var(--fs-micro); line-height: 1.4; }
+.pf-dense .pf-focus-note { margin-top: 4px; }
+.pf-dense .pf-heroes { gap: 4px; margin-bottom: 4px; }
+.pf-dense .pf-heroes li { padding: 3px 7px; font-size: var(--fs-micro); }
+
+/* svg text keeps at least 12px on screen when the charts shrink */
+.pf-dense .pf-form .pf-svg-num { font-size: 20px; }
+.pf-dense .pf-phase text, .pf-dense .pf-range text { font-size: 17px; }
+.pf-dense .pf-radar .radar-svg text { font-size: 14px; }
+.pf-dense .pf-roles { display: grid; grid-template-columns: repeat(5, 1fr); }
+.pf-dense .pf-roles li { display: flex; flex-direction: column; gap: 3px; border-top: none; }
+.pf-dense .pf-roles li > span:nth-child(2) { display: none; }
+.pf-dense .pf-roles .role-tag { align-self: center; min-width: 0; padding: 1px 2px; letter-spacing: 0; }
+.pf-dense .pf-season { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; }
+.pf-dense .pf-form { flex: none; width: 150px; }
+.pf-dense .pf-season .kv-list { flex: none; flex-direction: row; justify-content: space-between; }
+.pf-dense .pf-season .kv-row { flex-direction: column; align-items: flex-start; }
+.pf-dense .pf-season .kv-val { margin-left: 0; }
+.pf-dense .pf-head { padding: 8px 24px; }
+.pf-dense .pf-portrait { width: 52px; height: 52px; }
+.pf-dense .pf-portrait > * { width: auto; height: 50px; }
+.pf-dense .pf-name { font-size: 24px; }
+.pf-dense .pf-names { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.pf-dense .pf-names .pf-tags { margin: 0; }
+.pf-dense .pf-names .pf-sub { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: var(--fs-small); }
+.pf-dense .pf-rank { margin-top: 5px; }
+.pf-dense .pf-big-val, .pf-dense .pf-big-val .rating-val { font-size: 28px; }
+.pf-dense .pf-big-val .rating-range { font-size: 19px; }
+.pf-dense .pf-big-lbl { margin-top: 2px; }
+.pf-dense .drawer-body { padding: 10px 24px 8px; }
+.pf-dense .pf-flow { column-gap: 27px; }
+.pf-dense .pf-history { padding-top: 6px; }
+.pf-dense .pf-history .pf-title { margin-bottom: 2px; }
+
+
+.pf-stam { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); }
+.pf-stam > span { color: var(--text-muted); }
+.pf-stam > progress { flex: 1; min-width: 30px; }
+
+/* Header in one row; the buttons sit under the close button */
+.pf-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+  align-items: center;
+  gap: 12px 32px;
+}
+.pf-side { display: flex; align-items: center; justify-content: flex-end; flex-direction: row-reverse; gap: 14px; }
+.drawer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 400px; }
+.drawer-actions .deal-blocked { flex-basis: 100%; margin: 0; text-align: right; }
+
+/* One screen: the table takes the height that is left, at least two seasons, and scrolls inside itself */
+@media (min-width: 1100px) {
+  .player-drawer .drawer-body { display: flex; flex-direction: column; }
+  .pf-flow { flex: none; }
+  .pf-history { flex: 1 0 116px; display: flex; flex-direction: column; min-height: 0; height: 116px; }
+  .pf-history-scroll { flex: 1 1 0; min-height: 0; max-height: none; }
+}
+
+@media (max-width: 1099px) {
+  .pf-flow { columns: 2; }
+  .pf-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .pf-ability { grid-column: 1 / -1; grid-row: 2; }
 }
 
 @media (max-width: 720px) {
-  .pf-head { padding: 14px 16px 12px; }
+  .pf-flow { columns: 1; }
+  .pf-head { padding: 12px 16px; }
   .pf-id { gap: 12px; }
   .pf-portrait { width: 48px; height: 52px; }
   .pf-portrait > * { width: 44px; height: auto; }
   .pf-name { font-size: 23px; }
-  .pf-ability { gap: 12px; margin-top: 12px; }
+  .pf-ability { gap: 12px; }
   .pf-big { min-width: 46px; }
   .pf-big-val, .pf-big-val .rating-val { font-size: 26px; }
   .pf-big-val .rating-range { font-size: 17px; }
-  .pf-tabs { padding: 0 6px; }
   .pf-scout { padding: 10px 16px; gap: 10px; }
   .player-drawer .drawer-body { padding: 16px 16px 24px; }
-  .pf-grid, .pf-grid-wide, .pf-season { grid-template-columns: minmax(0, 1fr); }
-  .drawer-actions { padding: 10px 16px 14px; }
+  .pf-side { align-self: start; }
+  .drawer-actions { order: 3; justify-content: flex-start; max-width: none; }
+  .pf-side { display: contents; }
+  .pf-tools { align-self: start; }
+  .drawer-actions { grid-column: 1 / -1; }
+  .drawer-actions .deal-blocked { text-align: left; }
 }
 
 /* Draft in one column: turn pinned on top, then the hero pool, both line-ups and the analysis */

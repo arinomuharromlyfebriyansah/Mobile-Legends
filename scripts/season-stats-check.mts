@@ -26,9 +26,13 @@ for (const club of ['ONIC', 'AE', 'GEEK']) {
   S.startCareerS18(club); ok(!Object.keys(STATE.seasonStats.teams).length && STATE.seasonStats.season === 18, 'a new career starts empty');
   playOut(STATE, S); audit(`${club} S18`);
   const top = ST.playerBoard('MVP')[0]; ok(STATE.summary.awards?.regSeasonMvp.name === top.name, `${club}: the season award goes to the leader of the MVP list`);
+  const keep = STATE.roster[0], shown = ST.playerSeasons(keep.id)[0]; const before = STATE.config.franchiseId;
   S.enterOffSeasonWindow(); if (STATE.screen === 'JOB_MARKET') continue;
   ok(STATE.seasonStats.season === 18 && F.shownSeason() === 18, 'the finished season stays on show in the window');
   while (STATE.offSeason) S.advanceDay(true); ok(STATE.seasonStats.season === 19 && !Object.keys(STATE.seasonStats.teams).length, 'the next season starts empty');
+  if (STATE.roster.some((p: any) => p?.id === keep.id)) { const l = ST.playerSeasons(keep.id); ok(l.length === 1 && JSON.stringify(l[0]) === JSON.stringify(shown) && l[0].season === 18 && l[0].clubId === before, 'the finished season moves to his history'); }
+  playOut(STATE, S); const top2 = ST.playerBoard('KILLS')[0]; const h = ST.playerSeasons(top2.id); ok(h[0].season === 19 && h[0].k === top2.k && h.every((x: any, i: number) => !i || x.season < h[i - 1].season), 'history newest first'); const size = JSON.stringify(STATE.statsArchive).length; ok(size < 20000, `archive stays small (${size})`);
+  S.startCareerS18(club); ok(!Object.keys(STATE.statsArchive).length && !ST.playerSeasons(STATE.roster[0].id).length, 'a new career has no history');
   if (club === 'AE') { for (const f of [ST.playerBoard, ST.teamBoard]) ok(!f('KILLS').length, 'empty boards'); }
 }
 // Live games

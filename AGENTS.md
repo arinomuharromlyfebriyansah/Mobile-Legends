@@ -214,7 +214,7 @@ src/
 - **Check**: `npx tsx scripts/today-check.mts`, `npx tsx scripts/contract-check.mts` and `npx tsx scripts/assistant-check.mts` must print PASS. Simulation scripts that play several seasons renew with `scripts/lib/renew.mts`.
 
 ## 25. Player Profile (added Dec 2026, owner request)
-- `ui/profileView.ts` draws the profile (drawer, four tabs: Ringkasan, Di pertandingan, Di luar pertandingan, Kontrak). `engine/playerReport.ts` works out everything on it, wording is in `data/text/profile.ts`.
+- `ui/profileView.ts` draws the profile: one full screen page without tabs that pops up (`#playerDrawer`). `fitProfile` picks the number of columns so that nothing scrolls; if needed, explanations move into tooltips (`.pf-dense`). A new block must keep the page on one screen at 1536x700, 1602x832 and 1440x900. Season by season statistics (`playerSeasons`, `STATE.statsArchive`) always come last. `engine/playerReport.ts` works out everything on it, wording is in `data/text/profile.ts`.
 - **The profile only states what the engine does.** Numbers come from the functions that apply them: `ratingParts` (team.ts), `phaseShape`, `duelProfile`, `formSd` (playerPerformance.ts), `signaturePts`, `familiarPts`, `unfamiliarPts` (heroDraft.ts), `instructionFit`, `environmentParts`, `annualGrowth` (development.ts). Never copy a formula into the view. When a rule changes, change its line in `data/text/profile.ts` in the same commit.
 - **Scouting still counts**: players of other clubs are read through `knownAttrs` / `scoutView`. Condition, growth and professionalism of others are never shown; personality from 60% knowledge.
 - `ambition` and `loyalty` run from 4 to 10. Do not compare them with values on a 0 to 100 scale.
@@ -251,7 +251,7 @@ src/
 ## 31. Line-up and Tactics Page (added Dec 2026, owner request)
 - **Invariant**: `STATE.roster[0..4]` are the lanes EXP, JGL, MID, GOLD, ROAM and may be `null`; from slot 5 on are the reserves, without gaps. Never `splice`, `push` or read `.length` on the roster: use `engine/lineup.ts` (`removeFromSquad`, `addToSquad`, `movePlayer`, `autoLineup`, `squadCount`).
 - **A player leaves**: a reserve with the same main role takes the lane, otherwise it stays empty. Empty lanes are shown on the map, in the sidebar and as a task on match day. If the manager ignores them, `fillEmptyLanes()` puts someone there just before the match and marks him `standIn`.
-- **AI clubs** (`coverDeparture`, `coverAiGaps` in `engine/aiWorld.ts`): when a starter leaves they look at once for someone in the same role in their own MDL team, among free agents and in independent MDL teams, within their budget.
+- **AI clubs** (`coverDeparture`, `coverAiGaps` in `engine/aiWorld.ts`): when a starter leaves they look at once for someone in the same role in their own MDL team, among free agents and in independent MDL teams, within their budget. A lane also counts as open when the import rule (two may start) keeps its only natural player out (`openLane`).
 - **Squad page = information only**. Every action on a player (lane, training, promotion, renewal, sale, MDL) is on the Tactics page or in his profile. Do not add buttons back to the Squad tables.
 - **Tactics page** (`ui/tacticsView.ts`, map in `ui/components/laneMap.ts`, our own drawing): at 1440x900 and 1602x832 nothing scrolls; extra content goes in a tab. Below 1180px one part at a time. Drag and drop must work with mouse and touch, and every move must also be possible with buttons.
 - **Check**: `npx tsx scripts/lineup-check.mts` must print PASS.

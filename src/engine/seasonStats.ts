@@ -1,4 +1,4 @@
-import type { LivePlayerStat, PerfSlot, Player, Role, SeasonPlayerStat, SeasonStats, SeasonTeamStat, Team } from '../types';
+import type { LivePlayerStat, PerfSlot, Player, PlayerSeasonLine, Role, SeasonPlayerStat, SeasonStats, SeasonTeamStat, Team } from '../types';
 import { clamp, hashSeed } from '../core/rng';
 import { STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
@@ -33,8 +33,35 @@ export interface BoxSide {
   lines: BoxLine[];
 }
 
+function toLine(season: number, p: SeasonPlayerStat, userClubId: string): PlayerSeasonLine {
+  return { season, clubId: p.teamId === 'USER' ? userClubId : p.teamId, g: p.g, k: p.k, d: p.d, a: p.a, mvp: p.mvp, rating: +(p.rating / p.g).toFixed(2), heroes: p.heroes.length };
+}
+
+/** Start the statistics of a season. The season before moves to the archive of its players. */
 export function resetSeasonStats(season: number): void {
-  STATE.seasonStats = { season, players: {}, teams: {} };
+  const old = STATE.seasonStats;
+  const alive = new Set([...STATE.worldPlayers, ...STATE.roster].map((p) => p?.id));
+  // Seasons from this one on can only belong to an earlier career
+  const kept: Record<string, PlayerSeasonLine[]> = {};
+  Object.entries(STATE.statsArchive ?? {}).forEach(([id, l]) => {
+    const past = l.filter((x) => x.season < season);
+    if (past.length && alive.has(id)) kept[id] = past;
+  });
+  if (old && old.season < season) {
+    Object.entries(old.players).forEach(([id, p]) => {
+      if (alive.has(id)) (kept[id] ??= []).push(toLine(old.season, p, old.userClubId ?? STATE.config.franchiseId));
+    });
+  }
+  STATE.statsArchive = kept;
+  STATE.seasonStats = { season, userClubId: STATE.config.franchiseId, players: {}, teams: {} };
+}
+
+/** Every recorded MPL ID season of a player, newest first; the one on show included. */
+export function playerSeasons(id: string): PlayerSeasonLine[] {
+  const s = ensureSeasonStats();
+  const now = s.players[id];
+  const past = (STATE.statsArchive?.[id] ?? []).filter((x) => x.season !== s.season);
+  return [...(now ? [toLine(s.season, now, s.userClubId ?? STATE.config.franchiseId)] : []), ...[...past].sort((x, y) => y.season - x.season)];
 }
 
 export function ensureSeasonStats(): SeasonStats {

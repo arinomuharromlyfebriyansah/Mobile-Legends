@@ -111,6 +111,18 @@ function newsLine(idTxt: string, enTxt: string): void {
 }
 
 /**
+ * Lanes for which a club has nobody of its own who can really start: no natural player, or only one
+ * the import rule keeps out (two imports may start). `foreignOk`: may the newcomer be an import?
+ */
+function openLane(orgId: string, role: Role): { open: boolean; foreignOk: boolean } {
+  const squad = mplOf(orgId);
+  const five = getClubRosterFromWorld(STATE.worldPlayers, orgId).slice(0, 5);
+  const missing = !squad.some((p) => p.role === role && !p.transferListed);
+  const kept = five.length === 5 && five[ROLES.indexOf(role)].role !== role;
+  return { open: missing || kept, foreignOk: squad.filter(isForeign).length < 3 && five.filter((p) => p.role !== role && isForeign(p)).length < 2 };
+}
+
+/**
  * Make sure every AI club can field a natural player in every role and has a bench.
  * Run when a new season is launched (after the off-season market and retirements).
  */
@@ -121,9 +133,7 @@ export function ensureAiSquads(only?: string): number {
   (only ? [only] : aiOrgIds()).forEach((orgId) => {
     const club = getS18ClubProfile(orgId);
     const sign = (role: Role, why: string): boolean => {
-      const squad = mplOf(orgId);
-      const foreignOk = squad.filter(isForeign).length < 3;
-      const c = bestCandidate(orgId, role, foreignOk);
+      const c = bestCandidate(orgId, role, openLane(orgId, role).foreignOk);
       if (!c) return false;
       const from = c.source === 'ACADEMY' ? L('akademi', 'academy') : c.p.orgName ?? 'LFT';
       assignToAiClub(c.p, orgId, 'STARTER');
@@ -135,7 +145,7 @@ export function ensureAiSquads(only?: string): number {
       return true;
     };
     ROLES.forEach((role) => {
-      if (!mplOf(orgId).some((p) => p.role === role && !p.transferListed)) sign(role, 'role');
+      if (openLane(orgId, role).open) sign(role, 'role');
     });
     let guard = 0;
     while (mplOf(orgId).length < minSquad && guard++ < 5) {
@@ -194,8 +204,9 @@ export function coverAiGaps(): void {
   if (!isCareer()) return;
   aiOrgIds().forEach((orgId) => {
     ROLES.forEach((role) => {
-      if (mplOf(orgId).some((p) => p.role === role && !p.transferListed)) return;
-      const c = bestCandidate(orgId, role, mplOf(orgId).filter(isForeign).length < 3, aiFreeJt(orgId));
+      const lane = openLane(orgId, role);
+      if (!lane.open) return;
+      const c = bestCandidate(orgId, role, lane.foreignOk, aiFreeJt(orgId));
       if (!c) return;
       const club = getS18ClubProfile(orgId);
       const from = c.source === 'ACADEMY' ? 'akademi MDL' : c.p.orgName;

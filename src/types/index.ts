@@ -84,8 +84,24 @@ export interface SeasonTeamStat {
   towers: number;
 }
 
+/** One finished season of a player, kept for his profile. */
+export interface PlayerSeasonLine {
+  season: number;
+  clubId: string;
+  g: number;
+  k: number;
+  d: number;
+  a: number;
+  mvp: number;
+  /** Average rating */
+  rating: number;
+  heroes: number;
+}
+
 export interface SeasonStats {
   season: number;
+  /** The club behind team id USER in this season */
+  userClubId?: string;
   players: Record<string, SeasonPlayerStat>;
   teams: Record<string, SeasonTeamStat>;
 }
@@ -1810,6 +1826,8 @@ export interface GameState {
   /** Per-game log of the user's matches for post-match analysis. */
   matchLog: MatchLogEntry[];
   seasonStats: SeasonStats | null;
+  /** Finished seasons by player id */
+  statsArchive: Record<string, PlayerSeasonLine[]>;
   media: MediaState | null;
   narrative: NarrativeState | null;
   promises: PlayerPromise[];

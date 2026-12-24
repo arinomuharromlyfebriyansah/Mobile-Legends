@@ -859,14 +859,14 @@ body.sidebar-collapsed .fm-collapse-icon {
   box-shadow: var(--shadow-modal);
 }
 
-/* Player profile: slides over from the right, full screen on phones */
+/* Player profile: one full screen page that pops up */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
   background: var(--backdrop-drawer);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--motion-base) ease-out;
+  transition: opacity var(--motion-pop) var(--ease-pop);
   z-index: 120;
 }
 
@@ -877,23 +877,22 @@ body.sidebar-collapsed .fm-collapse-icon {
 
 .player-drawer {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: var(--drawer-w);
-  max-width: 96vw;
+  inset: 0;
   background: var(--bg-elevated);
-  border-left: 1px solid var(--border-strong);
-  transform: translateX(100%);
-  transition: transform var(--motion-base) ease-out;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.94);
+  transition: opacity var(--motion-base) ease-out, transform var(--motion-pop) var(--ease-pop), visibility 0s linear var(--motion-pop);
   z-index: 125;
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-drawer);
 }
 
 .player-drawer.open {
-  transform: translateX(0);
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
 }
 
 .drawer-body {

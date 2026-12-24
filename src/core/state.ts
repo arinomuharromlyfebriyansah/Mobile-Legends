@@ -67,6 +67,7 @@ const blankState = (): GameState => ({
   oppTarget: null,
   matchLog: [],
   seasonStats: null,
+  statsArchive: {},
   media: null,
   narrative: null,
   promises: [],
