@@ -84,6 +84,7 @@
 
   /* Type */
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Saira Condensed', 'Arial Narrow', sans-serif;   /* player profile */
   --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --fs-title: 22px;   /* page title, 600 */
   --fs-tile:  12px;   /* tile header, 600, uppercase, letter-spacing .06em */

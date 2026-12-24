@@ -176,3 +176,6 @@ export function buildRealS18Squad(orgId: string): { roster: Player[]; coach: Coa
   const coach = COACHES.find((c) => c.id === club.coachId) || COACHES[0];
   return { roster: [...starters, subPlayer], coach, club };
 }
+
+/** Players without an MPL club: academy sides, free agents, clubs abroad. */
+export const NEUTRAL_CLUB_COLOR = '#475569';

@@ -23,7 +23,7 @@ import { renderRadarChart } from './components/radarChart';
 import { renderTileEmpty } from './components/tile';
 import { onGlobalKeydown, registerActions } from './events';
 import { icon, stripEmoji } from './icons';
-import { fitProfile, renderPlayerProfile } from './profileView';
+import { dressProfile, fitProfile, renderPlayerProfile } from './profileView';
 import { renderFactorLine } from './analysisView';
 
 const FOCUSABLE_SELECTOR =
@@ -451,6 +451,8 @@ export function copyShareCard(): void {
 }
 
 function showProfile(p: Player, slot: number | null): void {
+  const drawer = document.getElementById('playerDrawer');
+  if (drawer) dressProfile(drawer, p);
   openDrawer(renderPlayerProfile(p, slot), p.id);
 }
 

@@ -1,4 +1,6 @@
 import '@fontsource-variable/inter';
+import '@fontsource/saira-condensed/latin-600.css';
+import '@fontsource/saira-condensed/latin-700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';

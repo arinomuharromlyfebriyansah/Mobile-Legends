@@ -50,12 +50,15 @@ function inkFor([r, g, b]: [number, number, number]): string {
 
 export function applyClubAccent(color: string): void {
   if (typeof document === 'undefined' || !document.documentElement?.style) return;
+  setAccent(document.documentElement.style, color);
+}
+
+export function setAccent(rootStyle: CSSStyleDeclaration, color: string): void {
   const rgb = parseHexRgb(color);
   if (!rgb) return;
   const [r, g, b] = rgb;
   const onToken = inkFor(rgb);
 
-  const rootStyle = document.documentElement.style;
   rootStyle.setProperty('--accent-club', color);
   rootStyle.setProperty('--accent-club-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
   rootStyle.setProperty('--accent-on', onToken);

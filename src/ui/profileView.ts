@@ -1,7 +1,7 @@
 import type { AttrKey, GamePhase, Player } from '../types';
-import { promisedWageJt } from '../engine/playerFuture';
+import { futureLevel, hasFutureTopic, isCalmed, levelLabel, promisedWageJt, promiseOf } from '../engine/playerFuture';
 import { squadCount } from '../engine/lineup';
-import { getS18ClubProfile } from '../data/clubs';
+import { getS18ClubProfile, NEUTRAL_CLUB_COLOR } from '../data/clubs';
 import { L } from '../core/i18n';
 import { STATE } from '../core/state';
 import { PERSONALITY_INFO } from '../data/chatLines';
@@ -29,11 +29,12 @@ import {
   type GrowthFactor,
   type StrengthToday
 } from '../engine/playerReport';
-import { freeScoutSlots, getScoutAssignments, isOwnPlayer, looksLikeWonderkid, scoutView, visibleTrait, type ScoutView } from '../engine/scouting';
+import { fmtScoutRange, freeScoutSlots, getScoutAssignments, isOwnPlayer, looksLikeWonderkid, scoutView, visibleTrait, type ScoutView } from '../engine/scouting';
 import { betweenSeasons, registrationOpen } from '../engine/seasonFlow';
 import { playerSeasons } from '../engine/seasonStats';
 import { initPlayerDyn, moraleBadge, offRolePenalty } from '../engine/team';
-import { clubEmblem } from './components/emblem';
+import { clubColor, clubDevice, clubEmblem } from './components/emblem';
+import { setAccent } from './sidebar';
 import { heroImage, playerPhoto } from './components/packImage';
 import { ratingColorClass, ratingValue, roleTag, statBar } from './components/primitives';
 import { renderRadarChart } from './components/radarChart';
@@ -66,33 +67,14 @@ const tone = (v: number): string => (v > 0.04 ? 'txt-win' : v < -0.04 ? 'txt-los
 /** One subject inside a zone. The note is a tooltip on a computer and a line of text on a phone. */
 const section = (title: string, body: string, cls = '', note = ''): string => `
   <section class="pf-block ${cls}">
-    <h4 class="pf-title">${title}${note ? `<span class="pf-info" role="img" title="${note}" aria-label="${note}">${icon('info', 13)}</span>` : ''}</h4>
+    <h3 class="pf-title">${title}${note ? `<span class="pf-info" role="img" title="${note}" aria-label="${note}">${icon('info', 14)}</span>` : ''}</h3>
     ${note ? `<p class="pf-note pf-help">${note}</p>` : ''}
     ${body}
   </section>`;
-/** A group of subjects under one heading, in one or two columns. */
-const zone = (cls: string, title: string, cols: string[]): string => `
-  <section class="pf-zone ${cls}" aria-label="${title}">
-    <h3 class="pf-zone-title">${title}</h3>
-    <div class="pf-cols">${cols.map((c) => `<div class="pf-col">${c}</div>`).join('')}</div>
-  </section>`;
+const column = (cls: string, blocks: string[]): string => `<div class="pf-col ${cls}">${blocks.join('')}</div>`;
 const row = (label: string, value: string): string => `<div class="kv-row"><span class="kv-lbl">${label}</span><span class="kv-val">${value}</span></div>`;
 
 // ===== HEADER =====
-
-/** Ability now and the ceiling on one line, so the room to grow is visible. */
-function abilityTrack(s: Seen, ovr: number): string {
-  const pa = Math.max(ovr, s.own ? (s.p.potential ?? ovr) : s.view.pa.est);
-  const x = (v: number): string => `${Math.max(0, Math.min(100, ((v - 55) / 45) * 100)).toFixed(1)}%`;
-  const label = L(`Kemampuan ${Math.round(ovr)}, potensi ${Math.round(pa)}`, `Ability ${Math.round(ovr)}, potential ${Math.round(pa)}`);
-  return `
-    <svg class="pf-track" width="100%" height="14" role="img" aria-label="${label}">
-      <rect x="0" y="5" width="100%" height="4" rx="2" class="pf-track-rail" />
-      <line x1="${x(ovr)}" x2="${x(pa)}" y1="7" y2="7" class="pf-track-room" />
-      <rect x="0" y="5" width="${x(ovr)}" height="4" rx="2" class="pf-track-now ${ratingColorClass(Math.round(ovr))}" />
-      <circle cx="${x(pa)}" cy="7" r="5" class="pf-track-top ${ratingColorClass(Math.round(pa))}" />
-    </svg>`;
-}
 
 function stepButtons(slot: number | null): string {
   if (slot === null) return '';
@@ -107,50 +89,73 @@ function stepButtons(slot: number | null): string {
   return btn('prev') + btn('next');
 }
 
+/** Who he is and what he costs, in one line of facts under his name. */
+function facts(s: Seen): string {
+  const { p, slot, own, view } = s;
+  const c = p.contract;
+  const mine = slot !== null;
+  const promised = mine ? promisedWageJt(p) : null;
+  const money = (jt: number): string => `<span class="num">${fmtJt(jt)}</span>`;
+  const list: [string, string, string?][] = [
+    ['Role', p.role],
+    [L('Usia', 'Age'), `${p.age ?? 20} ${L('tahun', 'years')}`],
+    [L('Tim', 'Team'), p.orgName ?? '–']
+  ];
+  if (c?.squadRole || mine) list.push([L('Peran skuad', 'Squad role'), c?.isLoan ? L('Pinjaman', 'On loan') : squadRoleName(c?.squadRole, slot ?? 9)]);
+  list.push([L('Gaji', 'Wage'), `${money(c ? c.wageMonthlyIDR / 1_000_000 : (p.salary ?? 50))}<small>/${L('bulan', 'month')}</small>`]);
+  list.push([L('Sisa kontrak', 'Contract left'), c ? contractLeft(c.seasonsLeft) : `S${p.contractEnd ?? 19}`]);
+  if (mine && c && !c.isLoan) {
+    list.push(
+      promised === null
+        ? [L('Minta gaji', 'Asks for'), `${money(renewalAskJt(p))}<small>/${L('bulan', 'month')}</small>`, L('Perkiraan gaji yang dia minta saat kontraknya diperpanjang', 'What he is likely to ask for in a new contract')]
+        : [L('Kamu janjikan', 'You promised'), `<span class="txt-warn">min. ${money(promised)}</span>`, L('Kontrak baru yang kamu janjikan kepadanya', 'The new contract you promised him')]
+    );
+  }
+  if (c) list.push([L('Klausul pelepasan', 'Release clause'), money(c.releaseClauseIDR / 1_000_000)]);
+  list.push([L('Nilai pasar', 'Market value'), `${own || view.known ? '' : '± '}${money(calcMarketValueJt(p))}`]);
+  if (mine && p.transferListed && p.askJt) list.push([L('Harga jual', 'Asking price'), money(p.askJt)]);
+  if (mine && STATE.config.gameType === 'CAREER_S18' && !c?.isLoan) list.push([L('Bertahan', 'Staying'), futureTag(p) || (isCalmed(p) ? L('Yakin', 'Convinced') : levelLabel(futureLevel(p))), L('Keinginannya untuk tetap di klub', 'How much he wants to stay')]);
+  if (!own && !view.known) list.push([L('Pengetahuan scout', 'Scout knowledge'), `<span class="num">${view.knowledge}%</span>`, L('Makin tinggi, makin sempit kisaran angkanya. Kepribadian terlihat mulai 60%.', 'The higher, the narrower the ranges. Personality shows from 60%.')]);
+  return `<dl class="pf-facts">${list.map(([k, v, tip]) => `<div ${tip ? `title="${tip}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+}
+
 function header(s: Seen, acts: string): string {
   const { p, slot, own, view } = s;
   const ovr = own ? calcRoleOvr(p.attrs!, p.role) : view.ovr.est;
   const cmp = laneComparison(p);
-  const today = own && slot !== null ? strengthToday(p, slot).total : null;
-  const big = (label: string, value: string): string => `<div class="pf-big"><span class="pf-big-val">${value}</span><span class="pf-big-lbl">${label}</span></div>`;
-  const squad = slot === null ? '' : slot < 5 ? L(`starter ${ROLES[slot]}`, `${ROLES[slot]} starter`) : L('cadangan', 'reserve');
+  const club = p.clubId ?? p.orgId;
+  const score = (label: string, value: string, cls = ''): string => `<div class="pf-score ${cls}"><b class="num">${value}</b><span>${label}</span></div>`;
+  const flags = [
+    looksLikeWonderkid(p) ? 'Wonderkid' : '',
+    p.settling && own ? L('Adaptasi', 'Settling in') : '',
+    (p.burnoutDays ?? 0) > 0 && own ? 'Burnout' : '',
+    p.transferListed ? L('Dijual', 'For sale') : ''
+  ].filter(Boolean);
+  const nature = s.persona ? L(PERSONALITY_INFO[ensurePersonality(p)].id, PERSONALITY_INFO[ensurePersonality(p)].en) : '';
   return `
-    <div class="pf-head">
-      <div class="pf-id">
-        <span class="pf-portrait">${playerPhoto(p.baseName, 60) || clubEmblem(p.clubId ?? p.orgId, 50)}</span>
+    <header class="pf-head">
+      <div class="pf-band">
+        ${clubDevice(club)}
+        <span class="pf-portrait">${playerPhoto(p.baseName, 76) || clubEmblem(club, 60)}</span>
         <div class="pf-names">
           <h2 class="pf-name">${p.baseName}</h2>
-          <p class="pf-sub">${roleTag(p.role)} ${natFlag(p.nationality)} <span>${p.age ?? 20} ${L('tahun', 'years old')}</span><span>${p.orgName}${squad ? `, ${squad}` : ''}</span></p>
-          <p class="pf-tags">
-            ${s.persona ? `<span class="tag purple">${L(PERSONALITY_INFO[ensurePersonality(p)].id, PERSONALITY_INFO[ensurePersonality(p)].en)}</span>` : ''}
-            ${looksLikeWonderkid(p) ? '<span class="tag gold">Wonderkid</span>' : ''}
-            ${p.settling && own ? `<span class="tag gold">${L('Adaptasi', 'Settling in')}</span>` : ''}
-            ${(p.burnoutDays ?? 0) > 0 && own ? '<span class="tag red">Burnout</span>' : ''}
-            ${listedTag(p)} ${own ? futureTag(p) : ''}
-            <span class="pf-trait">${stripEmoji(own ? p.trait : visibleTrait(p))}</span>
-          </p>
+          <p class="pf-sub">${natFlag(p.nationality)}<span>${stripEmoji(own ? p.trait : visibleTrait(p))}</span>${nature ? `<span>${nature}</span>` : ''}${flags.map((f) => `<span class="pf-flag">${f}</span>`).join('')}</p>
+        </div>
+        <div class="pf-scores">
+          ${score('OVR', own ? `${Math.round(ovr)}` : fmtScoutRange(view.ovr), own || view.known ? '' : 'pf-guess')}
+          ${score(L('Potensi', 'Potential'), own ? `${Math.round(p.potential ?? ovr)}` : fmtScoutRange(view.pa), own || view.known ? '' : 'pf-guess')}
+          ${cmp?.rank ? score(own ? L(`dari ${cmp.of} ${p.role} MPL ID`, `of ${cmp.of} MPL ID ${p.role}`) : L(`perkiraan, dari ${cmp.of} ${p.role}`, `estimate, of ${cmp.of} ${p.role}`), `#${cmp.rank}`) : ''}
+        </div>
+        <div class="pf-side">
+          <div class="pf-tools">
+            ${stepButtons(slot)}
+            <button type="button" class="btn-icon" data-action="drawer-close" aria-label="${L('Tutup profil', 'Close profile')}">${icon('x', 16)}</button>
+          </div>
+          ${acts}
         </div>
       </div>
-      <div class="pf-ability">
-        ${big('OVR', own ? ratingValue(ovr) : scoutRangeValue(view.ovr, view.knowledge))}
-        <div class="pf-ability-mid">
-          ${abilityTrack(s, ovr)}
-          <p class="pf-rank">${
-            cmp?.rank
-              ? `<span>${L(`${own ? 'Peringkat' : 'Perkiraan peringkat'} <b class="num">${cmp.rank}</b> dari ${cmp.of} ${p.role} di MPL ID`, `${own ? 'Ranked' : 'Estimated'} <b class="num">${cmp.rank}</b> of ${cmp.of} ${p.role} players in MPL ID`)}</span>`
-              : ''
-          }${today === null ? '' : `<span>${L('Kekuatan hari ini', 'Strength today')} ${ratingValue(today)}</span>`}</p>
-        </div>
-        ${big(L('Potensi', 'Potential'), own ? ratingValue(p.potential ?? ovr) : scoutRangeValue(view.pa, view.knowledge))}
-      </div>
-      <div class="pf-side">
-        <div class="pf-tools">
-          ${stepButtons(slot)}
-          <button type="button" class="btn-icon" data-action="drawer-close" aria-label="${L('Tutup profil', 'Close profile')}">${icon('x', 16)}</button>
-        </div>
-        ${acts}
-      </div>
-    </div>`;
+      ${facts(s)}
+    </header>`;
 }
 
 // ===== SUMMARY =====
@@ -208,25 +213,25 @@ function seasonBlock(p: Player): string {
     </div>`;
 }
 
-/** What he can do: attributes beside their shape, and what the staff make of them. */
-function skillZone(s: Seen): string {
+/** What he can do: his shape against the lane, and what the staff make of it. */
+function skillColumn(s: Seen): string {
   const cmp = laneComparison(s.p);
   const verdict = assess(s.p, s.slot, !s.persona);
   const list = findings(verdict.good, true) + findings(verdict.bad, false);
-  return zone('pf-z-skill', L('Kemampuan', 'Ability'), [
+  return column('pf-c-skill', [
     section(
       L('Atribut', 'Attributes'),
       `<div class="pf-skill">
         <div class="pf-radar">
           ${renderRadarChart(knownAttrs(s.p), 200, cmp?.avg, false)}
-          ${cmp ? `<p class="pf-legend"><span class="pf-line-him">${s.p.baseName}</span><span class="pf-line-avg">${L(`Rata-rata ${s.p.role}`, `Average ${s.p.role}`)}</span></p>` : ''}
+          ${cmp ? `<p class="pf-legend"><span class="pf-line-avg">${L(`Rata-rata ${s.p.role} MPL ID`, `Average MPL ID ${s.p.role}`)}</span></p>` : ''}
         </div>
         ${attributeRows(s, cmp?.avg ?? null)}
       </div>`,
       '',
-      cmp ? L(`Angka kecil adalah selisih dengan rata-rata ${s.p.role} di MPL ID.`, `Small numbers compare him with the average ${s.p.role} in MPL ID.`) : ''
-    ) +
-      section(s.own ? L('Penilaian asisten', "Assistant's verdict") : L('Penilaian scout', "Scout's verdict"), list ? `<ul class="pf-find">${list}</ul>` : `<p class="pf-note">${L('Belum ada yang menonjol.', 'Nothing stands out yet.')}</p>`)
+      cmp ? L(`Angka kecil adalah selisih dengan rata-rata ${s.p.role} di MPL ID. Tiga atribut kunci paling menentukan OVR-nya.`, `Small numbers compare him with the average ${s.p.role} in MPL ID. The three key attributes weigh most in his OVR.`) : ''
+    ),
+    section(s.own ? L('Kata asisten', 'The assistant says') : L('Kata scout', 'The scout says'), list ? `<ul class="pf-find">${list}</ul>` : `<p class="pf-note">${L('Belum ada yang menonjol.', 'Nothing stands out yet.')}</p>`)
   ]);
 }
 
@@ -283,7 +288,7 @@ function phaseChart(shape: Record<GamePhase, number>): string {
   const mid = 50;
   const h = (v: number): number => Math.min(26, Math.max(2, Math.abs(v) * 11));
   return `
-    <svg class="pf-phase" viewBox="0 2 300 106" role="img" aria-label="${PHASES.map(([k, id, en]) => `${L(id, en)} ${signed(shape[k])}`).join(', ')}">
+    <svg class="pf-phase" viewBox="0 2 300 109" role="img" aria-label="${PHASES.map(([k, id, en]) => `${L(id, en)} ${signed(shape[k])}`).join(', ')}">
       <line x1="0" x2="300" y1="${mid}" y2="${mid}" class="pf-axis" />
       ${PHASES.map(([k, id, en], i) => {
         const v = shape[k];
@@ -333,7 +338,7 @@ function edgeRows(s: Seen): string {
     </div>`;
 }
 
-function matchZone(s: Seen): string {
+function matchColumns(s: Seen): string {
   const { p, slot, own } = s;
   const attrs = knownAttrs(p);
   const shape = phaseShape(attrs, p.role);
@@ -344,7 +349,6 @@ function matchZone(s: Seen): string {
   const uses = instructionUse(p, slot);
   const steady = sd <= 2 ? L('Sangat stabil', 'Very steady') : sd <= 2.9 ? L('Cukup stabil', 'Fairly steady') : L('Naik turun', 'Up and down');
   const clutchWord = attrs.clutch >= 85 ? L('Tenang', 'Calm') : attrs.clutch >= 76 ? L('Biasa saja', 'Neutral') : L('Mudah goyah', 'Shaky');
-
 
   const left = [
     own ? section(L('Kekuatan hari ini', 'Strength today'), strengthTable(s), '', L('Yang menambah dan mengurangi kekuatannya di laga berikutnya.', 'What adds to and takes from his strength in the next match.')) : '',
@@ -387,47 +391,16 @@ function matchZone(s: Seen): string {
           : `<p class="pf-note">${L('Belum punya hero andalan. Latihan hero pool bisa menambahnya.', 'No signature hero yet. Hero pool training can add one.')}</p>`
       }
       <div class="kv-list">
-        ${row(L('Nilai andalan / lain', 'Signature / other'), `<span class="num"><span class="txt-win">${signed(draft.signaturePts)}</span> / <span class="${tone(draft.otherPts)}">${signed(draft.otherPts)}</span></span>`)}
+        ${row(L('Nilai draft andalan / lain', 'Draft value, his / other'), `<span class="num"><span class="txt-win">${signed(draft.signaturePts)}</span> / <span class="${tone(draft.otherPts)}">${signed(draft.otherPts)}</span></span>`)}
       </div>`
     )
   ];
   // Without the strength table the left column has the room
   (own ? right : left).push(section(L('Duel dan tekanan', 'Duels and pressure'), edgeRows(s), '', L(`Duel dibandingkan ${p.role} dengan atribut 80. Tekanan bergantung pada kepribadiannya.`, `Duels against a ${p.role} rated 80. Pressure depends on his personality.`) + mateNote(s)));
-  return zone('pf-z-match', L('Di pertandingan', 'In matches'), [left.join(''), right.join('')]);
+  return column('pf-c-match', left) + column('', right);
 }
 
 // ===== BETWEEN MATCHES =====
-
-const FACTOR_NAMES: Record<GrowthFactor['id'], [string, string]> = {
-  AGE: ['Usia', 'Age'],
-  GAP: ['Ruang berkembang', 'Room to grow'],
-  ATTITUDE: ['Sikap latihan', 'Attitude in training'],
-  FACILITIES: ['Fasilitas klub', 'Club facilities'],
-  COACHING: ['Staf pelatih', 'Coaching staff'],
-  MENTOR: ['Pembimbing', 'Mentor'],
-  MINUTES: ['Menit bermain', 'Playing time'],
-  FORM: ['Performa', 'Form']
-};
-
-function growthBlock(p: Player): string {
-  const g = growthReport(p);
-  return `
-    <p class="pf-headline"><span class="num">${signed(g.perSeason)}</span> ${L('OVR per musim', 'OVR a season')}</p>
-    <ul class="pf-factors">
-      ${g.factors
-        .filter((f) => f.mood !== 'even')
-        .map(
-          (f) => `
-        <li title="${f.note.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}">
-          <span>${L(...FACTOR_NAMES[f.id])}</span>
-          <span class="txt-sec">${f.note}</span>
-          <span class="num ${f.mood === 'good' ? 'txt-win' : f.mood === 'bad' ? 'txt-loss' : 'txt-muted'}">${f.effect === null ? (f.mood === 'good' ? L('Baik', 'Good') : f.mood === 'bad' ? L('Buruk', 'Poor') : L('Sedang', 'Fair')) : f.mood === 'even' ? L('Normal', 'Normal') : `${signed(f.effect * 100, 0)}%`}</span>
-        </li>`
-        )
-        .join('')}
-    </ul>
-    ${g.ageing ? `<p class="pf-warn">${g.ageing}</p>` : ''}`;
-}
 
 function focusBlock(p: Player, slot: number): string {
   const active = p.indivFocus || 'NONE';
@@ -484,7 +457,7 @@ const tenth = (v: number | undefined, good: boolean): string => {
   return `<span class="${n >= 9 ? (good ? 'txt-win' : 'txt-warn') : ''}">${word}</span>`;
 };
 
-function clubZone(s: Seen): string {
+function clubColumn(s: Seen): string {
   const { p, slot, own } = s;
   const persona = ensurePersonality(p);
   const rapport = getRapport(p);
@@ -498,39 +471,14 @@ function clubZone(s: Seen): string {
          ${own ? row(L('Hubungan', 'With you'), `<span class="${rapport >= 65 ? 'txt-win' : rapport < 40 ? 'txt-loss' : ''}">${rapport >= 80 ? L('Sangat dekat', 'Very close') : rapport >= 65 ? L('Baik', 'Good') : rapport >= 40 ? L('Biasa', 'Neutral') : L('Renggang', 'Strained')} <span class="num">(${Math.round(rapport)})</span></span>`) : ''}
        </div>`
     : scoutFirst;
-  const nature = section(s.persona ? L(`Kepribadian: ${info.id}`, `Personality: ${info.en}`) : L('Kepribadian', 'Personality'), personality);
-  const left = own
-    ? section(L('Perkembangan', 'Development'), growthBlock(p), '', L('Yang mempercepat dan memperlambat hasil latihannya. Hal lain sedang normal.', 'What speeds up and slows down his training. Everything else is normal.')) + nature
-    : nature + section(L('Perkembangan', 'Development'), `<p class="pf-note">${L('Perkembangannya bergantung pada klub yang memilikinya. Perkiraan muncul setelah dia bergabung.', 'His growth depends on the club that owns him. A forecast appears once he joins.')}</p>`);
-  const right = [
-    contractBlock(s),
-    own && slot !== null ? section(L('Kebugaran', 'Fitness'), fitnessBlock(p)) : '',
-    !own && s.persona && STATE.config.gameType === 'CAREER_S18' ? section(L('Kebugaran', 'Fitness'), `<div class="kv-list">${row(L('Ketahanan tubuh', 'Durability'), L(...BODY_TEXT[durabilityLevel(p)]))}</div>`) + settlingBlock(p, false) : '',
-    own && slot !== null ? section(L('Fokus latihan', 'Training focus'), focusBlock(p, slot)) + settlingBlock(p, true) : ''
-  ];
-  return zone('pf-z-club', L('Di luar pertandingan', 'Between matches'), [left, right.join('')]);
-}
-
-// ===== CONTRACT =====
-
-function contractBlock(s: Seen): string {
-  const { p, slot } = s;
-  const c = p.contract;
-  const mine = slot !== null;
-  return section(
-        L('Kontrak dan nilai', 'Contract and value'),
-        `<div class="kv-list">
-          ${row(L('Gaji', 'Wage'), `<span class="num">${fmtJt(c ? c.wageMonthlyIDR / 1_000_000 : (p.salary ?? 50))}</span>/${L('bulan', 'month')}`)}
-          ${row(L('Sisa kontrak', 'Contract left'), c ? contractLeft(c.seasonsLeft) : `S${p.contractEnd ?? 19}`)}
-          ${mine ? row(L('Peran', 'Role'), squadRoleName(c?.squadRole, slot)) : ''}
-          ${c ? row(L('Klausul pelepasan', 'Release clause'), `<span class="num">${fmtJt(c.releaseClauseIDR / 1_000_000)}</span>`) : ''}
-          ${mine && c && !c.isLoan ? row(promisedWageJt(p) === null ? L('Minta gaji', 'Asks for') : L('Kamu janjikan', 'You promised'), `<span class="num">${promisedWageJt(p) === null ? '±' : 'min.'} ${fmtJt(renewalAskJt(p))}</span>/${L('bulan', 'month')}`) : ''}
-          ${c?.isLoan ? row(L('Status', 'Status'), L('Pinjaman', 'On loan')) : ''}
-          ${row(L('Nilai pasar', 'Market value'), `<span class="num">${s.own || s.view.known ? fmtJt(calcMarketValueJt(p)) : `${L('sekitar', 'about')} ${fmtJt(calcMarketValueJt(p))}`}</span>`)}
-          ${mine && p.transferListed && p.askJt ? row(L('Harga yang kamu minta', 'Your asking price'), `<span class="num">${fmtJt(p.askJt)}</span>`) : ''}
-        </div>
-        ${mine ? futureStatus(p) : ''}`
-  );
+  const nature = section(L('Kepribadian', 'Personality'), personality);
+  const open = slot !== null && (futureLevel(p) !== 'CALM' || promiseOf(p.id) || hasFutureTopic(p));
+  return column('pf-c-club', [
+    open ? section(L('Masa depan', 'His future'), futureStatus(p)) : '',
+    nature,
+    own && slot !== null ? section(L('Kebugaran', 'Fitness'), fitnessBlock(p)) + settlingBlock(p, true) + section(L('Fokus latihan', 'Training focus'), focusBlock(p, slot)) : '',
+    !own && s.persona && STATE.config.gameType === 'CAREER_S18' ? section(L('Kebugaran', 'Fitness'), `<div class="kv-list">${row(L('Ketahanan tubuh', 'Durability'), L(...BODY_TEXT[durabilityLevel(p)]))}</div>`) + settlingBlock(p, false) : ''
+  ]);
 }
 
 // ===== SEASON BY SEASON =====
@@ -550,8 +498,8 @@ function seasonHistory(p: Player): string {
   ];
   return `
     <section class="pf-history">
-      <div class="pf-now"><h3 class="pf-zone-title">${L('Performa musim ini', 'This season')}</h3>${seasonBlock(p)}</div>
-      <div class="pf-past"><h3 class="pf-zone-title">${L('Statistik tiap musim', 'Season by season')} <small>${L('Musim reguler MPL ID', 'MPL ID regular season')}</small></h3>
+      <div class="pf-now"><h3 class="pf-title">${L('Performa musim ini', 'This season')}</h3>${seasonBlock(p)}</div>
+      <div class="pf-past"><h3 class="pf-title">${L('Statistik tiap musim', 'Season by season')} <small>${L('Musim reguler MPL ID', 'MPL ID regular season')}</small></h3>
       ${
         rows.length
           ? `<div class="pf-history-scroll" tabindex="0" role="region" aria-label="${L('Statistik tiap musim', 'Season by season')}">
@@ -575,30 +523,25 @@ function seasonHistory(p: Player): string {
 
 // ===== FRAME =====
 
-function scoutBar(s: Seen): string {
+function scoutButton(s: Seen): string {
   if (s.own || s.view.known) return '';
   const job = getScoutAssignments().find((a) => a.kind === 'PLAYER' && a.playerId === s.p.id);
   const busy = freeScoutSlots() <= 0;
-  return `
-    <div class="pf-scout">
-      <span>${L('Pengetahuan scout', 'Scout knowledge')} <b class="num">${s.view.knowledge}%</b></span>
-      ${statBar(s.view.knowledge, s.view.knowledge >= 60 ? 'info' : 'warn', `${L('Pengetahuan scout', 'Scout knowledge')} ${s.view.knowledge}%`)}
-      ${
-        job
-          ? `<button type="button" class="btn-sm" data-action="scout-cancel" data-assign-id="${job.id}">${L('Batalkan pantauan', 'Stop scouting')}</button>`
-          : `<button type="button" class="btn-sm" data-action="scout-assign-player" data-player-id="${s.p.id}" ${busy ? `disabled title="${L('Semua scout sedang bertugas', 'All scouts are busy')}"` : ''}>${L('Tugaskan scout', 'Assign scout')}</button>`
-      }
-    </div>`;
+  return job
+    ? `<button type="button" class="btn-sm" data-action="scout-cancel" data-assign-id="${job.id}">${L('Batalkan pantauan', 'Stop scouting')}</button>`
+    : `<button type="button" class="btn-sm" data-action="scout-assign-player" data-player-id="${s.p.id}" ${busy ? `disabled title="${L('Semua scout sedang bertugas', 'All scouts are busy')}"` : ''}>${L('Tugaskan scout', 'Assign scout')}</button>`;
 }
 
-function actions(p: Player, slot: number | null): string {
+function actions(s: Seen): string {
+  const { p, slot } = s;
   const emergency = slot === null && !registrationOpen() && squadCount() < 5 && p.tier === 'LFT';
   const body = emergency
     ? `<button type="button" class="btn-primary drawer-action-grow" data-action="drawer-sign-player" data-player-id="${p.id}">${icon('check', 14)} ${L('Rekrut ke skuad', 'Sign to squad')}</button>`
     : STATE.config.gameType === 'CAREER_S18' && STATE.screen !== 'SETUP'
       ? profileDealActions(p, slot)
       : '';
-  return body.trim() ? `<div class="drawer-actions">${body}</div>` : '';
+  const all = `${scoutButton(s)}${body}`;
+  return all.trim() ? `<div class="drawer-actions">${all}</div>` : '';
 }
 
 export function renderPlayerProfile(p: Player, slot: number | null): string {
@@ -607,12 +550,16 @@ export function renderPlayerProfile(p: Player, slot: number | null): string {
   const view = scoutView(p);
   const s: Seen = { p, slot, own, view, persona: own || view.showsPersonality };
   return `
-    ${header(s, actions(p, slot))}
-    ${scoutBar(s)}
+    ${header(s, actions(s))}
     <div class="drawer-body">
-      <div class="pf-zones">${skillZone(s)}${matchZone(s)}${clubZone(s)}</div>
+      <div class="pf-grid">${skillColumn(s)}${matchColumns(s)}${clubColumn(s)}</div>
       ${seasonHistory(p)}
     </div>`;
+}
+
+/** The page wears the colours of his own club. */
+export function dressProfile(drawer: HTMLElement, p: Player): void {
+  setAccent(drawer.style, clubColor(p.clubId ?? p.orgId) ?? NEUTRAL_CLUB_COLOR);
 }
 
 /** Narrower than this the profile is an ordinary scrolling page. */
@@ -622,12 +569,27 @@ const ONE_SCREEN_MIN = 1100;
 export function fitProfile(drawer: HTMLElement): void {
   const body = drawer.querySelector<HTMLElement>('.drawer-body');
   if (!body) return;
+  drawer.style.removeProperty('--pf-row');
+  drawer.style.removeProperty('--pf-gap');
   if (body.clientWidth < ONE_SCREEN_MIN) {
     delete drawer.dataset.fit;
     return;
   }
+  const fits = (): boolean => body.scrollHeight <= body.clientHeight + 1;
   for (const level of ['4', '3', '2', '1']) {
     drawer.dataset.fit = level;
-    if (body.scrollHeight <= body.clientHeight + 1) return;
+    if (fits()) break;
+  }
+  if (!fits()) return;
+  // What is still free goes into the lines and the space between the blocks
+  const size = (name: string): number => parseFloat(getComputedStyle(drawer).getPropertyValue(name));
+  const [line, gap] = [size('--pf-row'), size('--pf-gap')];
+  for (let n = 1; n <= 6; n++) {
+    drawer.style.setProperty('--pf-row', `${line + n}px`);
+    drawer.style.setProperty('--pf-gap', `${gap + n * 2}px`);
+    if (fits()) continue;
+    drawer.style.setProperty('--pf-row', `${line + n - 1}px`);
+    drawer.style.setProperty('--pf-gap', `${gap + (n - 1) * 2}px`);
+    return;
   }
 }

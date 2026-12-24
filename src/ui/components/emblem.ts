@@ -69,3 +69,9 @@ export function clubEmblem(teamId: string, size = 20): string {
     </svg>
   `;
 }
+
+/** The club's shield device on its own, for a large pattern. Unknown clubs get none. */
+export function clubDevice(teamId: string): string {
+  const d = CLUB_DIVISION[resolveClubId(teamId)];
+  return d ? `<svg class="pf-device" viewBox="0 0 32 36" aria-hidden="true" preserveAspectRatio="xMidYMid slice">${CHARGE[d[0]]}</svg>` : '';
+}
