@@ -68,6 +68,7 @@ export const STATE: GameState = {
   narrative: null,
   promises: [],
   managerTrust: null,
+  delegated: [],
   passedTasks: null,
   squadQuestions: [],
   rumourRecord: {},

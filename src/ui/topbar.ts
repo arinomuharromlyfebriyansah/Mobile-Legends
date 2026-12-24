@@ -572,6 +572,14 @@ export function renderTopBar(): string {
             ${icon('trophy', 15)}
             <span>Hall of Fame</span>
           </button>
+          ${
+            isSeason && STATE.config.gameType === 'CAREER_S18'
+              ? `<button type="button" class="overflow-item" role="menuitem" data-action="open-delegation">
+            ${icon('users', 15)}
+            <span>${L('Tugas asisten', 'Assistant duties')}</span>
+          </button>`
+              : ''
+          }
           <button type="button" class="overflow-item" role="menuitem" data-action="open-image-pack">
             ${icon('layers', 15)}
             <span>${L('Paket gambar', 'Image pack')}</span>

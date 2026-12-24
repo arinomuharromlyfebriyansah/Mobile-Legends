@@ -6390,3 +6390,54 @@ progress.stat-bar.tone-spec::-moz-progress-bar        { background: var(--status
 .deal-card > .today-list {
   border-top: 0;
 }
+
+/* ===== Who takes care of what ===== */
+.duty-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.duty-choice {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.duty-choice button {
+  min-height: 34px;
+  min-width: 76px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-data);
+  cursor: pointer;
+}
+
+.duty-choice button[aria-pressed='true'] {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-club);
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .duty-choice button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+.inbox-detail-body p {
+  margin: 0;
+}
+
+.inbox-detail-body p + p {
+  margin-top: 14px;
+}

@@ -4,6 +4,7 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { ensureAiClubs } from './aiClubs';
 import { adjustBoardConfidence, getDerbyInfo } from './boardEngine';
+import { isDelegated } from './assistantDesk';
 import { exPlayerEdge, exPlayersOf } from './exPlayers';
 import { sendLetter } from './inboxVoice';
 import { numberWord, remember, type Facts, type Slots } from './narrative';
@@ -142,6 +143,8 @@ function openPress(kind: 'PRE' | 'POST', opp: Team, questions: PressQuestion[], 
   const m = ensureMedia();
   // An unanswered conference is attended by the assistant (small media penalty)
   if (m.press && !m.press.done) skipPressConference(true);
+  // Handed to the assistant: polite answers, nothing gained and nothing lost
+  if (isDelegated('PRESS')) return;
   const conf: PressConference = { kind, oppId: opp.id, oppShort: opp.short, day: STATE.calDay, questions, answered: {}, done: false };
   m.press = conf;
   sendLetter(kind === 'PRE' ? 'press_pre' : 'press_post', {

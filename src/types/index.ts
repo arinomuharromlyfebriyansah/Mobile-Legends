@@ -596,6 +596,9 @@ export interface TransferRumour {
   textEn: string;
 }
 
+/** Matters that can be handed to the assistant (engine/assistantDesk.ts). */
+export type TaskArea = 'BIDS' | 'TALKS' | 'CONTRACTS' | 'LOANS' | 'SQUAD' | 'PRESS' | 'CUP' | 'SHORT_SQUAD';
+
 export type SquadAnswer = 'REINVEST' | 'HIS_WISH' | 'REPLACEMENT' | 'OWN_IT' | 'END_TALK';
 
 /** A teammate asks why a good player was sold. */
@@ -1748,6 +1751,8 @@ export interface GameState {
   promises: PlayerPromise[];
   /** Promises to players over the whole career: players talk. */
   managerTrust: { kept: number; broken: number } | null;
+  /** Matters the assistant settles instead of holding "Lanjut". */
+  delegated: TaskArea[];
   /** Tasks of one date (absolute day) that the manager chose to let pass. */
   passedTasks: { day: number; ids: string[] } | null;
   squadQuestions: SquadQuestion[];

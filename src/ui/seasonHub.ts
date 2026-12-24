@@ -1898,7 +1898,7 @@ export function renderInboxTab(): string {
                 <h2 class="inbox-detail-title">${stripEmoji(L(activeMsg.titleId, activeMsg.titleEn))}</h2>
                 ${activeMsg.from ? `<p class="inbox-detail-from">${L('Dari', 'From')} ${activeMsg.from}</p>` : ''}
               </header>
-              <div class="inbox-detail-body">${stripEmoji(L(activeMsg.bodyId, activeMsg.bodyEn))}</div>
+              <div class="inbox-detail-body">${L(activeMsg.bodyId, activeMsg.bodyEn).split(/\n{2,}/).map((x) => `<p>${stripEmoji(x)}</p>`).join('')}</div>
               ${activeMsg.chips?.length && getLang() === 'id' ? `<ul class="inbox-chips" aria-label="Data terkait">${activeMsg.chips.map((c) => `<li class="num">${c}</li>`).join('')}</ul>` : ''}
               ${renderLetterActions(activeMsg)}
               ${

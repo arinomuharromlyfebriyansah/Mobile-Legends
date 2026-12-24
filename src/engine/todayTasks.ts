@@ -1,7 +1,8 @@
-import type { Player, TransferDeal } from '../types';
+import type { Player, TaskArea, TransferDeal } from '../types';
 import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile } from '../data/clubs';
+import { isDelegated } from './assistantDesk';
 import { expiredPlayers } from './contracts';
 import { activeDeals, endTalks, getDeal, needsAnswer } from './deals';
 import { fmtJt } from './financeEngine';
@@ -96,6 +97,22 @@ function dealTask(d: TransferDeal): TodayTask | null {
   };
 }
 
+/** The assistant takes care of it. Rare warnings always come to the manager. */
+function delegated(t: TodayTask): boolean {
+  const deal = t.playerId ? activeDeals().find((d) => d.playerId === t.playerId) : null;
+  const area: Record<Exclude<TaskKind, 'NOTICE'>, TaskArea> = {
+    SHORT_SQUAD: 'SHORT_SQUAD',
+    RACE: 'TALKS',
+    DEAL: deal?.dir === 'OUT' ? 'BIDS' : 'TALKS',
+    LOAN: 'LOANS',
+    CONTRACT: 'CONTRACTS',
+    PROMISE: 'CONTRACTS',
+    SQUAD: 'SQUAD',
+    CUP: 'CUP'
+  };
+  return t.kind !== 'NOTICE' && isDelegated(area[t.kind]);
+}
+
 /** Everything that holds the button today, the most serious first. */
 export function todayTasks(): TodayTask[] {
   if (!career() || STATE.screen !== 'SEASON' || STATE.jobMarket) return [];
@@ -182,7 +199,7 @@ export function todayTasks(): TodayTask[] {
   (STATE.inbox ?? []).filter((m) => m.stop && !m.read).forEach((m) =>
     out.push({ id: `note:${m.id}`, kind: 'NOTICE', title: L(m.titleId, m.titleEn), detail: L('Peringatan penting. Bacalah sebelum melanjutkan.', 'An important warning. Read it before you go on.'), msgId: m.id, pass: L('Mengerti', 'Understood') })
   );
-  return out.filter((t) => !passed(t.id));
+  return out.filter((t) => !passed(t.id) && !delegated(t));
 }
 
 /** Let a task pass with its stated choice. Never works on a squad that is too small. */

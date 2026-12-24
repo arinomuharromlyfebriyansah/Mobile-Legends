@@ -5,6 +5,7 @@ import { playPreSeasonCupLive, simPreSeasonCup } from '../engine/mdlLeague';
 import { advanceDay, concludeSeason } from '../engine/season';
 import { pendingScreen, seasonOver } from '../engine/seasonFlow';
 import { fillSquad, passTask, todayTasks, type TodayTask } from '../engine/todayTasks';
+import { openDelegation } from './delegationView';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
 import { closeModal, openModal } from './modals';
@@ -91,6 +92,7 @@ function showToday(tasks: TodayTask[]): void {
     </ul>
     <div class="modal-footer-actions">
       <button type="button" class="btn-sm" data-action="modal-close">${L('Tutup', 'Close')}</button>
+      <button type="button" class="btn-sm" data-action="open-delegation">${L('Tugas asisten', 'Assistant duties')}</button>
       ${canPassAll ? `<button type="button" class="btn-sm" data-action="today-pass-all">${L('Lewati semua dan lanjut', 'Let all pass and continue')}</button>` : ''}
     </div>
   `);
@@ -112,6 +114,7 @@ export function initContinueBindings(): void {
   bound = true;
   registerActions({
     'topbar-continue': () => continueCareer(),
+    'open-delegation': () => openDelegation(),
     'today-open': (el) => {
       const t = todayTasks().find((x) => x.id === el.dataset.task);
       if (t) openTask(t);

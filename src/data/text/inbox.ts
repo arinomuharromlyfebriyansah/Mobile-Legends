@@ -539,6 +539,14 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { when: 'trait=PROFESSIONAL', title: 'Kontrak selesai', body: 'Kontrakku berakhir dan tugasku di sini selesai. Aku sudah berpamitan kepada staf dan rekan setim. Semoga tim ini mendapat musim yang baik.' }
     ]
   },
+  assistant_report: {
+    sender: 'assistant',
+    lines: [
+      { title: 'Yang kuselesaikan hari ini', body: 'Sesuai permintaan Coach, aku mengurus beberapa hal tanpa mengganggu. Ini daftarnya.' },
+      { title: 'Laporan singkat', body: 'Beberapa urusan berakhir hari ini, jadi aku mengambil keputusan atas nama Coach. Bila ada yang ingin Coach pegang lagi, ubah saja pembagian tugasnya.' },
+      { when: 'again>=2', title: 'Catatan dari meja sebelah', body: 'Seperti biasa, aku membereskan yang jatuh tempo hari ini. Rinciannya di bawah.' }
+    ]
+  },
   signing: {
     sender: 'finance',
     lines: [

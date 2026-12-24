@@ -99,6 +99,7 @@ import {
 } from './team';
 import { onSeasonEnd, resetFutures, tickFutures } from './playerFuture';
 import { tickSquadQuestions } from './squadQuestions';
+import { settleDelegated } from './assistantDesk';
 import { fillSquad, squadShort, todayTasks } from './todayTasks';
 import { settleAddOns, processPayments } from './payments';
 import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
@@ -151,6 +152,7 @@ export function startCareerS18(orgId?: string, profile?: ManagerProfile): void {
   STATE.playerChats = {};
   STATE.inbox = [];
   STATE.promises = [];
+  STATE.delegated = [];
   STATE.managerTrust = null;
   STATE.squadQuestions = [];
   STATE.rumourRecord = {};
@@ -618,6 +620,7 @@ export function openPreMatchForRegular(um: UserMatchInfo | null): void {
 
 /** Move to the next date and start whatever it brings. */
 function nextDay(): void {
+  settleDelegated();
   STATE.calDay++;
   processPayments();
   tickFutures();
@@ -636,6 +639,7 @@ function nextDay(): void {
 
 /** One day of the transfer window. The day after its last one starts the season. */
 function advanceWindow(silent: boolean): boolean {
+  settleDelegated();
   const os = STATE.offSeason!;
   if (os.day < os.maxDays) advanceOffSeasonDay(true);
   else if (os.seasonReady) {
