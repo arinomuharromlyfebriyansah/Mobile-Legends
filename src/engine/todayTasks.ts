@@ -1,0 +1,224 @@
+import type { Player, TransferDeal } from '../types';
+import { L } from '../core/i18n';
+import { requestRender, STATE } from '../core/state';
+import { getS18ClubProfile } from '../data/clubs';
+import { activeDeals, endTalks, getDeal, needsAnswer } from './deals';
+import { fmtJt } from './financeEngine';
+import { markInboxRead } from './lockerRoom';
+import { validateRosterAddImportQuota } from './ovr';
+import { today } from './payments';
+import { promises, promiseTitle } from './playerFuture';
+import { promoteFromAcademy, signWorldPlayer } from './season';
+import { registrationOpen } from './seasonFlow';
+import { isOpenQuestion, questions } from './squadQuestions';
+import { returnLoanPlayer } from './transferEngine';
+
+/**
+ * What holds the "Lanjut" button today. Only things whose last day is today, a race that has just
+ * begun, and rare warnings. Everything else is a mark in the inbox. Rule: every task can be
+ * passed with a clear choice; the one that cannot (fewer than five players) has a way out that
+ * always works (fillSquad).
+ */
+
+export type TaskKind = 'SHORT_SQUAD' | 'RACE' | 'DEAL' | 'LOAN' | 'CUP' | 'PROMISE' | 'SQUAD' | 'NOTICE';
+
+export interface TodayTask {
+  id: string;
+  kind: TaskKind;
+  title: string;
+  detail: string;
+  /** Letter that holds the decision. */
+  msgId?: string;
+  /** Squad slot the task is about. */
+  slot?: number;
+  playerId?: string;
+  /** Name of the choice that lets it pass; absent when it cannot be passed. */
+  pass?: string;
+}
+
+const STARTERS = 5;
+/** Last pre-season day: advancing past it simulates an unplayed cup. */
+const CUP_LAST_DAY = 6;
+
+const career = (): boolean => STATE.config.gameType === 'CAREER_S18';
+const name = (club: string): string => club.replace(' (S18)', '');
+const letterOf = (test: (m: (typeof STATE.inbox)[number]) => boolean): string | undefined => (STATE.inbox ?? []).find(test)?.id;
+const squadSize = (): number => STATE.roster.filter(Boolean).length;
+
+function passed(id: string): boolean {
+  return STATE.passedTasks?.day === today() && STATE.passedTasks.ids.includes(id);
+}
+
+function setPassed(id: string): void {
+  if (STATE.passedTasks?.day !== today()) STATE.passedTasks = { day: today(), ids: [] };
+  STATE.passedTasks!.ids.push(id);
+}
+
+/** Too few players to take part in a match, and no open window to solve it at leisure. */
+export function squadShort(): boolean {
+  return career() && !registrationOpen() && !STATE.jobMarket && !STATE.summary && squadSize() < STARTERS;
+}
+
+function dealTask(d: TransferDeal): TodayTask | null {
+  if (!needsAnswer(d)) return null;
+  const msgId = letterOf((m) => m.dealId === d.id);
+  const club = name(d.clubName);
+  const base = { msgId, playerId: d.playerId };
+  if (d.dueDay > STATE.calDay) {
+    if (!d.rivalClub || d.dir !== 'IN' || d.raceDay !== STATE.calDay) return null;
+    return {
+      ...base,
+      id: `race:${d.id}:${d.rivalClub.valueJt}`,
+      kind: 'RACE',
+      title: L(`${name(d.rivalClub.clubName)} ikut mengejar ${d.playerName}`, `${name(d.rivalClub.clubName)} are after ${d.playerName} too`),
+      detail: L(`Tawaran mereka ${fmtJt(d.rivalClub.valueJt)}. Waktumu ${d.dueDay - STATE.calDay} hari.`, `Their bid is ${fmtJt(d.rivalClub.valueJt)}. You have ${d.dueDay - STATE.calDay} days.`),
+      pass: L('Pikirkan dulu', 'Think it over')
+    };
+  }
+  const id = `deal:${d.id}`;
+  if (d.dir === 'OUT') {
+    const fee = d.mode === 'LOAN' ? (d.loan?.feeJt ?? 0) : d.terms.feeJt;
+    return { ...base, id, kind: 'DEAL', title: L(`Tawaran ${club} untuk ${d.playerName}`, `${club}'s bid for ${d.playerName}`), detail: L(`${fmtJt(fee)}, berakhir hari ini.`, `${fmtJt(fee)}, ends today.`), pass: L('Tolak', 'Reject') };
+  }
+  const atClub = d.stage === 'CLUB_REPLY';
+  return {
+    ...base,
+    id,
+    kind: 'DEAL',
+    title: d.rivalClub
+      ? L(`Perebutan ${d.playerName} dengan ${name(d.rivalClub.clubName)}`, `The race with ${name(d.rivalClub.clubName)} for ${d.playerName}`)
+      : atClub
+        ? L(`Balasan ${club} soal ${d.playerName}`, `${club}'s reply about ${d.playerName}`)
+        : L(`Kontrak ${d.playerName}`, `${d.playerName}'s contract`),
+    detail: d.rivalClub ? L('Tanpa jawaban hari ini, dia pindah ke sana.', 'Without an answer today he goes there.') : L('Pembicaraan berakhir hari ini.', 'The talks end today.'),
+    pass: d.rivalClub ? L('Mundur', 'Drop out') : L('Akhiri', 'End talks')
+  };
+}
+
+/** Everything that holds the button today, the most serious first. */
+export function todayTasks(): TodayTask[] {
+  if (!career() || STATE.screen !== 'SEASON' || STATE.jobMarket) return [];
+  const out: TodayTask[] = [];
+  if (squadShort()) {
+    out.push({
+      id: 'short',
+      kind: 'SHORT_SQUAD',
+      title: L(`Skuadmu hanya ${squadSize()} pemain`, `You only have ${squadSize()} players`),
+      detail: L('Tim butuh lima pemain untuk bertanding.', 'The team needs five players to compete.')
+    });
+  }
+  const deals = activeDeals().map(dealTask).filter((t): t is TodayTask => Boolean(t));
+  out.push(...deals.sort((a, b) => Number(b.kind === 'RACE') - Number(a.kind === 'RACE')));
+
+  const os = STATE.offSeason;
+  if (os && os.day >= os.maxDays) {
+    const left = squadSize() - os.loanReviews.filter((r) => !r.resolved).length;
+    os.loanReviews.filter((r) => !r.resolved && STATE.roster.some((p) => p?.id === r.playerId)).forEach((r) =>
+      out.push({
+        id: `loan:${r.playerId}`,
+        kind: 'LOAN',
+        title: L(`Pinjaman ${r.playerName} berakhir`, `${r.playerName}'s loan is over`),
+        detail: `${r.optionToBuyJt > 0 ? L(`Opsi beli ${fmtJt(r.optionToBuyJt)}, hanya sampai hari ini.`, `Option to buy for ${fmtJt(r.optionToBuyJt)}, today only.`) : L(`Dia kembali ke ${name(r.parentClubName)}.`, `He goes back to ${name(r.parentClubName)}.`)}${left < STARTERS ? L(` Tanpa pemain pinjaman, skuad tinggal ${left}.`, ` Without the loans the squad is down to ${left}.`) : ''}`,
+        msgId: letterOf((m) => m.loanPlayerId === r.playerId),
+        playerId: r.playerId,
+        pass: L('Kembalikan', 'Send back')
+      })
+    );
+  }
+
+  promises().filter((x) => x.kind === 'CONTRACT' && x.dueOn === today()).forEach((x) => {
+    const slot = STATE.roster.findIndex((p) => p?.id === x.playerId);
+    if (slot < 0) return;
+    out.push({
+      id: `promise:${x.id}:${x.dueOn}`,
+      kind: 'PROMISE',
+      title: L(`Janji kontrak untuk ${x.playerName}`, `The contract you promised ${x.playerName}`),
+      detail: x.grace ? L(`${promiseTitle(x)}. Lewat hari ini, janji dianggap dilanggar.`, `${promiseTitle(x)}. After today the promise is broken.`) : L(`${promiseTitle(x)}. Lewat hari ini, dia hanya memberi waktu dua pekan lagi.`, `${promiseTitle(x)}. After today he gives you two more weeks.`),
+      slot,
+      playerId: x.playerId,
+      pass: L('Biarkan lewat', 'Let it pass')
+    });
+  });
+
+  questions().filter((q) => isOpenQuestion(q) && q.dueOn === today()).forEach((q) =>
+    out.push({
+      id: `squad:${q.id}`,
+      kind: 'SQUAD',
+      title: L(`${q.askerName} menunggu jawabanmu`, `${q.askerName} is waiting for your answer`),
+      detail: L(`Dia bertanya kenapa ${q.soldName} dijual. Diam menurunkan morale skuad.`, `He asked why ${q.soldName} was sold. Silence costs squad morale.`),
+      msgId: letterOf((m) => m.squadQuestionId === q.id),
+      pass: L('Tidak menjawab', 'Say nothing')
+    })
+  );
+
+  if (!os && STATE.calDay === CUP_LAST_DAY && STATE.preSeasonCup && STATE.preSeasonCup.status !== 'COMPLETED') {
+    const final = STATE.preSeasonCup.status === 'SEMI_DONE';
+    out.push({
+      id: 'cup',
+      kind: 'CUP',
+      title: final ? L('Final Pre-Season Cup', 'Pre-Season Cup final') : L('Semifinal Pre-Season Cup', 'Pre-Season Cup semifinal'),
+      detail: L('Ini hari terakhir turnamen pramusim.', 'This is the last day of the pre-season tournament.'),
+      pass: L('Simulasikan', 'Simulate')
+    });
+  }
+
+  (STATE.inbox ?? []).filter((m) => m.stop && !m.read).forEach((m) =>
+    out.push({ id: `note:${m.id}`, kind: 'NOTICE', title: L(m.titleId, m.titleEn), detail: L('Peringatan penting. Bacalah sebelum melanjutkan.', 'An important warning. Read it before you go on.'), msgId: m.id, pass: L('Mengerti', 'Understood') })
+  );
+  return out.filter((t) => !passed(t.id));
+}
+
+/** Let a task pass with its stated choice. Never works on a squad that is too small. */
+export function passTask(id: string): void {
+  const t = todayTasks().find((x) => x.id === id);
+  if (!t || !t.pass) return;
+  if (t.kind === 'DEAL') {
+    const d = getDeal(id.slice('deal:'.length));
+    if (d) endTalks(d.id);
+  } else if (t.kind === 'LOAN') returnLoanPlayer(t.playerId!);
+  else if (t.kind === 'NOTICE') markInboxRead(t.msgId!);
+  // The rest runs out by itself on the next day
+  else setPassed(id);
+  requestRender();
+}
+
+/** The assistant fills the squad to five: own academy first, then a modest free agent. */
+export function fillSquad(): Player[] {
+  const added: Player[] = [];
+  const academy = getS18ClubProfile(STATE.config.franchiseId).academyId;
+  for (let guard = 0; squadSize() < STARTERS && guard < STARTERS * 2; guard++) {
+    STATE.roster = STATE.roster.filter(Boolean);
+    const roles = new Set(STATE.roster.map((p) => p!.role));
+    const usable = STATE.worldPlayers.filter((p) => !STATE.roster.some((r) => r?.id === p.id) && validateRosterAddImportQuota(STATE.roster, p, null).ok);
+    // Fits a missing role first; then close to the level of a decent reserve, not a hidden star
+    const best = (xs: Player[]): Player | undefined => [...xs].sort((a, b) => Number(roles.has(a.role)) - Number(roles.has(b.role)) || Math.abs(a.rating - 77) - Math.abs(b.rating - 77))[0];
+    const young = best(usable.filter((p) => p.clubId === academy));
+    const free = best(usable.filter((p) => p.tier === 'LFT'));
+    const before = squadSize();
+    if (young && (!roles.has(young.role) || !free)) promoteFromAcademy(young.id);
+    if (squadSize() === before && free) signWorldPlayer(free.id);
+    if (squadSize() === before) {
+      // Nobody is free and the call-ups are used: the league allows an amateur from the MDL
+      const last = best(usable.filter((p) => p.tier === 'MDL'));
+      if (!last) break;
+      last.tier = 'LFT';
+      signWorldPlayer(last.id);
+    }
+    if (squadSize() > before) added.push(STATE.roster[STATE.roster.length - 1]!);
+  }
+  sortStarters();
+  return added;
+}
+
+/** Put every starter on the slot of his own role where that is possible. */
+function sortStarters(): void {
+  const order = ['EXP', 'JGL', 'MID', 'GOLD', 'ROAM'];
+  const five = STATE.roster.slice(0, STARTERS);
+  const rest = STATE.roster.slice(STARTERS);
+  const left = [...five];
+  const slots = order.map((role) => {
+    const i = left.findIndex((p) => p?.role === role);
+    return i >= 0 ? left.splice(i, 1)[0] : null;
+  });
+  STATE.roster = [...slots.map((p) => p ?? left.shift() ?? null), ...rest].filter(Boolean);
+}

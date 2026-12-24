@@ -48,6 +48,7 @@ export interface LetterInput {
   squadQuestionId?: string;
   rumourId?: string;
   offerPlayerId?: string;
+  stop?: boolean;
   titleEn: string;
   bodyEn: string;
 }
@@ -75,6 +76,7 @@ export function sendLetter(topic: string, input: LetterInput): InboxMessage {
     squadQuestionId: input.squadQuestionId,
     rumourId: input.rumourId,
     offerPlayerId: input.offerPlayerId,
+    stop: input.stop,
     from: senderLabel(def.sender, slots),
     chips: chips.length ? chips : undefined,
     titleId: fillSlots(line?.item.title ?? input.titleEn, slots),

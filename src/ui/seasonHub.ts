@@ -21,6 +21,7 @@ import { payments } from '../engine/payments';
 import { absDay, dateParts, formatDate, fromAbsDay, getSeasonCalendar, isBreakWeek, leagueWeek, phaseOn } from '../engine/seasonCalendar';
 import { INTL_ROUND_NAMES, knockoutLabel, nextEvent, PLAYOFF_ROUND_NAMES, registrationOpen, seasonOver, betweenSeasons, todayUserMatch } from '../engine/seasonFlow';
 import { renderKnockoutTab, skipButton } from './knockoutView';
+import { heldToday } from './continueFlow';
 import { futureTag, promisesOn } from './futureView';
 import { futureLevel, levelLabel, talkBlocked, wantsOut } from '../engine/playerFuture';
 import { dealButton, renderLetterActions, renderScoutingTalks, renderWindowTile } from './transferView';
@@ -173,6 +174,19 @@ function positionFloatingMenu(trigger: HTMLElement, menu: HTMLElement): void {
   menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`;
 }
 
+export function openInboxMessage(msgId: string | undefined): void {
+  if (msgId) {
+    selectedInboxId = msgId;
+    markInboxRead(msgId);
+  }
+  navigateToHubTab('INBOX');
+}
+
+/** Is this letter on the screen right now? */
+export function isReading(msgId: string): boolean {
+  return STATE.hubTab === 'INBOX' && selectedInboxId === msgId;
+}
+
 export function initOverviewBindings(): void {
   if (overviewBindingsReady) return;
   overviewBindingsReady = true;
@@ -184,13 +198,13 @@ export function initOverviewBindings(): void {
 
   registerActions({
     'dash-prematch': () => {
-      openTodayMatch();
+      if (!heldToday()) openTodayMatch();
     },
     'dash-quick-sim-match': () => {
-      quickSimMatchToday(false);
+      if (!heldToday()) quickSimMatchToday(false);
     },
     'dash-quick-sim-reg': () => {
-      quickSimRegular();
+      if (!heldToday()) quickSimRegular();
     },
     'dash-open-transfer': () => {
       openTransferMarket();
@@ -218,13 +232,8 @@ export function initOverviewBindings(): void {
       }
     },
     'dash-open-inbox-msg': (el) => {
-      const msgId = el.dataset.msgId;
       closeModal();
-      if (msgId) {
-        selectedInboxId = msgId;
-        markInboxRead(msgId);
-      }
-      navigateToHubTab('INBOX');
+      openInboxMessage(el.dataset.msgId);
     },
     'inbox-select': (el) => {
       const msgId = el.dataset.msgId;

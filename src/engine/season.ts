@@ -99,6 +99,7 @@ import {
 } from './team';
 import { onSeasonEnd, resetFutures, tickFutures } from './playerFuture';
 import { tickSquadQuestions } from './squadQuestions';
+import { fillSquad, squadShort, todayTasks } from './todayTasks';
 import { settleAddOns, processPayments } from './payments';
 import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
 import { startSeasonStaff } from './staff';
@@ -694,6 +695,8 @@ export function advanceDay(silent = false): boolean {
 
 /** Open the pre-match of today's league or knockout series. */
 export function openTodayMatch(): void {
+  // Safety net: the screens ask first (ui/continueFlow.ts)
+  if (squadShort()) fillSquad();
   const um = getUserMatchOnDay(STATE.calDay);
   if (um) {
     openPreMatchForRegular(um);
@@ -723,7 +726,7 @@ export function skipToNextEvent(): void {
   const target = nextEvent();
   if (STATE.screen !== 'SEASON' || !target) return;
   const seen = new Set((STATE.inbox || []).map((m) => m.id));
-  while (STATE.calDay < target.day && advanceDay(true)) {
+  while (STATE.calDay < target.day && !todayTasks().length && advanceDay(true)) {
     if ((STATE.inbox || []).some((m) => m.urgent && !m.read && !seen.has(m.id))) break;
   }
   void autoSaveCareer();
@@ -753,6 +756,7 @@ function applyQuickSimLoad(gCount: number, userWon: boolean): void {
 }
 
 export function quickSimMatchToday(silent = false): void {
+  if (squadShort()) fillSquad();
   const um = getUserMatchOnDay(STATE.calDay);
   if (!um) {
     quickSimKnockoutToday(silent);
@@ -806,7 +810,7 @@ export function quickSimRegular(): void {
   const half = matchDays[4][0] - 4;
   const targetDay = STATE.calDay < half ? half : regularEnd + 1;
   let guard = 0;
-  while (STATE.calDay < targetDay && guard++ < 120) {
+  while (STATE.calDay < targetDay && !todayTasks().length && guard++ < 120) {
     if (getUserMatchOnDay(STATE.calDay)) quickSimMatchToday(true);
     else if (!advanceDay(true)) break;
   }

@@ -556,6 +556,8 @@ export interface TransferDeal {
   noteEn: string;
   /** Another club that bids for the same player. */
   rivalClub?: RivalClub | null;
+  /** Day on which the rival's latest bid came in. */
+  raceDay?: number;
   /** Whether a rival joins is decided only once. */
   raced?: boolean;
   /** Both clubs have been asked for their best offer. */
@@ -783,6 +785,8 @@ export interface InboxMessage {
   rumourId?: string;
   /** Player of another club on offer. */
   offerPlayerId?: string;
+  /** A rare warning that holds the day until it is read (engine/todayTasks.ts). */
+  stop?: boolean;
 }
 
 export interface MdlTeamStanding {
@@ -1736,6 +1740,8 @@ export interface GameState {
   promises: PlayerPromise[];
   /** Promises to players over the whole career: players talk. */
   managerTrust: { kept: number; broken: number } | null;
+  /** Tasks of one date (absolute day) that the manager chose to let pass. */
+  passedTasks: { day: number; ids: string[] } | null;
   squadQuestions: SquadQuestion[];
   /** How often each outlet's transfer rumours came true. */
   rumourRecord: Record<string, { right: number; wrong: number }>;

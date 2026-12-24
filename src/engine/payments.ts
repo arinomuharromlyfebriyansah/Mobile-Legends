@@ -68,7 +68,7 @@ export function processPayments(): void {
   [...payments(fin)].sort((a, b) => a.date - b.date).forEach((x) => {
     const daysLate = now - x.date;
     const letter = (topic: string, urgent: boolean, chips: string[], titleEn: string, bodyEn: string): void => {
-      sendLetter(topic, { category: 'TRANSFER', urgent, key: x.id, slots: { pemain: x.playerName, klub: x.clubName }, chips, titleEn, bodyEn });
+      sendLetter(topic, { category: 'TRANSFER', urgent, stop: true, key: x.id, slots: { pemain: x.playerName, klub: x.clubName }, chips, titleEn, bodyEn });
     };
     if (daysLate < 0) {
       if (x.dir === 'PAY' && daysLate === -WARN_DAYS && fin.balanceJt < x.amountJt) {

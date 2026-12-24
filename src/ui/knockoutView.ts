@@ -13,6 +13,7 @@ import { calcUserTeamStats, effRating } from '../engine/team';
 import { clubEmblem } from './components/emblem';
 import { ratingValue } from './components/primitives';
 import { renderTile } from './components/tile';
+import { heldToday } from './continueFlow';
 import { registerActions } from './events';
 import { icon } from './icons';
 
@@ -26,9 +27,9 @@ export function initKnockoutBindings(): void {
       const club = el.dataset.club;
       if (club) openClubInfo(club);
     },
-    'ko-play': () => openTodayMatch(),
-    'ko-sim': () => quickSimMatchToday(false),
-    'cal-skip': () => skipToNextEvent(),
+    'ko-play': () => void (heldToday() || openTodayMatch()),
+    'ko-sim': () => void (heldToday() || quickSimMatchToday(false)),
+    'cal-skip': () => void (heldToday() || skipToNextEvent()),
     'po-stance': (el) => {
       const st = el.dataset.stance as TacticalStyle | undefined;
       if (!st) return;

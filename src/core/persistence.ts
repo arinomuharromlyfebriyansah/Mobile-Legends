@@ -166,6 +166,7 @@ function applyLoadedState(rec: SaveRecord): void {
   if (s.narrative === undefined) STATE.narrative = null;
   STATE.promises = s.promises ?? [];
   STATE.managerTrust = s.managerTrust ?? null;
+  STATE.passedTasks = s.passedTasks ?? null;
   STATE.squadQuestions = s.squadQuestions ?? [];
   STATE.rumourRecord = s.rumourRecord ?? {};
   if (!Array.isArray(STATE.inbox)) STATE.inbox = [];

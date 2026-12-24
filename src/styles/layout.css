@@ -286,6 +286,7 @@ body.has-fm-sidebar.sidebar-collapsed .topbar {
   filter: brightness(1.1);
 }
 
+.topbar-cta.held,
 .topbar-cta.matchday {
   background: var(--status-warn);
   color: var(--status-warn-on);

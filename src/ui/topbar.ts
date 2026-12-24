@@ -5,6 +5,8 @@ import { fmtDay } from '../engine/calendar';
 import { canNavBack, canNavForward, navBack, navForward, navigateToHubTab, openClubInfo } from '../engine/clubInfoEngine';
 import { getUnreadInboxCount } from '../engine/lockerRoom';
 import { calcRoleOvr } from '../engine/ovr';
+import { todayTasks } from '../engine/todayTasks';
+import { heldToday } from './continueFlow';
 import { openTodayMatch } from '../engine/season';
 import { pendingScreen, phaseLabel, seasonOver, todayUserMatch } from '../engine/seasonFlow';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
@@ -393,7 +395,7 @@ export function initTopBarBindings(deps: {
     },
     'topbar-matchday': () => {
       closeOverflowMenu();
-      openTodayMatch();
+      if (!heldToday()) openTodayMatch();
     }
   });
 
@@ -450,6 +452,7 @@ export function renderTopBar(): string {
   if (isSeason) {
     const pending = pendingScreen();
     const todayMatch = todayUserMatch();
+    const held = todayTasks().length;
     const backOk = canNavBack();
     const fwdOk = canNavForward();
 
@@ -482,6 +485,11 @@ export function renderTopBar(): string {
     rightCta = pending || seasonOver()
       ? `<button type="button" class="topbar-cta" data-action="topbar-continue">
            <span>${pendingLabel(pending ?? 'SUMMARY')}</span>
+           ${icon('chevronRight', 15)}
+         </button>`
+      : held
+      ? `<button type="button" class="topbar-cta held" data-action="topbar-continue">
+           <span>${L(`Hari ini (${held})`, `Today (${held})`)}</span>
            ${icon('chevronRight', 15)}
          </button>`
       : todayMatch

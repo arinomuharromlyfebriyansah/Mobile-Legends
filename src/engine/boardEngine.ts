@@ -165,6 +165,7 @@ export function adjustBoardConfidence(delta: number, noteId: string, noteEn: str
     sendLetter('board_warning', {
       category: 'BOARD',
       urgent: true,
+      stop: true,
       facts: { lossStreak: runs.losses },
       slots: { kalahBeruntun: numberWord(runs.losses) },
       chips: [`Kepercayaan ${b.confidence}/100`, 'Kontrak diputus bila 10 atau kurang di akhir musim'],

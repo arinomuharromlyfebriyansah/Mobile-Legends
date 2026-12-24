@@ -401,6 +401,7 @@ function askToBeatRival(d: TransferDeal, p: Player, again: boolean): void {
   d.counter = ask;
   d.stage = 'CLUB_REPLY';
   d.dueDay = waitDay(RACE_DAYS);
+  d.raceDay = STATE.calDay;
   note(d, `${r.clubName} menawar paket senilai ${fmtJt(r.valueJt)}. Tawaranmu harus lebih tinggi, atau dia pindah ke sana.`, `${r.clubName} bid a package worth ${fmtJt(r.valueJt)}. Beat it, or he goes there.`);
   letter(d, 'club_war', {
     urgent: true,

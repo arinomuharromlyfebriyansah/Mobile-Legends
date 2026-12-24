@@ -199,3 +199,11 @@ src/
 - **Deadline day** (`engine/deadlineDay.ts`): possible panic bid and bargain, then a report when the window closes. One move per player and window (`movedFor`).
 - **Old players** (`engine/exPlayers.ts`): a starter with a grudge adds 1.2 team power (at most 2) against us only, in quick sim and live matches, and the analyst warns the day before. UI for all of this is `ui/dramaView.ts`.
 - **Check**: `npx tsx scripts/transfer-check.mts`, `npx tsx scripts/future-check.mts` and `npx tsx scripts/drama-check.mts` must print PASS after any change here.
+
+## 24. What Holds "Lanjut" (added Dec 2026, owner request)
+- **One list**: `engine/todayTasks.ts` decides, `ui/continueFlow.ts` shows it. The button reads "Lanjut", or "Hari ini (n)" while something is due; it never gets an explanation below it. One click is still one day when the list is empty.
+- **What belongs on it**: only what ends today and can be settled now (bids, replies, races, loans on deadline day, a promised contract, a teammate's question, the cup), a race on the day it starts, and rare warnings (`stop: true` on a letter: board ultimatum, unpaid instalments). Press, rumours, news, training, tactics, burnout and transfer requests are marks in the inbox and must never hold the day.
+- **No dead ends**: every task has a named way to let it pass, except fewer than five players, where `fillSquad()` always works. A new task needs both a title that says what ends and a `pass` choice that says what happens.
+- **Every start of a day or a match asks first**: call `heldToday()` in the screen before `advanceDay`, `openTodayMatch`, quick sims and skips. The engine only has a safety net (`fillSquad` before a match; long skips stop at a task).
+- **Next stages**: expired contracts that really end (today a user's player stays with 0 seasons left), then "stop for" settings and delegating to the assistant.
+- **Check**: `npx tsx scripts/today-check.mts` must print PASS.

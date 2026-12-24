@@ -1,21 +1,16 @@
 import { L } from '../core/i18n';
+import { autoSaveCareer } from '../core/persistence';
 import { requestRender, STATE } from '../core/state';
 import { playPreSeasonCupLive, simPreSeasonCup } from '../engine/mdlLeague';
 import { advanceDay, concludeSeason } from '../engine/season';
 import { pendingScreen, seasonOver } from '../engine/seasonFlow';
-import type { InboxMessage } from '../types';
+import { fillSquad, passTask, todayTasks, type TodayTask } from '../engine/todayTasks';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
 import { closeModal, openModal } from './modals';
+import { isReading, openInboxMessage } from './seasonHub';
 
-/** Last pre-season day: advancing past it auto-simulates an unplayed cup. */
-const CUP_LAST_DAY = 6;
-
-function atCupDeadline(): boolean {
-  return STATE.calDay === CUP_LAST_DAY && Boolean(STATE.preSeasonCup && STATE.preSeasonCup.status !== 'COMPLETED');
-}
-
-/** The "Lanjut" button: one click is one day, except where the manager has to decide something first. */
+/** The "Lanjut" button: one click is one day, unless something ends today (engine/todayTasks.ts). */
 export function continueCareer(): void {
   if (STATE.screen !== 'SEASON') return;
   const pending = pendingScreen();
@@ -28,57 +23,84 @@ export function continueCareer(): void {
     concludeSeason();
     return;
   }
-  if (atCupDeadline()) {
-    showCupPrompt();
-    return;
-  }
-  const seen = new Set((STATE.inbox || []).map((msg) => msg.id));
+  if (heldToday()) return;
   advanceDay(false);
-  if (STATE.screen !== 'SEASON') return;
-  const urgent = (STATE.inbox || []).find((msg) => !seen.has(msg.id) && msg.urgent && !msg.read);
-  if (urgent) showUrgentPrompt(urgent);
 }
 
-function openPrompt(title: string, text: string, actions: string): void {
+/** Shows what holds the day. True when there is something, so the caller must not go on. */
+export function heldToday(): boolean {
+  const tasks = todayTasks();
+  if (!tasks.length) return false;
+  const only = tasks.length === 1 ? tasks[0] : null;
+  // A single letter opens at once. Pressing again while reading it offers the way past it.
+  if (only?.msgId && !isReading(only.msgId)) {
+    openTask(only);
+    return true;
+  }
+  showToday(tasks);
+  return true;
+}
+
+function openTask(t: TodayTask): void {
+  // Reading the news of a rival bid is enough; the answer has its own deadline
+  if (t.kind === 'RACE') passTask(t.id);
+  closeModal();
+  openInboxMessage(t.msgId);
+}
+
+function taskButtons(t: TodayTask): string {
+  const pass = t.pass ? `<button type="button" class="btn-sm" data-action="today-pass" data-task="${t.id}">${t.pass}</button>` : '';
+  switch (t.kind) {
+    case 'SHORT_SQUAD':
+      return `<button type="button" class="btn-sm" data-action="today-scout">${L('Cari sendiri', 'Look myself')}</button>
+        <button type="button" class="btn-primary" data-action="today-fill">${L('Asisten carikan pemain', 'Let the assistant sign')}</button>`;
+    case 'CUP':
+      return `<button type="button" class="btn-sm" data-action="continue-cup-sim">${t.pass}</button>
+        <button type="button" class="btn-primary" data-action="continue-cup-live">${L('Mainkan', 'Play')}</button>`;
+    case 'PROMISE':
+      return `${pass}<button type="button" class="btn-primary" data-action="fin-renew" data-slot="${t.slot}">${L('Tawarkan kontrak', 'Offer a contract')}</button>`;
+    default:
+      return `${pass}${
+        t.msgId
+          ? `<button type="button" class="btn-primary" data-action="today-open" data-task="${t.id}">${L('Buka', 'Open')}</button>`
+          : t.playerId
+            ? `<button type="button" class="btn-primary" data-action="deal-player" data-player-id="${t.playerId}">${L('Lihat profil', 'View profile')}</button>`
+            : ''
+      }`;
+  }
+}
+
+function showToday(tasks: TodayTask[]): void {
+  const canPassAll = tasks.length > 1 && tasks.every((t) => t.pass);
   openModal(`
     <div class="modal-head">
-      <h2 class="modal-title">${title}</h2>
+      <h2 class="modal-title">${L('Selesaikan hari ini', 'To settle today')}</h2>
       <button type="button" class="btn-icon" data-action="modal-close" aria-label="${L('Tutup', 'Close')}">${icon('x', 16)}</button>
     </div>
-    <p class="cont-text">${text}</p>
+    <ul class="today-list">
+      ${tasks
+        .map(
+          (t) => `<li class="today-item">
+            <div class="today-text"><span class="txt-bold">${stripEmoji(t.title)}</span><span class="txt-sec">${t.detail}</span></div>
+            <div class="today-actions">${taskButtons(t)}</div>
+          </li>`
+        )
+        .join('')}
+    </ul>
     <div class="modal-footer-actions">
-      <button type="button" class="btn-sm" data-action="modal-close">${L('Nanti saja', 'Not now')}</button>
-      <div class="cont-actions">${actions}</div>
+      <button type="button" class="btn-sm" data-action="modal-close">${L('Tutup', 'Close')}</button>
+      ${canPassAll ? `<button type="button" class="btn-sm" data-action="today-pass-all">${L('Lewati semua dan lanjut', 'Let all pass and continue')}</button>` : ''}
     </div>
   `);
-  document.querySelector<HTMLElement>('#modalContent .cont-actions .btn-primary')?.focus();
 }
 
-function showCupPrompt(): void {
-  const isFinal = STATE.preSeasonCup?.status === 'SEMI_DONE';
-  openPrompt(
-    `${icon('trophy', 18)} ${
-      isFinal
-        ? L('Final Pre-Season Cup menunggu', 'The Pre-Season Cup final is waiting')
-        : L('Pre-Season Cup belum dimainkan', 'The Pre-Season Cup has not been played')
-    }`,
-    L(
-      'Ini hari terakhir turnamen pramusim. Mainkan sendiri, atau simulasikan hasilnya.',
-      'This is the last day of the pre-season tournament. Play it yourself, or simulate the result.'
-    ),
-    `
-      <button type="button" class="btn-sm" data-action="continue-cup-sim">${icon('fastForward', 13)} ${L('Simulasikan', 'Simulate')}</button>
-      <button type="button" class="btn-primary" data-action="continue-cup-live">${icon('play', 14)} ${isFinal ? L('Mainkan final', 'Play the final') : L('Mainkan semifinal', 'Play the semifinal')}</button>
-    `
-  );
-}
-
-function showUrgentPrompt(msg: InboxMessage): void {
-  openPrompt(
-    `${icon('alert', 18)} ${stripEmoji(L(msg.titleId, msg.titleEn))}`,
-    stripEmoji(L(msg.bodyId, msg.bodyEn)),
-    `<button type="button" class="btn-primary" data-action="dash-open-inbox-msg" data-msg-id="${msg.id}">${icon('inbox', 14)} ${L('Buka pesan', 'Open message')}</button>`
-  );
+/** After one decision: the rest of the list, or back to the page when nothing is left. */
+function refreshToday(): void {
+  void autoSaveCareer();
+  const tasks = todayTasks();
+  if (tasks.length) showToday(tasks);
+  else closeModal();
+  requestRender();
 }
 
 let bound = false;
@@ -88,6 +110,30 @@ export function initContinueBindings(): void {
   bound = true;
   registerActions({
     'topbar-continue': () => continueCareer(),
+    'today-open': (el) => {
+      const t = todayTasks().find((x) => x.id === el.dataset.task);
+      if (t) openTask(t);
+    },
+    'today-pass': (el) => {
+      passTask(el.dataset.task ?? '');
+      refreshToday();
+    },
+    'today-pass-all': () => {
+      // Passing one can end another, so go by what was on the list
+      todayTasks().forEach((t) => passTask(t.id));
+      closeModal();
+      if (!todayTasks().length) continueCareer();
+      else refreshToday();
+    },
+    'today-fill': () => {
+      fillSquad();
+      refreshToday();
+    },
+    'today-scout': () => {
+      closeModal();
+      STATE.hubTab = 'SCOUTING';
+      requestRender();
+    },
     'continue-cup-live': () => {
       closeModal();
       playPreSeasonCupLive();

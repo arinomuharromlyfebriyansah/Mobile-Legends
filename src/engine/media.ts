@@ -146,7 +146,6 @@ function openPress(kind: 'PRE' | 'POST', opp: Team, questions: PressQuestion[], 
   m.press = conf;
   sendLetter(kind === 'PRE' ? 'press_pre' : 'press_post', {
     category: 'MEDIA',
-    urgent: true,
     facts,
     slots: { lawan: opp.short, wartawan: (questions[0].reporter ?? 'Media').split(',')[0] },
     chips: [`Tersedia ${PRESS_EXPIRY_DAYS} hari`, 'Jika dilewatkan: hubungan media turun'],
