@@ -54,6 +54,7 @@ import { attributeSheet, attrTone as tone, postFits, staffFlag } from './compone
 import { renderSubTabs } from './components/tabs';
 import { renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
+import { bidLink, closeBid, initStaffBidBindings, openBid, renderBidCard } from './staffBidView';
 import { icon } from './icons';
 
 /**
@@ -142,6 +143,7 @@ let ready = false;
 export function initStaffBindings(): void {
   if (ready) return;
   ready = true;
+  initStaffBidBindings();
   registerActions({
     'sf-tab': (el) => {
       tab = el.dataset.tabId === 'MARKET' ? 'MARKET' : 'TEAM';
@@ -220,6 +222,7 @@ export function initStaffBindings(): void {
     },
     'sf-renew': (el) => {
       startTalk();
+      closeBid();
       renewing = el.dataset.staffId ?? '';
       releasing = '';
       requestRender();
@@ -435,7 +438,7 @@ function post(r: StaffRole, cap: number): string {
       <div class="sf-person">
         <div class="sf-who">
           ${plate(m)}
-          <div class="sf-id"><b>${m.name}</b><small>${about(m)}</small><small class="num">${fmtJt(m.wageJt)}/${L('bln', 'mo')}, ${seasonsLeft(m) ? L(`s.d. S${m.until}`, `to S${m.until}`) : `<span class="txt-warn">${L('habis', 'ended')}</span>`}</small>${canRenew(m) ? `<button type="button" class="sf-link" data-action="sf-renew" data-staff-id="${m.id}" aria-label="${L(`Perpanjang kontrak ${m.name}`, `Renew the contract of ${m.name}`)}">${L('Perpanjang kontrak', 'Renew contract')}</button>` : ''}</div>
+          <div class="sf-id"><b>${m.name}</b><small>${about(m)}</small><small class="num">${fmtJt(m.wageJt)}/${L('bln', 'mo')}, ${seasonsLeft(m) ? L(`s.d. S${m.until}`, `to S${m.until}`) : `<span class="txt-warn">${L('habis', 'ended')}</span>`}</small>${canRenew(m) ? `<button type="button" class="sf-link" data-action="sf-renew" data-staff-id="${m.id}" aria-label="${L(`Perpanjang kontrak ${m.name}`, `Renew the contract of ${m.name}`)}">${L('Perpanjang kontrak', 'Renew contract')}</button>` : ''}${bidLink(m)}</div>
           <b class="sf-rate num txt-${tone(m.ability)}" aria-label="${L('Kemampuan', 'Ability')} ${m.ability}/20">${m.ability}</b>
           <button type="button" class="btn-icon sf-out" data-action="sf-release-ask" data-staff-id="${m.id}" aria-label="${L(`Lepas ${m.name}`, `Release ${m.name}`)}" title="${L('Lepas tanpa pengganti', 'Release without a replacement')}">${icon('x', 14)}</button>
         </div>
@@ -485,10 +488,11 @@ function building(f: FacilityType, budget: number): string {
 }
 
 function teamPage(cap: number, budget: number): string {
+  const bid = openBid();
   const person = renewing ? ensureClubStaff().members.find((m) => m.id === renewing) : undefined;
   return `
     <div class="sf-posts">${STAFF_ROLES.map((r) => post(r, cap)).join('')}</div>
-    ${person ? renewal(person) : `<div class="sf-builds">${FACILITIES.map((f) => building(f, budget)).join('')}</div>`}`;
+    ${bid ? `<div class="sf-renewal sf-bid">${renderBidCard(bid)}<button type="button" class="btn-icon" data-action="sb-close" aria-label="${L('Tutup', 'Close')}">${icon('x', 15)}</button></div>` : person ? renewal(person) : `<div class="sf-builds">${FACILITIES.map((f) => building(f, budget)).join('')}</div>`}`;
 }
 
 // ===== Page two: the market =====
@@ -572,7 +576,7 @@ function renewal(m: StaffMember): string {
     <section class="sf-renewal" aria-label="${L(`Kontrak ${m.name}`, `Contract of ${m.name}`)}">
       <div class="sf-renew-who">
         <div class="sf-who">${plate(m, true)}<div class="sf-id"><h2>${m.name}</h2><small>${staffRoleLabel(m.role)}${ageOf(m) ? `, ${ageOf(m)} ${L('tahun', 'years')}` : ''}</small></div><b class="sf-rate num txt-${tone(m.ability)}">${m.ability}</b></div>
-        <p class="sf-story">${seasonsLeft(m) ? L(`Kontraknya berakhir setelah Season ${m.until}.`, `The contract ends after Season ${m.until}.`) : L('Kontraknya sudah habis. Dia tinggal sampai bursa ditutup.', 'The contract is over. It runs until the window closes.')} ${m.ability > staffAbilityCap() ? L('Tanpa kontrak baru dia pergi.', 'Without a new one he leaves.') : L('Bila dibiarkan, kontraknya diperpanjang satu musim sesuai permintaannya.', 'Left alone, it is extended by one season at the wage he asks for.')}</p>
+        <p class="sf-story">${seasonsLeft(m) ? L(`Kontraknya berakhir setelah Season ${m.until}.`, `The contract ends after Season ${m.until}.`) : L('Kontraknya sudah habis. Dia tinggal sampai bursa ditutup.', 'The contract is over. It runs until the window closes.')} ${m.ability > staffAbilityCap() || m.heldBack ? L('Tanpa kontrak baru dia pergi.', 'Without a new one he leaves.') : L('Bila dibiarkan, kontraknya diperpanjang satu musim sesuai permintaannya.', 'Left alone, it is extended by one season at the wage he asks for.')}</p>
       </div>
       ${problem ? `<p class="sf-problem">${icon('lock', 13)} <span>${reply && m.coldDays ? `${reply} ` : ''}${problem}</span></p>` : talks(m)}
       <div class="sf-renew-end">

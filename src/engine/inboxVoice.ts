@@ -50,6 +50,7 @@ export interface LetterInput {
   rumourId?: string;
   staffRole?: StaffRole;
   staffContracts?: boolean;
+  staffBidId?: string;
   offerPlayerId?: string;
   stop?: boolean;
   /** Holds the day until the coach has dealt with it; `key` must be the player's id. */
@@ -83,6 +84,7 @@ export function sendLetter(topic: string, input: LetterInput): InboxMessage {
     rumourId: input.rumourId,
     staffRole: input.staffRole,
     staffContracts: input.staffContracts,
+    staffBidId: input.staffBidId,
     offerPlayerId: input.offerPlayerId,
     stop: input.stop,
     complaint: input.complaint ? { playerId: key, kind: input.complaint, on: today() } : undefined,

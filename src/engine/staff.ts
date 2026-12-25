@@ -11,6 +11,7 @@ import { headCoachIds } from './coachCarousel';
 import { aiTransferFee } from './aiBudget';
 import { getLoreFacilitiesRating } from './clubInfoEngine';
 import { ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
+import { bidFor, bidsTick, UPSET_LOSS } from './staffBids';
 
 /**
  * Backroom staff & facilities of the user's club.
@@ -110,7 +111,7 @@ export function ensureClubStaff(): ClubStaffState {
   // A manager who changes clubs leaves his staff behind and finds the staff of the new club
   const before = STATE.clubStaff;
   const league = before?.league;
-  if (before && league) league[before.orgId] = before.members.map((m) => ({ ...m, clubId: before.orgId, talk: undefined, coldDays: undefined }));
+  if (before && league) league[before.orgId] = before.members.map((m) => ({ ...m, clubId: before.orgId, talk: undefined, coldDays: undefined, upsetDays: undefined, heldBack: undefined }));
   const found = league?.[org]?.map((m) => ({ ...m, clubId: undefined, talk: undefined, coldDays: undefined }));
   if (league) delete league[org];
   const club = getS18ClubProfile(org);
@@ -137,7 +138,7 @@ const tierLevel = (org: string): number => {
   return tier === 1 ? 12 : tier === 2 ? 10 : 8;
 };
 /** The best a club can hold: the same scale as our own pull, without a manager's reputation. */
-const clubPull = (org: string): number => Math.round(clamp(8 + getS18ClubProfile(org).prestige / 10, 9, 20));
+export const clubPull = (org: string): number => Math.round(clamp(8 + getS18ClubProfile(org).prestige / 10, 9, 20));
 
 /** The staff a club starts with. `stars`: how many posts are held by the best the club can attract. */
 function firstStaff(org: string, taken: Set<string>, stars: number): StaffMember[] {
@@ -368,7 +369,8 @@ const takenFrom = (org: string): number => {
 };
 
 /** What his club wants for tearing up the contract: twice as much as releasing him would cost it. Nothing once it is over. */
-export const buyoutJt = (m: StaffMember): number => (m.clubId ? severanceJt(m) * 2 : 0);
+export const buyoutFor = (m: StaffMember): number => severanceJt(m) * 2;
+export const buyoutJt = (m: StaffMember): number => (m.clubId ? buyoutFor(m) : 0);
 
 /** Leaving a job takes more than finding one: at least a point of our pull, more if his club stands higher than ours. */
 function pullOn(m: StaffMember): number {
@@ -389,7 +391,7 @@ const EMPTY_POST = 6;
 
 /** One of the two skills of a post. Of two scouts the better one counts. */
 export function staffSkill(role: StaffRole, which: 0 | 1): number {
-  const list = staffOf(role).map((m) => m.skills?.[which] ?? m.ability);
+  const list = staffOf(role).map((m) => Math.max(1, (m.skills?.[which] ?? m.ability) - (m.upsetDays ? UPSET_LOSS : 0)));
   return list.length ? Math.max(...list) : EMPTY_POST;
 }
 
@@ -404,7 +406,7 @@ export const staffSeason = (): number => STATE.offSeason?.toSeason ?? (STATE.sea
 
 export const seasonsLeft = (m: StaffMember): number => Math.max(0, (m.until ?? staffSeason()) - staffSeason() + 1);
 /** In the last season, and until the window closes after it, a contract can be renewed. */
-export const canRenew = (m: StaffMember): boolean => seasonsLeft(m) <= 1 && m.signedIn !== staffSeason();
+export const canRenew = (m: StaffMember): boolean => !bidFor(m.id) && seasonsLeft(m) <= 1 && m.signedIn !== staffSeason();
 
 /** Three months' wage in the last season, two more for each season after it. */
 export const severanceJt = (m: StaffMember): number => (seasonsLeft(m) ? m.wageJt * (1 + 2 * seasonsLeft(m)) : 0);
@@ -417,6 +419,8 @@ export const PERSUADE_REACH = 3;
 const EXTRA_PER_POINT = 0.15;
 const MAX_TRIES = 3;
 const COLD_DAYS = 10;
+/** Whoever was kept against his will asks for more. */
+const HELD_EXTRA = 1.2;
 
 export type StaffWish = 'WAGE' | 'SECURE' | 'FREE';
 /** What matters most to him: the wage, a long contract, or a short one. */
@@ -437,7 +441,7 @@ const isMember = (m: StaffMember): boolean => ensureClubStaff().members.some((x)
 function wageRange(m: StaffMember, years: number): { full: number; floor: number } {
   const wish = staffWish(m);
   const gap = clamp(staffGap(m), 0, PERSUADE_REACH);
-  const full = staffWageJt(m.ability) * (1 + gap * EXTRA_PER_POINT) * YEAR_FACTOR[wish][clamp(years, 1, 3) - 1] * (m.applied ? 0.95 : 1);
+  const full = staffWageJt(m.ability) * (1 + gap * EXTRA_PER_POINT) * YEAR_FACTOR[wish][clamp(years, 1, 3) - 1] * (m.applied ? 0.95 : 1) * (m.heldBack ? HELD_EXTRA : 1);
   const r = hashSeed(`STAFFFLOOR_${m.id}_${staffSeason()}`)();
   return { full, floor: full * (wish === 'WAGE' ? 0.93 + r * 0.05 : 0.84 + r * 0.1) };
 }
@@ -493,7 +497,7 @@ export function offerStaff(id: string, offer: StaffOffer, replaceId?: string): O
     m.coldDays = COLD_DAYS;
     return { status: 'WALK' };
   }
-  const contract = { wageJt, until: staffSeason() + years - 1, signedIn: staffSeason(), talk: undefined, coldDays: undefined };
+  const contract = { wageJt, until: staffSeason() + years - 1, signedIn: staffSeason(), talk: undefined, coldDays: undefined, upsetDays: undefined, heldBack: undefined };
   if (own) {
     // A renewal in the last season starts when the old contract ends
     Object.assign(own, contract, { until: Math.max(own.until ?? 0, staffSeason() - 1) + years });
@@ -523,7 +527,7 @@ function leaveClub(st: ClubStaffState, m: StaffMember): void {
 function letGo(st: ClubStaffState, m: StaffMember): void {
   const cost = severanceJt(m);
   st.members = st.members.filter((x) => x.id !== m.id);
-  st.candidates.push({ ...m, wageJt: staffWageJt(m.ability), daysLeft: 21, until: undefined, talk: undefined, coldDays: undefined });
+  st.candidates.push({ ...m, wageJt: staffWageJt(m.ability), daysLeft: 21, until: undefined, talk: undefined, coldDays: undefined, upsetDays: undefined, heldBack: undefined });
   if (cost) recordFinanceEntry('EXPENSE', cost, `Kompensasi pemutusan staf: ${m.name}`, `Staff severance: ${m.name}`, true);
 }
 
@@ -535,11 +539,11 @@ export function releaseStaff(memberId: string): void {
   requestRender();
 }
 
-/** The new season begins: contracts nobody dealt with run on for a year, unless he has outgrown the club. */
+/** The new season begins: contracts nobody dealt with run on for a year, unless he has outgrown the club or was kept against his will. */
 function settleContracts(st: ClubStaffState): void {
   const over = st.members.filter((m) => (m.until ?? 99) < STATE.seasonNum);
   if (!over.length) return;
-  const gone = over.filter((m) => m.ability > staffAbilityCap());
+  const gone = over.filter((m) => m.ability > staffAbilityCap() || m.heldBack);
   const stayed = over.filter((m) => !gone.includes(m));
   stayed.forEach((m) => {
     m.talk = undefined;
@@ -570,7 +574,7 @@ function contractLetters(st: ClubStaffState): void {
     facts: { gone: gone.length > 0 },
     chips: [...gone.map((n) => `Pergi: ${n}`), ...stayed.map((n) => `Bertahan: ${n}`)],
     titleEn: gone.length ? 'Some Staff Have Left' : 'Staff Contracts Extended by a Season',
-    bodyEn: 'Contracts you did not discuss were extended by one season at the wage they asked for, unless somebody preferred a bigger club.'
+    bodyEn: 'Contracts you did not discuss were extended by one season at the wage they asked for, unless somebody preferred to go.'
   });
 }
 
@@ -614,6 +618,7 @@ export function staffDailyTick(days = 1): void {
   const st = STATE.clubStaff;
   if (!st) return;
   marketTick(ensureClubStaff(), days);
+  bidsTick(st, days);
   contractLetters(st);
   if (!st.upgrade) return;
   st.upgrade.daysLeft -= days;

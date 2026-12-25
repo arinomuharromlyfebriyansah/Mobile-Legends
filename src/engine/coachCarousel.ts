@@ -416,8 +416,8 @@ function hopefulsFor(orgId: string, prestige: number, ctx: ChainCtx): Hopeful[] 
     .forEach((x) => {
       const rep = x.coach ? coachRep(x.coach) : 0;
       if (x.clubId === own) add(x.coach, x.clubId, mdlClub ? 'MDL_HIRED' : 'PROMOTED_ASSISTANT', (rep - floor + 10) * 2.2);
-      // Nobody leaves a bench in the MPL for an MDL club of somebody else
-      else if (!mdlClub) add(x.coach, x.clubId, 'STEPPED_UP', (rep - floor) * 0.6);
+      // Few leave a bench in the MPL for an MDL club of somebody else
+      else add(x.coach, x.clubId, mdlClub ? 'MDL_HIRED' : 'STEPPED_UP', (rep - floor) * (mdlClub ? 0.1 : 0.6));
     });
   people
     .filter((x) => !x.clubId && !getFreeAgentCoaches().some((c) => c.id === x.id))
@@ -685,6 +685,27 @@ export function appointUserToClub(orgId: string, previousOrgId: string | null = 
   runChain(ctx, displaced, vacancies);
   fillMdl(ctx);
   return commitChain(ctx);
+}
+
+/** Somebody of our own staff leaves us to lead another MPL or MDL club. The coach there looks for a new job, which may set off more moves. */
+export function seatStaffAsHeadCoach(orgId: string, staffId: string, from: string): CoachMoveEvent[] {
+  const cc = ensureCoachCarousel();
+  const ctx = newChain(STATE.seasonNum || 18);
+  const mdl = orgId in (cc.mdl ?? {});
+  const outId = mdl ? cc.mdl![orgId] : cc.assignments[orgId];
+  const coach = asHeadCoach(staffId);
+  if (!coach || outId === USER_COACH_ID) return [];
+  if (mdl) cc.mdl![orgId] = null;
+  appoint(ctx, orgId, { coach, from, kind: mdl ? 'MDL_HIRED' : 'STEPPED_UP', weight: 1 });
+  if (outId) {
+    ban(ctx, outId, orgId);
+    ctx.step = 2;
+    runChain(ctx, [outId], []);
+  }
+  fillMdl(ctx);
+  const events = commitChain(ctx);
+  postPendingCarouselNews();
+  return events;
 }
 
 /** User sacked / resigned: their seat is freed immediately (filled when they sign elsewhere). */

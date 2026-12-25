@@ -17,6 +17,7 @@ import { causeText, futureLevel, levelLabel, promises, promiseTitle } from './pl
 import { promoteFromAcademy, signWorldPlayer } from './season';
 import { registrationOpen, todayUserMatch } from './seasonFlow';
 import { isOpenQuestion, questions } from './squadQuestions';
+import { answerBid, bidClubName, bidMember, canHold, staffBids } from './staffBids';
 import { returnLoanPlayer } from './transferEngine';
 
 /**
@@ -26,7 +27,7 @@ import { returnLoanPlayer } from './transferEngine';
  * always works (fillSquad).
  */
 
-export type TaskKind = 'SHORT_SQUAD' | 'REGISTER' | 'LINEUP' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'COMPLAINT' | 'NOTICE';
+export type TaskKind = 'SHORT_SQUAD' | 'REGISTER' | 'LINEUP' | 'RACE' | 'DEAL' | 'LOAN' | 'CONTRACT' | 'CUP' | 'PROMISE' | 'SQUAD' | 'PRESS' | 'COMPLAINT' | 'STAFF' | 'NOTICE';
 
 export interface TodayTask {
   id: string;
@@ -105,7 +106,7 @@ function dealTask(d: TransferDeal): TodayTask | null {
 /** The assistant takes care of it. Rare warnings always come to the manager. */
 function delegated(t: TodayTask): boolean {
   const deal = t.playerId ? activeDeals().find((d) => d.playerId === t.playerId) : null;
-  const area: Record<Exclude<TaskKind, 'NOTICE' | 'REGISTER'>, TaskArea> = {
+  const area: Record<Exclude<TaskKind, 'NOTICE' | 'REGISTER' | 'STAFF'>, TaskArea> = {
     SHORT_SQUAD: 'SHORT_SQUAD',
     LINEUP: 'SHORT_SQUAD',
     RACE: 'TALKS',
@@ -118,7 +119,7 @@ function delegated(t: TodayTask): boolean {
     COMPLAINT: 'COMPLAINTS',
     CUP: 'CUP'
   };
-  return t.kind !== 'NOTICE' && t.kind !== 'REGISTER' && isDelegated(area[t.kind]);
+  return t.kind !== 'NOTICE' && t.kind !== 'REGISTER' && t.kind !== 'STAFF' && isDelegated(area[t.kind]);
 }
 
 /** Everything that holds the button today, the most serious first. */
@@ -234,6 +235,20 @@ export function todayTasks(): TodayTask[] {
     });
   }
 
+  staffBids().filter((b) => b.daysLeft <= 0).forEach((b) => {
+    const m = bidMember(b);
+    if (!m) return;
+    const held = canHold(m);
+    out.push({
+      id: `staff:${b.id}`,
+      kind: 'STAFF',
+      title: L(`${bidClubName(b.orgId)} menunggu jawaban soal ${m.name}`, `${bidClubName(b.orgId)} want an answer about ${m.name}`),
+      detail: held ? L('Hari ini hari terakhir. Tanpa jawaban dia tetap di sini, tetapi kecewa.', 'This is the last day. Without an answer he stays, but unhappily.') : L('Hari ini hari terakhir. Kontraknya habis, jadi tanpa jawaban dia pergi.', 'This is the last day. His contract is over, so without an answer he leaves.'),
+      msgId: letterOf((x) => x.staffBidId === b.id),
+      pass: held ? L('Tahan dia', 'Hold him') : L('Lepas', 'Let him go')
+    });
+  });
+
   openComplaints().forEach((c) => {
     const morale = Math.round(c.p.morale ?? 74);
     const about: Record<typeof c.kind, [string, string]> = {
@@ -293,6 +308,10 @@ export function passTask(id: string): void {
   } else if (id.startsWith('ask:')) {
     const m = STATE.inbox.find((x) => x.id === t.msgId);
     if (m?.complaint) m.complaint.done = true;
+  } else if (t.kind === 'STAFF') {
+    const b = staffBids().find((x) => `staff:${x.id}` === id);
+    const m = b && bidMember(b);
+    if (b && m) answerBid(b.id, canHold(m) ? 'HOLD' : 'RELEASE');
   } else if (t.kind === 'PRESS') skipPressConference();
   else if (t.kind === 'NOTICE') markInboxRead(t.msgId!);
   // The rest runs out by itself on the next day

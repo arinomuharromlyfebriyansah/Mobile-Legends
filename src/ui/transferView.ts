@@ -49,6 +49,7 @@ import { bidFeelings, renderFutureLetter, renderPromiseList } from './futureView
 import { roleTag } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
+import { renderBidLetter } from './staffBidView';
 import { icon, stripEmoji } from './icons';
 import { skipButton } from './knockoutView';
 import { closeModal, openModal, openWorldPlayerModal } from './modals';
@@ -213,6 +214,7 @@ export function renderLetterActions(m: InboxMessage): string {
   if (m.loanPlayerId) return renderLoanCard(m.loanPlayerId);
   if (m.contractIds?.length) return renderContractLetter(m.contractIds);
   if (m.squadQuestionId) return renderSquadQuestion(m.squadQuestionId);
+  if (m.staffBidId) return renderBidLetter(m.staffBidId);
   if (m.staffContracts) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-contracts">${L('Lihat kontrak staf', 'See staff contracts')}</button></div>`;
   if (m.staffRole) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-applicants" data-role="${m.staffRole}">${L('Lihat pelamar', 'See the applicants')}</button></div>`;
   if (m.rumourId) return renderRumourLetter(m.rumourId);

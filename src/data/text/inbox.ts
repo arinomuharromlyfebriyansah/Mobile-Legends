@@ -353,8 +353,26 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
   staff_contracts_done: {
     sender: 'finance',
     lines: [
-      { when: 'gone', title: 'Ada staf yang pergi', body: 'Bursa sudah ditutup dan tidak semua kontrak staf sempat dibicarakan. Yang masih betah kami perpanjang satu musim dengan gaji yang mereka minta. Sisanya memilih klub yang lebih besar.' },
+      { when: 'gone', title: 'Ada staf yang pergi', body: 'Bursa sudah ditutup dan tidak semua kontrak staf sempat dibicarakan. Yang masih betah kami perpanjang satu musim dengan gaji yang mereka minta. Sisanya memilih melanjutkan karier di tempat lain.' },
       { title: 'Kontrak staf diperpanjang satu musim', body: 'Kontrak yang belum sempat Coach bicarakan kami perpanjang satu musim dengan gaji yang mereka minta. Tidak ada yang pergi.' }
+    ]
+  },
+  staff_bid: {
+    sender: 'pr',
+    lines: [
+      { title: '{klub} menginginkan {staf}', body: '{klub} menghubungi kami pagi ini. Mereka mencari {posisi} dan nama pertama di daftar mereka adalah {staf}. Dia sudah tahu, dan dia ingin mendengar pendapat Coach dulu.' },
+      { title: 'Tawaran {klub} untuk {staf}', body: '{staf} datang ke kantor membawa surat dari {klub}. Pekerjaannya sama, bayarannya lebih baik. Dia belum menjawab apa pun kepada mereka.' },
+      { when: 'head', title: '{klub} menawari {staf} kursi pelatih kepala', body: '{klub} ingin {staf} memimpin tim mereka sendiri. Kesempatan seperti ini jarang datang kepada seorang {posisi}, dan dia tidak menyembunyikan bahwa dia tertarik.' },
+      { when: 'head', title: '{staf} bisa menjadi pelatih kepala', body: 'Selama ini {staf} duduk di belakang Coach. Sekarang {klub} menawarkan kursi paling depan. Dia meminta waktu untuk berbicara dengan Coach sebelum menjawab mereka.' },
+      { when: 'over', title: '{klub} mendekati {staf}', body: 'Kontrak {staf} sudah habis dan {klub} mengetahuinya. Kita tidak bisa lagi melarangnya pergi. Yang tersisa hanya meyakinkannya untuk tinggal.' },
+      { when: 'over head', title: '{staf} ditunggu kursi pelatih kepala', body: '{klub} menawari {staf} kursi pelatih kepala, tepat setelah kontraknya di sini habis. Kalau Coach ingin dia bertahan, sekarang waktunya bicara.' }
+    ]
+  },
+  staff_bid_over: {
+    sender: 'pr',
+    lines: [
+      { title: '{staf} tetap di sini, dengan berat hati', body: '{klub} menarik tawarannya karena tidak ada kabar dari kita. {staf} kembali bekerja seperti biasa, tetapi dia berharap setidaknya diajak bicara.' },
+      { when: 'gone', title: '{staf} sudah pergi', body: 'Tidak ada kabar dari kita sampai hari terakhir, dan kontraknya memang sudah habis. {staf} menerima tawaran {klub} dan membereskan mejanya tadi sore.' }
     ]
   },
   staff_applicants: {

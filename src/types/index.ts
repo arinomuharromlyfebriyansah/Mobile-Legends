@@ -812,6 +812,24 @@ export interface StaffMember {
   talk?: { tries: number; eased: number };
   /** Days during which there is nothing to talk about after talks broke down. */
   coldDays?: number;
+  /** Days he still works below his level because we did not let him go to another club. */
+  upsetDays?: number;
+  /** We kept him against his will during this contract: a new one costs more, and without one he leaves. */
+  heldBack?: boolean;
+}
+
+/** Another club wants one of our staff (engine/staffBids.ts). */
+export interface StaffBid {
+  id: string;
+  staffId: string;
+  staffName: string;
+  /** MPL or MDL club. */
+  orgId: string;
+  /** The same post, or the chair of the head coach. */
+  post: StaffRole | 'HEAD';
+  wageJt: number;
+  /** 0 on the last day for an answer. */
+  daysLeft: number;
 }
 export type StaffAttr =
   | 'tactical' | 'drafting' | 'mechanics' | 'youth'
@@ -849,6 +867,10 @@ export interface ClubStaffState {
   league?: Record<string, StaffMember[]>;
   /** How many people we took from each club, and in which season. */
   poached?: { season: number; count: Record<string, number> };
+  /** Clubs that want our people, who was wanted this season, and what we answered lately. */
+  bids?: StaffBid[];
+  bidLog?: { season: number; ids: string[] };
+  bidsDone?: { id: string; answer: 'RAISE' | 'HOLD' | 'RELEASE' }[];
 }
 
 /** Scouting (engine/scouting.ts) */
@@ -888,6 +910,8 @@ export interface InboxMessage {
   staffRole?: StaffRole;
   /** Staff contracts to deal with. */
   staffContracts?: boolean;
+  /** Bid of another club for one of our staff. */
+  staffBidId?: string;
   /** Player of another club on offer. */
   offerPlayerId?: string;
   /** Players whose contracts can be renewed from the letter. */
