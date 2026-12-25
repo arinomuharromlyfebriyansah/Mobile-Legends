@@ -10,6 +10,8 @@ import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio } from './ovr';
 import { offSeasonDevelopment } from './development';
 import { initPlayerDyn } from './team';
 import { recallAll } from './mplList';
+import { realStaffId } from '../data/staff/realStaff';
+import { staffInfo } from '../data/staff/staffDatabase';
 
 const ID_NEWGEN_PREFIX = [
   'Kenz', 'Raka', 'Zey', 'Nyx', 'Vex', 'Arka', 'Saka', 'Bimo', 'Rexo', 'Lumi',
@@ -224,7 +226,8 @@ export function runOffSeasonEvolution(): OffSeasonReport {
         club: p.orgName,
         becameCoach
       });
-      if (becameCoach) {
+      // Some retired players are on the staff list already: they start there, not as a second person
+      if (becameCoach && !staffInfo(realStaffId(p.baseName))) {
         const perk = COACH_PERK_POOL[Math.floor(rng() * COACH_PERK_POOL.length)];
         const newCoach: Coach = {
           id: `c_ret_${p.canon}_s${toSeason}`,

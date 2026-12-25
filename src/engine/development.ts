@@ -6,7 +6,7 @@ import { clamp } from '../core/rng';
 import { STATE } from '../core/state';
 import { getClubRosterFromWorld } from '../data/activeDatabase';
 import { getClubFacilitiesRating } from './clubInfoEngine';
-import { coachRep, getClubHeadCoach } from './coachCarousel';
+import { coachRep, getClubHeadCoach, mdlCoachingShare } from './coachCarousel';
 import { pushInboxMessage } from './lockerRoom';
 import { ensurePersonality } from './playerChat';
 import { calcRoleOvr } from './ovr';
@@ -131,7 +131,7 @@ export function findMentor(p: Player, squad: Player[]): Player | null {
 /** What the club adds to his growth: facilities, coaching, mentor (shares, 0.05 = +5%). */
 export function environmentParts(p: Player, squad: Player[]): { facilities: number; coaching: number; mentor: number } {
   const org = clubOf(p);
-  if (!org) return { facilities: 0, coaching: 0, mentor: 0 };
+  if (!org) return { facilities: 0, coaching: p.tier === 'MDL' && p.clubId ? mdlCoachingShare(p.clubId) : 0, mentor: 0 };
   const youth = STATE.managerProfile?.attrs?.youth ?? 10;
   const mentor = findMentor(p, squad);
   return {

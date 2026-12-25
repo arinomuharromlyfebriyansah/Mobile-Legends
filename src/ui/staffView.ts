@@ -1,11 +1,11 @@
-import type { AdvertFocus, FacilityType, StaffMember, StaffRole } from '../types';
+import type { AdvertFocus, FacilityType, StaffAttrs, StaffMember, StaffRole } from '../types';
 import { L } from '../core/i18n';
 import { autoSaveCareer } from '../core/persistence';
 import { requestRender, STATE } from '../core/state';
-import { STAFF_SKILLS, staffInfo } from '../data/staff/staffDatabase';
+import { ATTR_NAME, ATTR_SHORT, buildAttrs, KEY_ATTRS } from '../data/staff/attributes';
+import { staffInfo } from '../data/staff/staffDatabase';
 import { getS18ClubProfile } from '../data/clubs';
 import { ensureClubFinances, fmtJt } from '../engine/financeEngine';
-import { natFlag } from '../engine/ovr';
 import {
   ADVERT_COST_JT,
   ADVERT_DAYS,
@@ -50,6 +50,7 @@ import {
   YOUNG_AGE
 } from '../engine/staff';
 import { statBar } from './components/primitives';
+import { attributeSheet, attrTone as tone, postFits, staffFlag } from './components/staffAttributes';
 import { renderSubTabs } from './components/tabs';
 import { renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
@@ -318,12 +319,22 @@ export function initStaffBindings(): void {
 
 // ===== Small parts =====
 
-const tone = (v: number): 'win' | 'info' | 'warn' | 'loss' => (v >= 16 ? 'win' : v >= 12 ? 'info' : v >= 8 ? 'warn' : 'loss');
 const skillsOf = (m: StaffMember): [number, number] => m.skills ?? [m.ability, m.ability];
 const plus = (v: number, digits = 0): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`;
 const ageOf = (m: StaffMember): number | null => {
   const x = staffInfo(m.id);
-  return x ? x.age + Math.max(0, (STATE.seasonNum || 18) - 18) : null;
+  return x?.age ? x.age + Math.max(0, (STATE.seasonNum || 18) - 18) : null;
+};
+/** Post, age and country as far as they are known. */
+const about = (m: StaffMember, sep = ', '): string => {
+  const x = staffInfo(m.id);
+  const age = ageOf(m);
+  return [x ? L(...x.trait) : L('Staf lama klub', 'Long-time staff'), age ? `${age} ${L('th', 'y')}` : ''].filter(Boolean).join(sep);
+};
+/** Staff from old saves have no record of their own, only the two skills. */
+const attrsOf = (m: StaffMember): StaffAttrs => {
+  const [a, b] = KEY_ATTRS[m.role];
+  return staffInfo(m.id)?.attrs ?? buildAttrs(m.id, m.ability, [m.role], { [a]: skillsOf(m)[0], [b]: skillsOf(m)[1] });
 };
 const initials = (name: string): string =>
   name
@@ -333,12 +344,11 @@ const initials = (name: string): string =>
     .join('');
 const plate = (m: StaffMember, big = false): string => `<span class="sf-plate ${big ? 'sf-plate-big' : ''}" aria-hidden="true">${initials(m.name)}</span>`;
 
-function skillBars(m: StaffMember, full = false): string {
-  return `<div class="sf-skills">${STAFF_SKILLS[m.role]
-    .map((s, i) => {
+function skillBars(m: StaffMember): string {
+  return `<div class="sf-skills">${KEY_ATTRS[m.role]
+    .map((k, i) => {
       const v = skillsOf(m)[i];
-      const name = L(...s.name);
-      return `<div class="sf-skill"><span>${full ? name : L(...s.short)}</span><b class="num txt-${tone(v)}">${v}</b>${statBar(v * 5, tone(v), `${name} ${v}/20`)}</div>`;
+      return `<div class="sf-skill"><span>${L(...(ATTR_SHORT[k] ?? ATTR_NAME[k]))}</span><b class="num txt-${tone(v)}">${v}</b>${statBar(v * 5, tone(v), `${L(...ATTR_NAME[k])} ${v}/20`)}</div>`;
     })
     .join('')}</div>`;
 }
@@ -425,7 +435,7 @@ function post(r: StaffRole, cap: number): string {
       <div class="sf-person">
         <div class="sf-who">
           ${plate(m)}
-          <div class="sf-id"><b>${m.name}</b><small>${staffInfo(m.id) ? L(...staffInfo(m.id)!.trait) : L('Staf lama klub', 'Long-time staff')}</small><small class="num">${fmtJt(m.wageJt)}/${L('bln', 'mo')}, ${seasonsLeft(m) ? L(`s.d. S${m.until}`, `to S${m.until}`) : `<span class="txt-warn">${L('habis', 'ended')}</span>`}</small>${canRenew(m) ? `<button type="button" class="sf-link" data-action="sf-renew" data-staff-id="${m.id}" aria-label="${L(`Perpanjang kontrak ${m.name}`, `Renew the contract of ${m.name}`)}">${L('Perpanjang kontrak', 'Renew contract')}</button>` : ''}</div>
+          <div class="sf-id"><b>${m.name}</b><small>${about(m)}</small><small class="num">${fmtJt(m.wageJt)}/${L('bln', 'mo')}, ${seasonsLeft(m) ? L(`s.d. S${m.until}`, `to S${m.until}`) : `<span class="txt-warn">${L('habis', 'ended')}</span>`}</small>${canRenew(m) ? `<button type="button" class="sf-link" data-action="sf-renew" data-staff-id="${m.id}" aria-label="${L(`Perpanjang kontrak ${m.name}`, `Renew the contract of ${m.name}`)}">${L('Perpanjang kontrak', 'Renew contract')}</button>` : ''}</div>
           <b class="sf-rate num txt-${tone(m.ability)}" aria-label="${L('Kemampuan', 'Ability')} ${m.ability}/20">${m.ability}</b>
           <button type="button" class="btn-icon sf-out" data-action="sf-release-ask" data-staff-id="${m.id}" aria-label="${L(`Lepas ${m.name}`, `Release ${m.name}`)}" title="${L('Lepas tanpa pengganti', 'Release without a replacement')}">${icon('x', 14)}</button>
         </div>
@@ -510,13 +520,13 @@ function row(c: StaffMember): string {
   const vacant = staffOf(c.role).length === 0;
   const info = staffInfo(c.id);
   const [a, b] = skillsOf(c);
-  const [sa, sb] = STAFF_SKILLS[c.role];
+  const [sa, sb] = KEY_ATTRS[c.role].map((k) => ATTR_SHORT[k] ?? ATTR_NAME[k]);
   return `
     <button type="button" class="sf-cand ${selected === c.id ? 'active' : ''}" data-action="sf-open" data-staff-id="${c.id}" aria-pressed="${selected === c.id}">
-      <span class="sf-who">${plate(c)}<span class="sf-id"><b>${c.name}</b><small>${c.clubId ? `<span class="sf-club">${getS18ClubProfile(c.clubId).short}</span> ` : ''}${info ? `${c.clubId ? '' : `${natFlag(info.nat)} `}${ageOf(c)} ${L('th', 'y')}, ${L(...info.trait)}` : L('Tersedia', 'Available')}</small></span></span>
+      <span class="sf-who">${plate(c)}<span class="sf-id"><b>${c.name}</b><small>${c.clubId ? `<span class="sf-club">${getS18ClubProfile(c.clubId).short}</span> ` : ''}${c.clubId ? '' : `${staffFlag(info?.nat)} `}${about(c)}</small></span></span>
       <span class="sf-c-role">${staffRoleLabel(c.role)}</span>
-      <span class="sf-c-skill"><small>${L(...sa.short)}</small> <b class="num txt-${tone(a)}">${a}</b></span>
-      <span class="sf-c-skill"><small>${L(...sb.short)}</small> <b class="num txt-${tone(b)}">${b}</b></span>
+      <span class="sf-c-skill"><small>${L(...sa)}</small> <b class="num txt-${tone(a)}">${a}</b></span>
+      <span class="sf-c-skill"><small>${L(...sb)}</small> <b class="num txt-${tone(b)}">${b}</b></span>
       <b class="sf-c-ab num txt-${tone(c.ability)}">${c.ability}</b>
       <span class="sf-c-gain num ${vacant || d > 0 ? 'txt-win' : d < 0 ? 'txt-loss' : 'txt-sec'}">${vacant ? L('Kosong', 'Vacant') : d === 0 ? '=' : plus(d)}</span>
       <span class="sf-c-wage num">${fmtJt(askingWageJt(c, 2))}</span>
@@ -561,7 +571,7 @@ function renewal(m: StaffMember): string {
   return `
     <section class="sf-renewal" aria-label="${L(`Kontrak ${m.name}`, `Contract of ${m.name}`)}">
       <div class="sf-renew-who">
-        <div class="sf-who">${plate(m, true)}<div class="sf-id"><h2>${m.name}</h2><small>${staffRoleLabel(m.role)}${info ? `, ${ageOf(m)} ${L('tahun', 'years')}` : ''}</small></div><b class="sf-rate num txt-${tone(m.ability)}">${m.ability}</b></div>
+        <div class="sf-who">${plate(m, true)}<div class="sf-id"><h2>${m.name}</h2><small>${staffRoleLabel(m.role)}${ageOf(m) ? `, ${ageOf(m)} ${L('tahun', 'years')}` : ''}</small></div><b class="sf-rate num txt-${tone(m.ability)}">${m.ability}</b></div>
         <p class="sf-story">${seasonsLeft(m) ? L(`Kontraknya berakhir setelah Season ${m.until}.`, `The contract ends after Season ${m.until}.`) : L('Kontraknya sudah habis. Dia tinggal sampai bursa ditutup.', 'The contract is over. It runs until the window closes.')} ${m.ability > staffAbilityCap() ? L('Tanpa kontrak baru dia pergi.', 'Without a new one he leaves.') : L('Bila dibiarkan, kontraknya diperpanjang satu musim sesuai permintaannya.', 'Left alone, it is extended by one season at the wage he asks for.')}</p>
       </div>
       ${problem ? `<p class="sf-problem">${icon('lock', 13)} <span>${reply && m.coldDays ? `${reply} ` : ''}${problem}</span></p>` : talks(m)}
@@ -610,17 +620,17 @@ function profile(c: StaffMember): string {
       <div class="sf-panel-body">
         <header class="sf-face">
           ${plate(c, true)}
-          <div class="sf-id"><h2>${c.name}</h2><small>${staffRoleLabel(c.role)}${info ? `, ${ageOf(c)} ${L('tahun', 'years')} ${natFlag(info.nat)}` : ''}</small></div>
+          <div class="sf-id"><h2>${c.name}</h2><small>${info?.realName ? `${info.realName}, ` : ''}${staffRoleLabel(c.role)}${ageOf(c) ? `, ${ageOf(c)} ${L('tahun', 'years')}` : ''} ${staffFlag(info?.nat)}</small></div>
           <span class="sf-big num txt-${tone(c.ability)}" aria-label="${L('Kemampuan', 'Ability')} ${c.ability}/20">${c.ability}<small>/20</small></span>
           <button type="button" class="btn-icon" data-action="sf-close" aria-label="${L('Tutup profil', 'Close profile')}">${icon('x', 15)}</button>
         </header>
         ${c.clubId && !confirming ? `<p class="sf-at">${L(`Bekerja di <b>${getS18ClubProfile(c.clubId).name}</b>, ${seasonsLeft(c) ? `kontrak s.d. S${c.until}` : 'kontraknya sudah habis'}.`, `Works for <b>${getS18ClubProfile(c.clubId).name}</b>, ${seasonsLeft(c) ? `contract to S${c.until}` : 'the contract is over'}.`)}</p>` : ''}
-        ${info && !confirming ? `<p class="sf-story"><b>${L(...info.trait)}.</b> ${L(...info.story)}</p>` : ''}
-        ${confirming && !talkProblem(c) ? talks(c) : skillBars(c, true)}
+        ${info && !confirming ? `<p class="sf-story">${info.real ? `<b>${L('Riwayat', 'Career')}:</b> ${L(...info.story)}` : `<b>${L(...info.trait)}.</b> ${L(...info.story)}`}</p>` : ''}
+        ${confirming && !talkProblem(c) ? talks(c) : `${attributeSheet(attrsOf(c), c.role)}${postFits(attrsOf(c), c.role)}`}
         <h3>${out ? L('Dibanding staf sekarang', 'Against your current staff') : L('Pengaruh untuk tim', 'What the team gains')}</h3>
         ${seats}${seats || confirming ? '' : versus}
         ${changes(c, out)}
-        ${cost}
+        ${confirming ? cost : ''}
       </div>
       <div class="sf-panel-foot">${talkProblem(c) ? '' : `<p class="sf-total"><span>${L('Dibayar sekarang', 'Paid now')}</span><b class="num">${fmtJt(total)}</b></p>`}${action}</div>
     </aside>`;

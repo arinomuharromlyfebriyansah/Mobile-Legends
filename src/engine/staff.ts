@@ -4,7 +4,10 @@ import { L } from '../core/i18n';
 import { clamp, hashSeed } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
-import { STAFF_DATABASE, type StaffInfo } from '../data/staff/staffDatabase';
+import { KEY_ATTRS } from '../data/staff/attributes';
+import { REAL_S18_STAFF, realStaffId } from '../data/staff/realStaff';
+import { abilityAs, canWorkAs, STAFF_DATABASE, staffInfo, type StaffInfo } from '../data/staff/staffDatabase';
+import { headCoachIds } from './coachCarousel';
 import { aiTransferFee } from './aiBudget';
 import { getLoreFacilitiesRating } from './clubInfoEngine';
 import { ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
@@ -58,15 +61,30 @@ export function staffAbilityCap(): number {
   return Math.round(clamp(8 + fin.prestige / 10 + (rep - 50) / 10, 9, 20));
 }
 
-const toMember = (x: StaffInfo): StaffMember => ({ id: x.id, name: x.name, role: x.role, ability: x.ability, skills: x.skills, wageJt: staffWageJt(x.ability), joinedSeason: STATE.seasonNum || 18 });
+function toMember(x: StaffInfo, role: StaffRole): StaffMember {
+  const ability = abilityAs(x, role);
+  const [a, b] = KEY_ATTRS[role];
+  return { id: x.id, name: x.name, role, ability, skills: [x.attrs[a], x.attrs[b]], wageJt: staffWageJt(ability), joinedSeason: STATE.seasonNum || 18 };
+}
 
 const employed = (st: ClubStaffState): StaffMember[] => Object.values(st.league ?? {}).flat();
 
 /** People of a post who work nowhere and do not stand on the market either. */
 function free(st: ClubStaffState, role: StaffRole): StaffInfo[] {
-  const taken = new Set([...st.members, ...st.candidates, ...employed(st)].map((x) => x.id));
-  return STAFF_DATABASE.filter((x) => x.role === role && !taken.has(x.id));
+  const taken = new Set([...[...st.members, ...st.candidates, ...employed(st)].map((x) => x.id), ...unavailable()]);
+  return STAFF_DATABASE.filter((x) => canWorkAs(x, role) && !taken.has(x.id));
 }
+
+/** Head coaches of an MPL or MDL club, and the few who still play. */
+function unavailable(): Set<string> {
+  const out = headCoachIds();
+  STILL_PLAYING.forEach((name) => {
+    if (STATE.worldPlayers.some((p) => p.baseName === name)) out.add(realStaffId(name));
+  });
+  return out;
+}
+/** On the staff list and in the player database: he is one person, so he works only once he has stopped playing. */
+const STILL_PLAYING = ['Watt', 'Yecs', 'Daiki'];
 
 const draw = (st: ClubStaffState): (() => number) => {
   st.draws = (st.draws ?? 0) + 1;
@@ -86,6 +104,7 @@ export function ensureClubStaff(): ClubStaffState {
     if (STATE.clubStaff.candidates.some((c) => c.daysLeft === undefined)) refreshStaffCandidates(true);
     giveContracts(STATE.clubStaff);
     staffTheLeague(STATE.clubStaff);
+    retireInvented(STATE.clubStaff);
     return STATE.clubStaff;
   }
   // A manager who changes clubs leaves his staff behind and finds the staff of the new club
@@ -98,7 +117,7 @@ export function ensureClubStaff(): ClubStaffState {
   const lore = getLoreFacilitiesRating(org);
   STATE.clubStaff = {
     orgId: org,
-    members: found ?? firstStaff(org, new Set(), 0),
+    members: found ?? firstStaff(org, new Set([...unavailable(), ...promised(org)]), 0),
     candidates: before && league ? before.candidates.map((c) => ({ ...c, applied: undefined, talk: undefined, coldDays: undefined })) : [],
     candidatesSeason: 0,
     facilities: { TRAINING: lore, RECOVERY: clamp(lore - (club.tier === 1 ? 0 : 1), 1, 5), ANALYTICS: clamp(lore - 1, 1, 5) },
@@ -124,6 +143,9 @@ const clubPull = (org: string): number => Math.round(clamp(8 + getS18ClubProfile
 function firstStaff(org: string, taken: Set<string>, stars: number): StaffMember[] {
   const { tier } = getS18ClubProfile(org);
   const rng = hashSeed(`STAFF_${org}_${STATE.seed || 'X'}`);
+  // In Season 18 the real people sit in their real chairs
+  const s18 = staffSeason() === 18 ? (REAL_S18_STAFF[org] ?? {}) : {};
+  const real: Partial<Record<StaffRole, string>> = { ASSISTANT: s18.ASSISTANT && realStaffId(s18.ASSISTANT), ANALYST: s18.ANALYST && realStaffId(s18.ANALYST) };
   const best = new Set<StaffRole>();
   while (best.size < stars) best.add(STAFF_ROLES[Math.floor(rng() * STAFF_ROLES.length)]);
   const members: StaffMember[] = [];
@@ -131,8 +153,11 @@ function firstStaff(org: string, taken: Set<string>, stars: number): StaffMember
     const n = role === 'SCOUT' ? (tier === 3 ? 1 : 2) : 1;
     for (let i = 0; i < n; i++) {
       const goal = best.has(role) && !i ? clubPull(org) : tierLevel(org) + Math.round((rng() - 0.5) * 4);
-      const fits = STAFF_DATABASE.filter((x) => x.role === role && !taken.has(x.id)).sort((a, b) => Math.abs(a.ability - goal) - Math.abs(b.ability - goal));
-      const pick = toMember(fits[Math.floor(rng() * Math.min(3, fits.length))]);
+      const fits = STAFF_DATABASE.filter((x) => canWorkAs(x, role) && !taken.has(x.id))
+        .map((x) => toMember(x, role))
+        .sort((a, b) => Math.abs(a.ability - goal) - Math.abs(b.ability - goal));
+      const known = real[role] && !taken.has(real[role]!) ? staffInfo(real[role]!) : undefined;
+      const pick = known ? toMember(known, role) : fits[Math.floor(rng() * Math.min(3, fits.length))];
       taken.add(pick.id);
       members.push(pick);
     }
@@ -140,14 +165,43 @@ function firstStaff(org: string, taken: Set<string>, stars: number): StaffMember
   return members;
 }
 
+/** Saves from before the real list: the invented assistants and analysts leave the market and the other clubs. Ours stay. */
+function retireInvented(st: ClubStaffState): void {
+  const old = (m: StaffMember): boolean => /^SF_(ASSISTANT|ANALYST)_/.test(m.id);
+  if (st.candidates.some(old)) {
+    st.candidates = st.candidates.filter((m) => !old(m));
+    fillMarket(st);
+  }
+  Object.entries(st.league ?? {}).forEach(([org, list]) => {
+    if (!list.some(old)) return;
+    st.league![org] = list.map((m) => {
+      if (!old(m)) return m;
+      const real = REAL_S18_STAFF[org]?.[m.role as 'ASSISTANT' | 'ANALYST'];
+      const pool = free(st, m.role).filter((x) => !promised(org).includes(x.id));
+      const named = real ? pool.find((x) => x.id === realStaffId(real)) : undefined;
+      const next = toMember(named ?? pool.sort((a, b) => Math.abs(abilityAs(a, m.role) - m.ability) - Math.abs(abilityAs(b, m.role) - m.ability))[0], m.role);
+      st.league![org] = [...st.league![org], next];
+      return { ...next, clubId: org, until: m.until };
+    });
+  });
+}
+
 /** Every other club gets its own staff once, also in older saves. */
 function staffTheLeague(st: ClubStaffState): void {
   if (st.league) return;
-  const taken = new Set([...st.members, ...st.candidates].map((x) => x.id));
+  const taken = new Set([...[...st.members, ...st.candidates].map((x) => x.id), ...unavailable()]);
   st.league = {};
   S18_CLUBS.filter((c) => c.orgId !== st.orgId).forEach(({ orgId }) => {
-    st.league![orgId] = firstStaff(orgId, taken, 1).map((m) => ({ ...m, clubId: orgId, until: staffSeason() + Math.floor(hashSeed(`STAFFYEARS_${m.id}_${STATE.seed || 'X'}`)() * 3) }));
+    const others = new Set([...taken, ...promised(orgId)]);
+    st.league![orgId] = firstStaff(orgId, others, 1).map((m) => ({ ...m, clubId: orgId, until: staffSeason() + Math.floor(hashSeed(`STAFFYEARS_${m.id}_${STATE.seed || 'X'}`)() * 3) }));
+    st.league![orgId].forEach((m) => taken.add(m.id));
   });
+}
+
+/** People whose real chair is at another club: nobody else takes them when the staffs are first put together. */
+function promised(org: string): string[] {
+  if (staffSeason() !== 18) return [];
+  return Object.entries(REAL_S18_STAFF).flatMap(([o, x]) => (o === org ? [] : Object.values(x).map(realStaffId)));
 }
 
 /** How many people of a post look for work: more once the season is over and contracts end. */
@@ -161,10 +215,10 @@ function fillMarket(st: ClubStaffState): void {
     while (here().length < marketSize()) {
       const rng = draw(st);
       const pool = free(st, role);
-      const reach = pool.filter((x) => x.ability <= cap);
+      const reach = pool.filter((x) => abilityAs(x, role) <= cap);
       const list = reach.length && here().filter((c) => c.ability <= cap).length < marketSize() / 2 ? reach : pool;
       if (!list.length) break;
-      st.candidates.push({ ...toMember(list[Math.floor(rng() * list.length)]), daysLeft: 10 + Math.floor(rng() * 29) });
+      st.candidates.push({ ...toMember(list[Math.floor(rng() * list.length)], role), daysLeft: 10 + Math.floor(rng() * 29) });
     }
   });
 }
@@ -200,6 +254,7 @@ function closeAdvert(st: ClubStaffState, ad: StaffAdvert): void {
   const rng = draw(st);
   const cap = staffAbilityCap();
   const pool = free(st, ad.role)
+    .map((x) => toMember(x, ad.role))
     .filter((x) => x.ability <= cap)
     // Cheap means the most skill for a modest wage, not the weakest of all
     .sort((a, b) => (ad.focus === 'BEST' ? b.ability - a.ability : Math.abs(a.ability - 11) - Math.abs(b.ability - 11)))
@@ -209,7 +264,7 @@ function closeAdvert(st: ClubStaffState, ad: StaffAdvert): void {
   for (let i = 0; i < count; i++) {
     // The first on the list always applies, the others by chance
     const [x] = pool.splice(i ? Math.floor(rng() * pool.length) : 0, 1);
-    st.candidates.push({ ...toMember(x), daysLeft: APPLICANT_DAYS, applied: true });
+    st.candidates.push({ ...x, daysLeft: APPLICANT_DAYS, applied: true });
     names.push(`${x.name} ${x.ability}/20`);
   }
   if (!count) return;
@@ -251,8 +306,8 @@ function rivalsHire(st: ClubStaffState, days: number): void {
       const suits = (x: { role: StaffRole; ability: number }): boolean => x.role === role && x.ability <= pull && x.ability >= tierLevel(org) - 3;
       // Applicants answered our advert, and somebody we are talking to stays available
       const open = st.candidates.filter((c) => suits(c) && !c.applied && !c.talk).sort((a, b) => b.ability - a.ability);
-      const rest = free(st, role).sort((a, b) => Math.abs(a.ability - tierLevel(org)) - Math.abs(b.ability - tierLevel(org)));
-      const pick = open[0] ?? (rest.length ? toMember(rest[Math.floor(rng() * Math.min(4, rest.length))]) : null);
+      const rest = free(st, role).map((x) => toMember(x, role)).sort((a, b) => Math.abs(a.ability - tierLevel(org)) - Math.abs(b.ability - tierLevel(org)));
+      const pick = open[0] ?? (rest.length ? rest[Math.floor(rng() * Math.min(4, rest.length))] : null);
       if (!pick) return;
       st.candidates = st.candidates.filter((c) => c.id !== pick.id);
       list.push({ ...pick, wageJt: staffWageJt(pick.ability), daysLeft: undefined, talk: undefined, coldDays: undefined, clubId: org, joinedSeason: STATE.seasonNum || 18, until: staffSeason() + Math.floor(rng() * 3) });
@@ -270,6 +325,30 @@ function settleRivals(st: ClubStaffState): void {
       return r > 0.3;
     });
   });
+}
+
+/** Assistants and analysts who may become a head coach: those of the other clubs and those without a job. Ours are left alone. */
+export function headCoachHopefuls(): { id: string; clubId: string | null }[] {
+  const st = ensureClubStaff();
+  const at = (m: StaffMember): boolean => (m.role === 'ASSISTANT' || m.role === 'ANALYST') && Boolean(staffInfo(m.id)?.real);
+  const busy = new Set([...st.members.map((m) => m.id), ...employed(st).map((m) => m.id), ...unavailable()]);
+  // Somebody who answered our advert or is in talks with us stays available
+  st.candidates.filter((c) => c.applied || c.talk).forEach((c) => busy.add(c.id));
+  return [...employed(st).filter(at).map((m) => ({ id: m.id, clubId: m.clubId! })), ...STAFF_DATABASE.filter((x) => x.real && !busy.has(x.id)).map((x) => ({ id: x.id, clubId: null }))];
+}
+/** Assistant and analyst of a club, ours included. */
+export const deputiesOf = (org: string): StaffMember[] => {
+  const st = ensureClubStaff();
+  return (org === st.orgId ? st.members : (st.league?.[org] ?? [])).filter((m) => m.role === 'ASSISTANT' || m.role === 'ANALYST');
+};
+export const worksAsStaff = (id: string): boolean => Boolean(STATE.clubStaff && [...STATE.clubStaff.members, ...employed(STATE.clubStaff)].some((m) => m.id === id));
+/** He takes a job as head coach: his chair is empty and he is off the market. */
+export function leaveStaffJob(id: string): void {
+  const st = STATE.clubStaff;
+  if (!st) return;
+  st.candidates = st.candidates.filter((m) => m.id !== id);
+  st.members = st.members.filter((m) => m.id !== id);
+  Object.keys(st.league ?? {}).forEach((o) => (st.league![o] = st.league![o].filter((m) => m.id !== id)));
 }
 
 /** Everybody who works for another club, as a list. */

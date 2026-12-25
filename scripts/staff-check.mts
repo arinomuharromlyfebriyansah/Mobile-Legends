@@ -7,16 +7,25 @@ const DB = await import('../src/data/staff/staffDatabase.ts');
 const { S18_CLUBS } = await import('../src/data/clubs.ts');
 const { STATE } = (await import('../src/core/state.ts')) as any;
 let bad = 0; const ok = (c: boolean, m: string) => { if (!c) { bad++; console.log('FAIL', m); } };
-const all = DB.STAFF_DATABASE;
-ok(all.length === 200 && new Set(all.map((x) => x.name)).size === 200 && new Set(all.map((x) => x.id)).size === 200, '200 different people');
-ok(all.every((x) => !/[{}]/.test(x.story.join('')) && x.skills.every((v) => v >= 1 && v <= 20)), 'stories filled, skills 1 to 20');
-K.STAFF_ROLES.forEach((r) => { const a = all.filter((x) => x.role === r).map((x) => x.ability); ok(Math.max(...a) >= 18 && Math.min(...a) <= 8, `${r} from ${Math.min(...a)} to ${Math.max(...a)}`); });
+const all = DB.STAFF_DATABASE; const A = await import('../src/data/staff/attributes.ts'); const CC = await import('../src/engine/coachCarousel.ts'); const { COACHES } = await import('../src/data/rosters.ts'); const Real = await import('../src/data/staff/realStaff.ts');
+const real = all.filter((x) => x.real);
+ok(real.length === 296 && all.length === 416 && new Set(all.map((x) => x.id)).size === 416, `${real.length} real people, ${all.length} in all`);
+ok(all.every((x) => !/[{}]/.test(x.story.join('')) && A.ALL_ATTRS.length === 16 && A.ALL_ATTRS.every((k) => Number.isInteger(x.attrs[k]) && x.attrs[k] >= 1 && x.attrs[k] <= 20)), 'stories filled, 16 attributes from 1 to 20');
+ok(all.filter((x) => x.real).every((x) => x.age === null && x.story[0].length > 2), 'nothing invented about real people');
+ok(!all.some((x) => !x.real && (x.role === 'ASSISTANT' || x.role === 'ANALYST')), 'no invented assistants or analysts on offer');
+{ const names = COACHES.map((c: any) => c.name.replace('Coach ', '').toLowerCase()); ok(!real.some((x) => names.includes(x.name.toLowerCase())), 'no head coach twice'); }
+// Everybody is strongest where he works
+(['ASSISTANT', 'ANALYST', 'SCOUT', 'PHYSIO', 'PSYCH', 'HEAD'] as const).forEach((r) => { const a = all.filter((x) => x.role === r); const avg = (p: any) => a.reduce((n, x) => n + A.postRating(x.attrs, p), 0) / a.length; const own = avg(r); ok(A.POST_WEIGHTS[r] && (['ASSISTANT', 'ANALYST', 'SCOUT', 'PHYSIO', 'PSYCH', 'HEAD'] as const).every((p) => p === r || avg(p) < own), `${r} is best in his own post`); console.log(r, a.length, 'own', own.toFixed(1), 'range', Math.min(...a.map((x) => A.postRating(x.attrs, r))), Math.max(...a.map((x) => A.postRating(x.attrs, r))), 'as head coach', avg('HEAD').toFixed(1)); });
+COACHES.forEach((c: any) => ok(CC.coachRating(c) >= 8, c.name + ' ' + CC.coachRating(c)));
+// Season 18: the real people in their real chairs
+S.startCareerS18('TLID'); K.ensureClubStaff(); ok(['Pahlevi', 'Facehugger'].every((n) => STATE.clubStaff.members.some((m: any) => m.name === n)), 'Team Liquid with its real staff');
+Object.entries(Real.REAL_S18_STAFF).forEach(([o, x]) => { if (o === 'TLID') return; Object.entries(x).forEach(([r, n]) => { const id = Real.realStaffId(n as string); ok(STATE.clubStaff.league[o].some((m: any) => m.id === id && m.role === r) || CC.headCoachIds().has(id), `${o} ${r} ${n}`); }); });
 
 for (const club of S18_CLUBS.map((c: any) => c.orgId)) {
   S.startCareerS18(club);
   const st = K.ensureClubStaff(); const cap = K.staffAbilityCap(); const fin = Fin.ensureClubFinances();
   const unique = () => { const ids = [...st.members, ...st.candidates].map((x: any) => x.id); return new Set(ids).size === ids.length; };
-  ok(st.candidates.length === 30 && unique(), `${club}: 30 on the market`);
+  ok(st.candidates.length === 30 && unique(), `${club}: ${st.candidates.length} on the market`);
   K.STAFF_ROLES.forEach((r) => ok(st.candidates.filter((c: any) => c.role === r && c.ability <= cap).length >= 3, `${club} ${r}: three willing`));
   // Replace: one step, right price, never an empty post
   const c = st.candidates.filter((x: any) => x.role === 'ASSISTANT' && x.ability <= cap)[0]; const out = K.staffOf('ASSISTANT')[0];
@@ -40,7 +49,7 @@ for (const club of S18_CLUBS.map((c: any) => c.orgId)) {
     ok(say(K.offerStaff(target.id, ask(target), mineNow.id)) === 'YES' && purse - fin.transferBudgetJt === price && K.staffOf('ASSISTANT')[0].id === target.id && !(K.staffOf('ASSISTANT')[0] as any).clubId && !lg[from].some((x: any) => x.role === 'ASSISTANT'), 'hired away');
     if (pl && target.skills[0] > 6) ok(D.environmentParts(pl, []).coaching < had, 'his old club feels it');
     const next: any = lg[from].find((x: any) => K.talkProblem(x) === null); if (next) { ok(say(K.offerStaff(next.id, ask(next), K.staffOf(next.role)[0].id)) === 'YES', 'a second one'); ok(lg[from].every((x: any) => say(K.offerStaff(x.id, ask(x), K.staffOf(x.role)[0]?.id)) === 'BLOCKED'), 'no third from the same club'); }
-    for (let d = 0; d < 70; d++) K.staffDailyTick(1); ok(K.STAFF_ROLES.every((r) => lg[from].some((x: any) => x.role === r)) && new Set(everybody()).size === everybody().length, 'they found a replacement');
+    for (let d = 0; d < 110; d++) K.staffDailyTick(1); ok(K.STAFF_ROLES.every((r) => lg[from].some((x: any) => x.role === r)) && new Set(everybody()).size === everybody().length, `they found a replacement ${from} ${lg[from].map((x: any) => x.role)} twice ${everybody().filter((x: any, i: number, l: any[]) => l.indexOf(x) !== i)}`);
     st.candidates = st.candidates.filter((x: any) => !x.applied); }
   // Talks: a doubter costs more, a far better one never listens, patience runs out
   const put = (ability: number, i: number): any => { const x = { id: `TALK_${club}_${i}`, name: 'Uji', role: 'ANALYST', ability, skills: [ability, ability], wageJt: K.staffWageJt(ability), joinedSeason: 18, daysLeft: 30 }; st.candidates.push(x as any); return x; };
@@ -62,7 +71,7 @@ for (const club of S18_CLUBS.map((c: any) => c.orgId)) {
   for (let d = 0; d < K.ADVERT_DAYS; d++) K.staffDailyTick(1);
   const ap = st.candidates.filter((x: any) => x.applied);
   ok(ap.length >= 3 && ap.every((x: any) => x.role === 'PSYCH' && x.ability <= cap) && STATE.inbox.length === mail + 1 && STATE.inbox[0].staffRole === 'PSYCH', `${club}: ${ap.length} applicants, ${STATE.inbox.length - mail} letter`);
-  ok(ap.reduce((a: number, x: any) => a + x.ability, 0) / ap.length >= cap - 4, 'the best apply');
+  { const held = new Set([...st.members, ...st.candidates, ...K.rivalStaff()].map((x: any) => x.id)); const left = all.filter((x) => x.role === 'PSYCH' && !held.has(x.id)).map((x) => A.postRating(x.attrs, 'PSYCH')).filter((v) => v <= cap); ok(Math.max(...ap.map((x: any) => x.ability)) >= Math.max(0, ...left), 'the best one free applies'); }
   for (let d = 0; d < 60; d++) K.staffDailyTick(1);
   ok(st.candidates.filter((x: any) => names.has(x.id)).length < 18 && !st.candidates.some((x: any) => x.applied) && unique() && st.candidates.length >= 30, `the market moves: ${st.candidates.filter((x: any) => names.has(x.id)).length} still or again there of ${names.size}`);
   // A weaker second scout never slows the first

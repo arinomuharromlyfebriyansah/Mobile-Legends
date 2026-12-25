@@ -2,7 +2,7 @@ import { playerBoard } from './seasonStats';
 import { sendLetter } from './inboxVoice';
 import { addLog } from '../core/activityLog';
 import { fillEmptyLanes } from './lineup';
-import { getClubHeadCoach } from './coachCarousel';
+import { getClubHeadCoach, getMdlCoachBonus } from './coachCarousel';
 import type {
   MdlBracketMatch,
   MdlLeagueState,
@@ -84,7 +84,7 @@ export function initMdlLeague(seasonNum: number): MdlLeagueState {
   const teams: MdlTeamStanding[] = [
     ...MDL_CLUBS.map((mc) => {
       const roster = mdlPlayers.filter((p) => p.clubId === mc.id);
-      const avg = roster.length ? mdlPower(roster) : 72 + rng() * 3;
+      const avg = (roster.length ? mdlPower(roster) : 72 + rng() * 3) + getMdlCoachBonus(mc.id);
       return {
         id: mc.id,
         name: mc.name,

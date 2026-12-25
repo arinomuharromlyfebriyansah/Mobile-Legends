@@ -6095,7 +6095,7 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .sf-levels .is-next { background: var(--status-warn); opacity: 0.55; }
 .sf-levels b { margin-left: 6px; font-size: var(--fs-body); }
 
-.sf-market { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 10px; min-height: 0; }
+.sf-market { display: grid; grid-template-columns: minmax(0, 1fr) 366px; gap: 10px; min-height: 0; }
 .sf-list { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .sf-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; padding: 9px 12px; }
 .sf-filters .pm-segs { flex-wrap: wrap; }
@@ -6214,4 +6214,41 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
   .sf-c-wage { grid-row: 2; grid-column: 2 / -1; text-align: right; color: var(--text-secondary); }
   .sf-c-int { grid-row: 2; grid-column: 1; }
   .sf-panel-foot { position: sticky; bottom: 0; background: var(--bg-surface); }
+}
+
+/* Attributes of coaches and staff (ui/components/staffAttributes.ts) and the coach market (ui/coachCarouselView.ts) */
+.at-sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 16px; }
+.sf .at-sheet dl { margin: 0; }
+.at-group { padding-bottom: 2px; font-size: var(--fs-micro); font-weight: 700; color: var(--text-secondary); border-bottom: 1px solid var(--border-subtle); }
+.at-sheet dl > div:not(.at-group) { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 0 4px; font-size: var(--fs-micro); line-height: 1.55; border-radius: 3px; }
+.at-sheet dt { min-width: 0; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-sheet dd { flex: none; font-size: var(--fs-small); font-weight: 700; }
+.at-sheet .at-key { background: var(--accent-club-soft); }
+.at-sheet .at-key dt { color: var(--text-primary); font-weight: 600; }
+.at-fits { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.at-fits li { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; padding: 1px 7px; font-size: var(--fs-micro); color: var(--text-secondary); background: var(--bg-sidebar); border: 1px solid transparent; border-radius: var(--radius-sm); }
+.at-fits .is-now { color: var(--text-primary); border-color: var(--accent-club); }
+.at-fits b { font-size: var(--fs-small); }
+
+.cc-row { display: grid; grid-template-columns: minmax(96px, 1.1fr) minmax(110px, 1.2fr) minmax(100px, 1.1fr) 48px 62px minmax(100px, 1.1fr); align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 3px 14px; font: inherit; font-size: var(--fs-body); text-align: left; color: var(--text-primary); background: none; border: 0; border-top: 1px solid var(--border-subtle); }
+button.cc-row { cursor: pointer; }
+button.cc-row:hover { background: var(--bg-elevated); }
+button.cc-row.active { background: var(--accent-club-soft); outline: 1px solid var(--accent-club); outline-offset: -1px; }
+button.cc-row:focus-visible { outline: 2px solid var(--accent-club); outline-offset: -2px; }
+.cc-head { flex: none; min-height: 30px; padding-right: 24px; font-size: var(--fs-micro); color: var(--text-secondary); background: var(--bg-sidebar); }
+.cc-club, .cc-job, .cc-style { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--text-secondary); }
+.cc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-rate { font-size: 18px; }
+.cc-history { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.cc-history h3 { margin: 10px 0 6px; font-size: var(--fs-data); }
+@media (max-width: 1440px) {
+  .cc-row { grid-template-columns: minmax(92px, 1fr) minmax(100px, 1.1fr) minmax(90px, 1fr) 44px 58px; }
+  .cc-style { display: none; }
+}
+@media (max-width: 760px) {
+  .cc-row { grid-template-columns: minmax(0, 1fr) 40px 52px; gap: 2px 10px; padding: 7px 12px; }
+  .cc-club { grid-column: 1; grid-row: 2; }
+  .cc-job, .cc-head { display: none; }
+  .cc-name { grid-column: 1; grid-row: 1; }
+  .cc-rate, .cc-rep { grid-row: 1 / span 2; }
 }

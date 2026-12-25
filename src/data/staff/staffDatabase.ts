@@ -1,10 +1,15 @@
-import type { Nationality, StaffRole } from '../../types';
+import type { Nationality, StaffAttrs, StaffPost, StaffRole } from '../../types';
 import { hashSeed } from '../../core/rng';
+import { buildAttrs, KEY_ATTRS, postRating } from './attributes';
+import { REAL_STAFF, type RealStaffRow } from './realStaff';
 
 /**
- * Two hundred invented backroom staff, forty per post. Nobody here is a real person: real coaches and staff stay
- * out of the game (AGENTS.md section 35). A background is more than text: it decides which of the two skills of
- * the post is the strong one, how old and how good somebody usually is.
+ * Everybody who can work in the backroom.
+ *
+ * Assistant coaches, analysts and coaches are real people (realStaff.ts). Scouts, physios and psychologists are
+ * invented, forty per post: nobody keeps a list of the real ones. For the invented ones a background decides which
+ * of the two skills of the post is the strong one, how old and how good somebody usually is. The invented
+ * assistants and analysts below only remain for saves from before the real list; they are never offered again.
  */
 
 type Two = [string, string];
@@ -12,40 +17,19 @@ type Two = [string, string];
 export interface StaffInfo {
   id: string;
   name: string;
-  role: StaffRole;
-  nat: Nationality;
-  /** Age in Season 18. */
-  age: number;
-  /** The two skills of the post, 1 to 20 (see STAFF_SKILLS). */
-  skills: [number, number];
-  ability: number;
+  /** Main post */
+  role: StaffPost;
+  /** Every post he has worked in, the main one first. */
+  posts: StaffPost[];
+  nat: string;
+  /** Age in Season 18. Unknown for real people: their sources do not give it. */
+  age: number | null;
+  attrs: StaffAttrs;
   trait: Two;
   story: Two;
+  real: boolean;
+  realName?: string;
 }
-
-/** What each post is judged on. Both skills have an effect of their own in engine/staff.ts. */
-export const STAFF_SKILLS: Record<StaffRole, { short: Two; name: Two }[]> = {
-  ASSISTANT: [
-    { short: ['Tim', 'Squad'], name: ['Melatih tim utama', 'Coaching the first team'] },
-    { short: ['Muda', 'Youth'], name: ['Membina pemain muda', 'Developing young players'] }
-  ],
-  ANALYST: [
-    { short: ['Lawan', 'Rivals'], name: ['Membaca lawan', 'Reading opponents'] },
-    { short: ['Data', 'Data'], name: ['Mengolah data scouting', 'Working scouting data'] }
-  ],
-  SCOUT: [
-    { short: ['Pantau', 'Judging'], name: ['Menilai satu pemain', 'Judging one player'] },
-    { short: ['Cari', 'Search'], name: ['Mencari bakat baru', 'Finding new talent'] }
-  ],
-  PHYSIO: [
-    { short: ['Pulih', 'Rest'], name: ['Memulihkan stamina', 'Restoring stamina'] },
-    { short: ['Cegah', 'Guard'], name: ['Mencegah burnout', 'Preventing burnout'] }
-  ],
-  PSYCH: [
-    { short: ['Suasana', 'Mood'], name: ['Menjaga suasana tim', 'Keeping spirits up'] },
-    { short: ['Pulihkan', 'Lifting'], name: ['Mengangkat pemain yang terpuruk', 'Lifting players who are down'] }
-  ]
-};
 
 interface Kind {
   trait: Two;
@@ -150,12 +134,46 @@ function build(): StaffInfo[] {
       const age = between(kind.age);
       const slots: Record<string, string> = { kota: pick(CITY[nat]), tim: pick(TEAMS), n: String(Math.max(2, Math.min(age - 22, 3 + Math.floor(rng() * 9)))) };
       const fill = (s: string): string => s.replace(/\{(\w+)\}/g, (_, k: string) => slots[k]);
-      out.push({ id: `SF_${role}_${i}`, name, role, nat, age, skills, ability: Math.round((skills[0] + skills[1]) / 2), trait: kind.trait, story: [fill(kind.story[0]), fill(kind.story[1])] });
+const id = `SF_${role}_${i}`;
+      const [a, b] = KEY_ATTRS[role];
+      const attrs = buildAttrs(id, (skills[0] + skills[1]) / 2, [role], { [a]: skills[0], [b]: skills[1] });
+      out.push({ id, name, role, posts: [role], nat, age, attrs, trait: kind.trait, story: [fill(kind.story[0]), fill(kind.story[1])], real: false });
     }
   });
   return out;
 }
 
-export const STAFF_DATABASE: StaffInfo[] = build();
-const BY_ID = new Map(STAFF_DATABASE.map((x) => [x.id, x]));
+// ===== Real people =====
+
+const LEAGUE_LEVEL = [0, 10, 9, 8, 7];
+const BEST_BONUS: Record<RealStaffRow['best'], number> = { W: 4, M: 3, F: 1.5, D: 1, '': 0 };
+
+/**
+ * No source rates a single assistant or analyst, so his level is worked out from what is on record: the league he
+ * worked in, for how many years, and the best result of his team in that time. Thin records stay in the lower half.
+ */
+export function realLevel(r: RealStaffRow): number {
+  const title = r.best === 'M' && r.league >= 3 ? 2 : BEST_BONUS[r.best];
+  const luck = (hashSeed(`STAFFLEVEL_${r.id}`)() - 0.5) * 2;
+  return Math.max(5, Math.min(18, LEAGUE_LEVEL[r.league] + Math.min(3, (r.years - 1) * 0.8) + title - (r.sure === 'R' ? 1 : 0) + luck));
+}
+
+const POST_TRAIT: Record<RealStaffRow['posts'][number], Two> = {
+  ASSISTANT: ['Asisten pelatih', 'Assistant coach'],
+  ANALYST: ['Analis', 'Analyst'],
+  COACH: ['Pelatih', 'Coach']
+};
+
+const REAL: StaffInfo[] = REAL_STAFF.map((r) => {
+  const posts: StaffPost[] = r.posts.map((x) => (x === 'COACH' ? 'HEAD' : x));
+  return { id: r.id, name: r.name, role: posts[0], posts, nat: r.nat, age: null, attrs: buildAttrs(r.id, realLevel(r), posts), trait: POST_TRAIT[r.posts[0]], story: [r.career, r.career], real: true, realName: r.realName || undefined };
+});
+
+const INVENTED: StaffInfo[] = build();
+/** Everybody who may be offered or hired. */
+export const STAFF_DATABASE: StaffInfo[] = [...REAL, ...INVENTED.filter((x) => x.role !== 'ASSISTANT' && x.role !== 'ANALYST')];
+const BY_ID = new Map([...REAL, ...INVENTED].map((x) => [x.id, x]));
 export const staffInfo = (id: string): StaffInfo | undefined => BY_ID.get(id);
+/** Coaches also take a job as assistant; everybody else works in the posts he knows. */
+export const canWorkAs = (x: StaffInfo, role: StaffRole): boolean => x.posts.includes(role) || (role === 'ASSISTANT' && x.posts.includes('HEAD'));
+export const abilityAs = (x: StaffInfo, post: StaffPost): number => postRating(x.attrs, post);

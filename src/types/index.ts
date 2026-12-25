@@ -813,6 +813,14 @@ export interface StaffMember {
   /** Days during which there is nothing to talk about after talks broke down. */
   coldDays?: number;
 }
+export type StaffAttr =
+  | 'tactical' | 'drafting' | 'mechanics' | 'youth'
+  | 'analysis' | 'data' | 'judging' | 'talent'
+  | 'motivation' | 'people' | 'discipline' | 'composure'
+  | 'mood' | 'lifting' | 'recovery' | 'prevention';
+export type StaffAttrs = Record<StaffAttr, number>;
+/** Everything somebody can work as, the head coach included. */
+export type StaffPost = StaffRole | 'HEAD';
 export interface StaffOffer {
   wageJt: number;
   /** Seasons, 1 to 3 */
@@ -1176,7 +1184,13 @@ export type CoachMoveKind =
   | 'PROMOTED_ASSISTANT'
   | 'SACKED'
   | 'FREE_AGENT'
-  | 'USER_LEFT';
+  | 'USER_LEFT'
+  /** An assistant or analyst becomes a head coach somewhere else. */
+  | 'STEPPED_UP'
+  /** An MDL head coach gets an MPL job. */
+  | 'FROM_MDL'
+  | 'MDL_HIRED'
+  | 'MDL_SACKED';
 
 export interface CoachMoveEvent {
   id: string;
@@ -1198,6 +1212,8 @@ export interface CoachCarouselState {
   assignments: Record<string, string | null>;
   /** Season each club's current coach was appointed. */
   since: Record<string, number>;
+  /** Head coaches of the MDL clubs, by MDL club id. */
+  mdl?: Record<string, string | null>;
   history: CoachMoveEvent[];
   lastChainId: string | null;
 }
