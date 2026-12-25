@@ -254,7 +254,7 @@ export function scoutTick(days = 1): void {
         return;
       }
       getProfessionalism(p);
-      addKnowledge(p.id, PLAYER_RATE * days * staffScoutingRate());
+      addKnowledge(p.id, PLAYER_RATE * days * staffScoutingRate('PLAYER'));
       if (scoutKnowledge(p) >= 90) {
         postScoutReport(p);
         done.push(a.id);
@@ -265,7 +265,7 @@ export function scoutTick(days = 1): void {
         for (let i = 0; i < POOL_PICKS && pool.length; i++) {
           // Scouts look at promising-looking players more often
           const pick = pool.sort((x, y) => estPa(y) - estPa(x))[Math.floor(rng() * Math.min(pool.length, 12))];
-          addKnowledge(pick.id, ((POOL_RATE * 3) / POOL_PICKS + rng() * 2) * staffScoutingRate());
+          addKnowledge(pick.id, ((POOL_RATE * 3) / POOL_PICKS + rng() * 2) * staffScoutingRate('POOL'));
         }
       }
     }

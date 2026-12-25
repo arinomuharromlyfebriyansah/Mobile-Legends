@@ -176,7 +176,7 @@ export function overnightRecovery(): void {
     p.stamina = clamp(Math.round((p.stamina ?? 92) + (idx >= 5 ? 8 : 5) + staffRecoveryBonus()), 20, 100);
     p.fatigue = 100 - p.stamina;
     // Morale & sharpness drift back toward baseline every day (see team.ts); psychologist shifts it
-    p.morale = driftMorale(p.morale ?? 74, staffMoraleBaseShift() + unrestMoraleShift(p));
+    p.morale = driftMorale(p.morale ?? 74, staffMoraleBaseShift(p.morale ?? 74) + unrestMoraleShift(p));
     p.sharpness = driftSharpness(p.sharpness ?? 62);
   });
   // Scouting knowledge & assignments advance every day (engine/scouting.ts)

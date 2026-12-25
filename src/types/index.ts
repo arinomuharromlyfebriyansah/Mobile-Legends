@@ -796,6 +796,19 @@ export interface StaffMember {
   /** Monthly wage in Jt */
   wageJt: number;
   joinedSeason: number;
+  /** The two skills of the post (data/staff/staffDatabase.ts). Missing on staff from older saves. */
+  skills?: [number, number];
+  /** On the market: days until he takes a job elsewhere. */
+  daysLeft?: number;
+  /** Answered one of our job adverts. */
+  applied?: boolean;
+}
+/** What a job advert asks for: the best we can get, or somebody cheap. */
+export type AdvertFocus = 'BEST' | 'VALUE';
+export interface StaffAdvert {
+  role: StaffRole;
+  focus: AdvertFocus;
+  daysLeft: number;
 }
 export interface ClubStaffState {
   orgId: string;
@@ -804,6 +817,9 @@ export interface ClubStaffState {
   candidatesSeason: number;
   facilities: Record<FacilityType, number>;
   upgrade: { facility: FacilityType; daysLeft: number } | null;
+  adverts?: StaffAdvert[];
+  /** Counts draws from the staff market, so that every draw differs and a save repeats none. */
+  draws?: number;
 }
 
 /** Scouting (engine/scouting.ts) */
@@ -839,6 +855,8 @@ export interface InboxMessage {
   futurePlayerId?: string;
   squadQuestionId?: string;
   rumourId?: string;
+  /** Post whose applicants can be seen from the letter. */
+  staffRole?: StaffRole;
   /** Player of another club on offer. */
   offerPlayerId?: string;
   /** Players whose contracts can be renewed from the letter. */

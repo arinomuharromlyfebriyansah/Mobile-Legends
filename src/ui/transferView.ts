@@ -213,6 +213,7 @@ export function renderLetterActions(m: InboxMessage): string {
   if (m.loanPlayerId) return renderLoanCard(m.loanPlayerId);
   if (m.contractIds?.length) return renderContractLetter(m.contractIds);
   if (m.squadQuestionId) return renderSquadQuestion(m.squadQuestionId);
+  if (m.staffRole) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-applicants" data-role="${m.staffRole}">${L('Lihat pelamar', 'See the applicants')}</button></div>`;
   if (m.rumourId) return renderRumourLetter(m.rumourId);
   if (m.offerPlayerId) return renderOfferLetter(m.offerPlayerId);
   if (m.futurePlayerId) return renderFutureLetter(m.futurePlayerId);

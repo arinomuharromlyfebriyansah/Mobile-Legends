@@ -343,6 +343,13 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { title: 'Keputusan mengenai kontrak Coach', body: 'Rapat sudah selesai dan keputusannya bulat. {tim} mengakhiri kerja sama dengan Coach. Terima kasih atas pekerjaan yang sudah diberikan. Beberapa klub lain sedang mencari pelatih, dan aku bersedia memberikan rekomendasi.' }
     ]
   },
+  staff_applicants: {
+    sender: 'pr',
+    lines: [
+      { title: 'Pelamar untuk posisi {posisi}', body: 'Lowongan {posisi} sudah ditutup. Semua yang tersisa di daftar ini bersedia bergabung, jadi Coach tinggal memilih. Mereka tidak akan menunggu terlalu lama.' },
+      { title: 'Lamaran {posisi} sudah kami saring', body: 'Kami membaca semua lamaran untuk posisi {posisi} dan menyingkirkan yang hanya ingin berfoto dengan para pemain. Sisanya pantas Coach lihat.' }
+    ]
+  },
   facility_done: {
     sender: 'facility',
     lines: [

@@ -125,8 +125,14 @@ src/
 
 ## 16. Staff & Facilities (added Dec 2026)
 - `src/engine/staff.ts` + `src/ui/staffView.ts` (hub tab `STAFF`, sidebar "Staf & Fasilitas"). State: `STATE.clubStaff` for the user's current club (rebuilt when the user changes club).
-- Staff roles (ability 1–20, monthly wage `1.5 + 0.06·ability²` Jt): ASSISTANT (development env), ANALYST (match prep → live `scoutLevel`), SCOUT ×2 (scout slots & speed), PHYSIO (nightly stamina, burnout risk), PSYCH (morale baseline). Empty post = ability 6. Candidates refresh each season; the best ability that agrees to join is `staffAbilityCap()` (club prestige + manager reputation). Hiring costs one month's wage; releasing costs three.
-- Facilities TRAINING / RECOVERY / ANALYTICS (Lv 1–5, start from club lore): upgrade costs `250 × level` Jt from the transfer budget, takes 21 days (an off-season window day = 7), upkeep 15 Jt/level/season.
+- **People**: `data/staff/staffDatabase.ts`, 200 invented staff, 40 per post, each with a background that decides age, level and which of his two skills is the strong one. Never real people. Stories are looked up by id and not saved.
+- **Two skills per post, both with an effect**: ASSISTANT (growth of players 21+ / up to 20), ANALYST (match prep / scouting speed), SCOUT ×2 (watching one player / finding talent), PHYSIO (nightly stamina / burnout risk), PSYCH (morale baseline / morale of players below 60). Ability is their average; wage `1.5 + 0.06·ability²` Jt per month. Empty post = 6. Of two scouts the better one counts, so a second scout never does harm.
+- **Market**: six people per post (eight in the transfer window), each leaves after 10 to 38 days and somebody else comes (`staffDailyTick`). At least half of a post can be persuaded; the limit is `staffAbilityCap()` (club prestige + manager reputation).
+- **Adverts** (`placeAdvert`): 5 Jt, open 10 days, one per post. Three to five applicants, all willing, arrive with an inbox letter and wait 21 days.
+- **Hiring costs one month's wage, releasing three.** `hireStaff(id, replaceId)` replaces in one step; never make the manager empty a post first. Show both costs before he confirms.
+- **UI**: posts and buildings on the first tab, market with one profile at its side on the second. No page scroll from 1180x640.
+- Facilities TRAINING / RECOVERY / ANALYTICS (Lv 1–5, start from club lore): upgrade costs `250 × level` Jt from the transfer budget, takes 21 days, upkeep 15 Jt/level/season.
+- **Check**: `npx tsx scripts/staff-check.mts` must print PASS.
 - All effects are centred on ability 10 / Lv 3 (neutral); season costs replace the old flat staff + gaming-house upkeep in `settleEndOfSeasonFinances`.
 
 ## 17. Player & Opposition Instructions (added Dec 2026)
