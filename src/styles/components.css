@@ -6148,10 +6148,30 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .sf-idle ul { list-style: none; padding: 0; }
 .sf-idle li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--border-subtle); }
 
+.sf-link { display: block; padding: 2px 0; font: inherit; font-size: var(--fs-micro); font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 2px; color: var(--status-warn-text); background: none; border: 0; cursor: pointer; }
+.sf-link:hover { color: var(--text-primary); }
+.sf-talk { display: grid; gap: 7px; align-content: start; }
+.sf-wish, .sf-reply { font-size: var(--fs-small); line-height: 1.4; color: var(--text-secondary); }
+.sf-reply { padding: 7px 10px; color: var(--text-primary); background: var(--bg-elevated); border-left: 3px solid var(--status-warn); border-radius: var(--radius-sm); }
+.sf-lever { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--fs-small); }
+.sf-lever .pm-seg { min-width: 40px; min-height: 28px; padding: 0 9px; justify-content: center; }
+.sf-step { display: flex; align-items: center; gap: 8px; }
+.sf-step b { min-width: 74px; font-size: 17px; text-align: center; }
+.sf-patience { display: inline-flex; align-items: center; gap: 4px; }
+.sf-patience i { width: 14px; height: 6px; background: var(--bg-subtle); border-radius: 2px; }
+.sf-patience i.is-on { background: var(--status-win); }
+.sf-patience.txt-loss i.is-on { background: var(--status-loss); }
+.sf-renewal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.8fr); gap: 10px 28px; padding: 12px 16px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-left: 3px solid var(--status-warn); border-radius: var(--radius-lg); }
+.sf-renewal h2 { font-size: 16px; line-height: 1.25; }
+.sf-renew-who, .sf-renew-end { display: flex; flex-direction: column; gap: 8px; }
+.sf-renew-end { justify-content: space-between; }
+
 @media (min-width: 1180px) and (min-height: 640px) {
   .sf { height: calc(100dvh - var(--topbar-h) - 66px); }
-  .sf-posts { flex: 1 1 auto; min-height: 0; max-height: 440px; }
-  .sf-builds { flex: none; }
+  .sf-posts { flex: 1 1 0; min-height: 0; max-height: 440px; grid-template-rows: minmax(0, 1fr); }
+  .sf-post { min-height: 0; overflow: hidden; }
+  .sf-post > header, .sf-effects, .sf-post > footer { flex: none; }
+  .sf-builds, .sf-renewal { flex: none; }
   .sf-market { flex: 1 1 0; }
 }
 @media (min-width: 1180px) and (max-width: 1560px) {
@@ -6167,10 +6187,13 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
   .sf-market { grid-template-columns: minmax(0, 1fr); }
   .sf-cands { overflow: visible; }
   .sf-idle { display: none; }
+  .sf-head, .sf-nav { order: -2; }
+  .sf-renewal { order: -1; }
+  .sf-link { min-height: 32px; }
   .sf-has-side .sf-list { display: none; }
 }
 @media (max-width: 760px) {
-  .sf-posts, .sf-builds { grid-template-columns: minmax(0, 1fr); }
+  .sf-posts, .sf-builds, .sf-renewal { grid-template-columns: minmax(0, 1fr); }
   .sf-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .sf-filter-more .draft-search-input { flex: 1 1 110px; }
   .sf-thead { display: none; }

@@ -20,13 +20,28 @@ for (const club of S18_CLUBS.map((c: any) => c.orgId)) {
   K.STAFF_ROLES.forEach((r) => ok(st.candidates.filter((c: any) => c.role === r && c.ability <= cap).length >= 3, `${club} ${r}: three willing`));
   // Replace: one step, right price, never an empty post
   const c = st.candidates.filter((x: any) => x.role === 'ASSISTANT' && x.ability <= cap)[0]; const out = K.staffOf('ASSISTANT')[0];
-  ok(!K.hireStaff(c.id).ok, 'a full post needs somebody to make room');
-  const cost = K.hireCostJt(c, out); const budget = fin.transferBudgetJt; const before = JSON.stringify(st.members);
+  const ask = (x: any, y = 2) => ({ wageJt: K.askingWageJt(x, y), years: y }); const say = (r: any) => r.status;
+  ok(say(K.offerStaff(c.id, ask(c))) === 'BLOCKED', 'a full post needs somebody to make room');
+  const cost = K.hireCostJt(ask(c).wageJt, out); const budget = fin.transferBudgetJt; const before = JSON.stringify(st.members);
   K.withStaff(c, out, () => K.staffCoachingShare(25)); ok(JSON.stringify(st.members) === before, 'preview changes nothing');
-  ok(K.hireStaff(c.id, out.id).ok && K.staffOf('ASSISTANT').length === 1 && K.staffOf('ASSISTANT')[0].id === c.id, 'replaced');
+  ok(say(K.offerStaff(c.id, ask(c), out.id)) === 'YES' && K.staffOf('ASSISTANT').length === 1 && K.staffOf('ASSISTANT')[0].id === c.id, 'replaced');
   ok(budget - fin.transferBudgetJt === cost, `paid ${budget - fin.transferBudgetJt}, shown ${cost}`);
   ok(st.candidates.some((x: any) => x.id === out.id) && unique(), 'the old one looks for work');
-  const poor = fin.transferBudgetJt; fin.transferBudgetJt = 1; const c2 = st.candidates.find((x: any) => x.role === 'PHYSIO' && x.ability <= cap)!; ok(!K.hireStaff(c2.id, K.staffOf('PHYSIO')[0].id).ok, 'no money, no deal'); fin.transferBudgetJt = poor;
+  const poor = fin.transferBudgetJt; fin.transferBudgetJt = 1; const c2 = st.candidates.find((x: any) => x.role === 'PHYSIO' && x.ability <= cap)!; ok(say(K.offerStaff(c2.id, ask(c2), K.staffOf('PHYSIO')[0].id)) === 'BLOCKED', 'no money, no deal'); fin.transferBudgetJt = poor;
+  // Talks: a doubter costs more, a far better one never listens, patience runs out
+  const put = (ability: number, i: number): any => { const x = { id: `TALK_${club}_${i}`, name: 'Uji', role: 'ANALYST', ability, skills: [ability, ability], wageJt: K.staffWageJt(ability), joinedSeason: 18, daysLeft: 30 }; st.candidates.push(x as any); return x; };
+  const seat = () => K.staffOf('ANALYST')[0].id; fin.transferBudgetJt = 5000;
+  const far = put(cap + 4, 0); ok(cap + 4 > 20 || say(K.offerStaff(far.id, { wageJt: 200, years: 2 }, seat())) === 'BLOCKED', 'four above the club is out of reach');
+  const doubter = put(cap + 2, 1); ok(K.staffMood(doubter) === 'DOUBT' && K.askingWageJt(doubter, 2) > doubter.wageJt * 1.2, 'a doubter asks for more');
+  ok(say(K.offerStaff(doubter.id, ask(doubter), seat())) === 'YES' && K.staffOf('ANALYST')[0].id === doubter.id && doubter.until === undefined && K.staffOf('ANALYST')[0].until === K.staffSeason() + 1, 'and can be won for two seasons');
+  for (let i = 2; i < 9; i++) { const x = put(Math.min(cap, 14), i); const w = K.staffWish(x); const [a, b, d] = [1, 2, 3].map((y) => K.askingWageJt(x, y)); ok(w === 'WAGE' ? a === b && b === d : w === 'SECURE' ? a > b && b > d : a < b && b < d, `${w} asks ${a} ${b} ${d}`);
+    const first = ask(x); ok(say(K.offerStaff(x.id, { wageJt: Math.round(first.wageJt * 0.75), years: 2 }, seat())) === 'COUNTER' && K.askingWageJt(x, 2) <= first.wageJt && K.triesLeft(x) === 2, 'counter comes down');
+    K.offerStaff(x.id, { wageJt: 1, years: 2 }, seat()); ok(Boolean(x.coldDays) && K.talkProblem(x) !== null && say(K.offerStaff(x.id, ask(x), seat())) === 'BLOCKED', 'an insult ends the talks'); }
+  for (let d = 0; d < 10; d++) K.staffDailyTick(1); ok(st.candidates.filter((x: any) => x.id.startsWith('TALK_') && x.ability <= cap).every((x: any) => K.talkProblem(x) === null), 'and they talk again after ten days');
+  st.candidates = st.candidates.filter((x: any) => !x.id.startsWith('TALK_'));
+  // Severance follows the length, renewal once a season
+  const mine: any = K.staffOf('ANALYST')[0]; ok(K.severanceJt(mine) === mine.wageJt * 5 && !K.canRenew(mine), 'two seasons cost five months');
+  mine.until = K.staffSeason(); ok(!K.canRenew(mine), 'signed this season'); mine.signedIn = 1; ok(K.canRenew(mine) && say(K.offerStaff(mine.id, ask(mine, 1))) === 'YES' && mine.until === K.staffSeason() + 1 && !K.canRenew(mine), 'renewed by one');
   // Adverts
   ok(K.placeAdvert('PSYCH', 'BEST').ok && !K.placeAdvert('PSYCH', 'VALUE').ok, 'one advert per post');
   const names = new Set(st.candidates.map((x: any) => x.id)); const mail = STATE.inbox.length;
@@ -39,11 +54,15 @@ for (const club of S18_CLUBS.map((c: any) => c.orgId)) {
   // A weaker second scout never slows the first
   st.members = st.members.filter((m: any) => m.role !== 'SCOUT'); const sc = (a: number) => ({ id: `x${a}`, name: 'X', role: 'SCOUT', ability: a, skills: [a, a], wageJt: 1, joinedSeason: 18 }) as any;
   st.members.push(sc(16)); const alone = K.staffScoutingRate('PLAYER'); st.members.push(sc(6)); ok(K.staffScoutingRate('PLAYER') > alone, 'second scout helps');
+  // Nobody dealt with the contracts: the willing stay a season, the others go, and a letter tells it
+  st.members.forEach((m: any) => (m.until = STATE.seasonNum - 1)); st.members[0].ability = 20; const lost = st.members[0].name; const n = st.members.filter((m: any) => m.ability <= cap).length; const team = [...st.members]; const save = STATE.offSeason; STATE.offSeason = null;
+  K.startSeasonStaff(); ok(st.members.length === n && n >= 3 && st.members.every((m: any) => m.until === STATE.seasonNum), 'contracts settled');
+  const mails = STATE.inbox.length; K.staffDailyTick(1); ok(STATE.inbox.length === mails + 1 && JSON.stringify(STATE.inbox[0].chips).includes(lost), 'letter about it'); STATE.offSeason = save;
   // Neutral at ability 10 and level 3
-  st.facilities = { TRAINING: 3, RECOVERY: 3, ANALYTICS: 3 }; st.members.forEach((m: any) => { m.ability = 10; m.skills = [10, 10]; });
+  st.members = team; st.facilities = { TRAINING: 3, RECOVERY: 3, ANALYTICS: 3 }; st.members.forEach((m: any) => { m.ability = 10; m.skills = [10, 10]; });
   ok(K.staffCoachingShare(18) === 0 && K.staffRecoveryBonus() === 0 && K.staffBurnoutRiskMult() === 1 && K.staffMoraleBaseShift(40) === 0 && K.staffMatchPrepBonus() === 0, 'neutral club');
 }
 // A save from before the database
 STATE.clubStaff = { orgId: STATE.config.franchiseId, members: K.STAFF_ROLES.map((r: any) => ({ id: `STF_${r}`, name: 'Lama', role: r, ability: 12, wageJt: 10, joinedSeason: 18 })), candidates: [{ id: 'STF_c', name: 'Lama', role: 'SCOUT', ability: 9, wageJt: 6, joinedSeason: 18 }], candidatesSeason: 18, facilities: { TRAINING: 4, RECOVERY: 3, ANALYTICS: 2 }, upgrade: null };
-const old = K.ensureClubStaff(); ok(old.candidates.length >= 30 && old.members.length === 5 && old.facilities.TRAINING === 4 && K.staffSkill('PHYSIO', 1) === 12, 'old save keeps its people and gets the new market');
+const old = K.ensureClubStaff(); ok(old.candidates.length >= 30 && old.members.length === 5 && old.facilities.TRAINING === 4 && K.staffSkill('PHYSIO', 1) === 12 && old.members.every((m: any) => m.until >= 18), 'old save keeps its people and gets the new market');
 console.log(bad ? `${bad} FAIL` : 'PASS'); process.exit(bad ? 1 : 0);

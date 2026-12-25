@@ -343,6 +343,20 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { title: 'Keputusan mengenai kontrak Coach', body: 'Rapat sudah selesai dan keputusannya bulat. {tim} mengakhiri kerja sama dengan Coach. Terima kasih atas pekerjaan yang sudah diberikan. Beberapa klub lain sedang mencari pelatih, dan aku bersedia memberikan rekomendasi.' }
     ]
   },
+  staff_contracts: {
+    sender: 'finance',
+    lines: [
+      { title: 'Kontrak staf yang berakhir', body: 'Kontrak beberapa staf habis bersama musim lalu. Mereka tetap bekerja sampai bursa ditutup. Lebih enak dibicarakan sekarang daripada pada hari terakhir.' },
+      { title: 'Staf menunggu kepastian', body: 'Ada staf yang belum punya kontrak untuk musim baru. Mereka belum mencari pekerjaan lain, tetapi mulai bertanya kepadaku setiap kali berpapasan.' }
+    ]
+  },
+  staff_contracts_done: {
+    sender: 'finance',
+    lines: [
+      { when: 'gone', title: 'Ada staf yang pergi', body: 'Bursa sudah ditutup dan tidak semua kontrak staf sempat dibicarakan. Yang masih betah kami perpanjang satu musim dengan gaji yang mereka minta. Sisanya memilih klub yang lebih besar.' },
+      { title: 'Kontrak staf diperpanjang satu musim', body: 'Kontrak yang belum sempat Coach bicarakan kami perpanjang satu musim dengan gaji yang mereka minta. Tidak ada yang pergi.' }
+    ]
+  },
   staff_applicants: {
     sender: 'pr',
     lines: [

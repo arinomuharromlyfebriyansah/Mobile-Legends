@@ -802,6 +802,19 @@ export interface StaffMember {
   daysLeft?: number;
   /** Answered one of our job adverts. */
   applied?: boolean;
+  /** Last season of the contract. */
+  until?: number;
+  /** Season in which the contract was last signed; it is not reopened in the same one. */
+  signedIn?: number;
+  /** Contract talks: offers turned down, and how far (0 to 1) the demand has already come down. */
+  talk?: { tries: number; eased: number };
+  /** Days during which there is nothing to talk about after talks broke down. */
+  coldDays?: number;
+}
+export interface StaffOffer {
+  wageJt: number;
+  /** Seasons, 1 to 3 */
+  years: number;
 }
 /** What a job advert asks for: the best we can get, or somebody cheap. */
 export type AdvertFocus = 'BEST' | 'VALUE';
@@ -820,6 +833,8 @@ export interface ClubStaffState {
   adverts?: StaffAdvert[];
   /** Counts draws from the staff market, so that every draw differs and a save repeats none. */
   draws?: number;
+  /** What happened to contracts nobody renewed, told on the next day. */
+  ended?: { stayed: string[]; gone: string[] };
 }
 
 /** Scouting (engine/scouting.ts) */
@@ -857,6 +872,8 @@ export interface InboxMessage {
   rumourId?: string;
   /** Post whose applicants can be seen from the letter. */
   staffRole?: StaffRole;
+  /** Staff contracts to deal with. */
+  staffContracts?: boolean;
   /** Player of another club on offer. */
   offerPlayerId?: string;
   /** Players whose contracts can be renewed from the letter. */
