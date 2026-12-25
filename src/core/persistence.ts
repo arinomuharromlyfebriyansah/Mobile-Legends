@@ -184,6 +184,7 @@ function applyLoadedState(rec: SaveRecord): void {
   if (!STATE.scoutKnowledge || typeof STATE.scoutKnowledge !== 'object') STATE.scoutKnowledge = {};
   if (!Array.isArray(STATE.scoutAssignments)) STATE.scoutAssignments = [];
   if (STATE.clubStaff === undefined) STATE.clubStaff = null;
+  STATE.staffCareer = s.staffCareer ?? null;
   if (!STATE.playerInstructions || typeof STATE.playerInstructions !== 'object') STATE.playerInstructions = {};
   if (STATE.oppTarget === undefined) STATE.oppTarget = null;
   if (!Array.isArray(STATE.matchLog)) STATE.matchLog = [];

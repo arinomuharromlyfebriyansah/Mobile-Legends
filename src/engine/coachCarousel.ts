@@ -22,7 +22,8 @@ import { MDL_CLUBS } from '../data/activeDatabase';
 import { COACHES } from '../data/rosters';
 import { buildAttrs, postRating } from '../data/staff/attributes';
 import { realStaffId } from '../data/staff/realStaff';
-import { abilityAs, staffInfo } from '../data/staff/staffDatabase';
+import { abilityAs } from '../data/staff/staffDatabase';
+import { hasRetired, lastSeason, staffInfo, withGrowth } from './staffCareer';
 import { deputiesOf, headCoachHopefuls, leaveStaffJob, worksAsStaff } from './staff';
 import { pushInboxMessage } from './lockerRoom';
 
@@ -197,9 +198,20 @@ export function coachAttrs(c: Coach): StaffAttrs {
   const x = staffInfo(c.id);
   if (x) return x.attrs;
   const start = COACHES.find((b) => b.id === c.id)?.rep ?? 72;
-  return buildAttrs(c.id, clamp((start - REP_BASE) / REP_PER_POINT, 6, 19), ['HEAD']);
+  return withGrowth(c.id, buildAttrs(c.id, clamp((start - REP_BASE) / REP_PER_POINT, 6, 19), ['HEAD']));
 }
 export const coachRating = (c: Coach): number => postRating(coachAttrs(c), 'HEAD');
+
+/** Runs a season's learning. Whoever became better as a head coach is also thought of more highly. */
+export function growCoaches(learn: () => void): void {
+  const list = ensurePool().filter((c) => !c.isUser);
+  const before = list.map(coachRating);
+  learn();
+  list.forEach((c, i) => {
+    const more = coachRating(c) - before[i];
+    if (more > 0) c.rep = clamp(coachRep(c) + Math.round(more * REP_PER_POINT), 40, 99);
+  });
+}
 
 export function coachRep(c: Coach | null | undefined): number {
   if (!c) return 60;
@@ -290,7 +302,7 @@ export function getCoachClub(coachId: string): string | null {
 export function getFreeAgentCoaches(): Coach[] {
   const employed = headCoachIds();
   return ensurePool()
-    .filter((c) => !employed.has(c.id) && !c.isUser && !worksAsStaff(c.id))
+    .filter((c) => !employed.has(c.id) && !c.isUser && !worksAsStaff(c.id) && !hasRetired(c.id) && lastSeason(c.id) === undefined)
     .sort((a, b) => coachRep(b) - coachRep(a));
 }
 
@@ -685,6 +697,29 @@ export function appointUserToClub(orgId: string, previousOrgId: string | null = 
   runChain(ctx, displaced, vacancies);
   fillMdl(ctx);
   return commitChain(ctx);
+}
+
+/** Head coaches who stop: their clubs look for a successor, which may set off more moves. */
+export function retireHeadCoaches(ids: string[]): void {
+  if (!ids.length) return;
+  const cc = ensureCoachCarousel();
+  const ctx = newChain(STATE.seasonNum || 18);
+  const open: string[] = [];
+  ids.forEach((id) => {
+    const org = getCoachClub(id);
+    const coach = getCoachById(id);
+    if (!org || !coach) return;
+    if (org in (cc.mdl ?? {})) cc.mdl![org] = null;
+    else {
+      assign(org, null, ctx.season);
+      open.push(org);
+    }
+    addEvent(ctx, 'RETIRED', coach, org, null, `${coach.name} pensiun dan meninggalkan ${clubName(org)}.`, `${coach.name} retires and leaves ${clubName(org)}.`);
+  });
+  ctx.step = 1;
+  runChain(ctx, [], open);
+  fillMdl(ctx);
+  commitChain(ctx);
 }
 
 /** Somebody of our own staff leaves us to lead another MPL or MDL club. The coach there looks for a new job, which may set off more moves. */

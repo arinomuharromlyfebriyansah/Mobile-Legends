@@ -4,11 +4,12 @@ import { clamp, hashSeed } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { MDL_CLUBS } from '../data/activeDatabase';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
-import { abilityAs, staffInfo } from '../data/staff/staffDatabase';
+import { abilityAs } from '../data/staff/staffDatabase';
 import { aiCanPay, aiTransferFee } from './aiBudget';
 import { asHeadCoach, coachRep, getClubHeadCoach, getMdlHeadCoach, seatStaffAsHeadCoach, ensureCoachCarousel } from './coachCarousel';
 import { ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
 import { sendLetter } from './inboxVoice';
+import { lastSeason, staffInfo } from './staffCareer';
 import { buyoutFor, clubPull, ensureClubStaff, leaveStaffJob, seasonsLeft, STAFF_MAX, staffRoleLabel, staffSeason, staffWageJt } from './staff';
 
 /**
@@ -63,11 +64,11 @@ function interests(st: ClubStaffState): Interest[] {
   const prestige = ensureClubFinances().prestige;
   const out: Interest[] = [];
   const cc = ensureCoachCarousel();
-  // A chair that changed hands this season is not given away again
-  const fresh = (org: string): boolean => cc.history.some((e) => e.toOrgId === org && e.season >= (STATE.seasonNum || 18));
+  // A chair that changed hands since the season ended is not given away again
+  const fresh = (org: string): boolean => cc.history.some((e) => e.toOrgId === org && e.season >= staffSeason() - 1);
   st.members
     // Somebody we signed for this season has only just made his choice
-    .filter((m) => !log.includes(m.id) && m.signedIn !== staffSeason() && !m.talk)
+    .filter((m) => !log.includes(m.id) && lastSeason(m.id) === undefined && m.signedIn !== staffSeason() && !m.talk)
     .forEach((m) => {
       S18_CLUBS.filter((c) => c.orgId !== st.orgId).forEach((c) => {
         const { gain } = rivalSeat(st, c.orgId, m);

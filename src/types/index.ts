@@ -818,6 +818,33 @@ export interface StaffMember {
   heldBack?: boolean;
 }
 
+/** What a career added to the staff database (engine/staffCareer.ts). */
+export interface StaffCareerState {
+  /** Points gained per attribute since the start. */
+  grown: Record<string, Partial<StaffAttrs>>;
+  /** The part of it gained when the last season ended. */
+  last: Record<string, Partial<StaffAttrs>>;
+  /** Last season of those who announced that they will stop. */
+  leaving: Record<string, number>;
+  retired: string[];
+  newcomers: StaffNewcomer[];
+  /** About our own staff, waiting for the next day's letter. */
+  news?: { gone: string[]; last: string[]; better: { id: string; name: string; from: number; to: number }[] };
+}
+export interface StaffNewcomer {
+  id: string;
+  name: string;
+  role: StaffPost;
+  posts: StaffPost[];
+  nat: string;
+  age: number | null;
+  years?: number;
+  attrs: StaffAttrs;
+  trait: [string, string];
+  story: [string, string];
+  real: boolean;
+}
+
 /** Another club wants one of our staff (engine/staffBids.ts). */
 export interface StaffBid {
   id: string;
@@ -912,6 +939,8 @@ export interface InboxMessage {
   staffContracts?: boolean;
   /** Bid of another club for one of our staff. */
   staffBidId?: string;
+  /** Leads to our staff. */
+  staffPage?: boolean;
   /** Player of another club on offer. */
   offerPlayerId?: string;
   /** Players whose contracts can be renewed from the letter. */
@@ -1214,7 +1243,8 @@ export type CoachMoveKind =
   /** An MDL head coach gets an MPL job. */
   | 'FROM_MDL'
   | 'MDL_HIRED'
-  | 'MDL_SACKED';
+  | 'MDL_SACKED'
+  | 'RETIRED';
 
 export interface CoachMoveEvent {
   id: string;
@@ -1907,6 +1937,7 @@ export interface GameState {
   scoutKnowledge: Record<string, number>;
   scoutAssignments: ScoutAssignment[];
   clubStaff: ClubStaffState | null;
+  staffCareer: StaffCareerState | null;
   /** Per-lane player instructions ('AUTO' or an instruction id, engine/playerInstructions.ts). */
   playerInstructions: Partial<Record<Role, string>>;
   /** Opposition instruction: lane of the opponent to press. */

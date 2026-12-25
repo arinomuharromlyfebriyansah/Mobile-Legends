@@ -357,6 +357,17 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { title: 'Kontrak staf diperpanjang satu musim', body: 'Kontrak yang belum sempat Coach bicarakan kami perpanjang satu musim dengan gaji yang mereka minta. Tidak ada yang pergi.' }
     ]
   },
+  staff_years: {
+    sender: 'pr',
+    lines: [
+      { when: 'better', title: 'Staf kita makin matang', body: 'Musim lalu tidak hanya mengajari para pemain. Beberapa staf yang masih muda bekerja lebih baik daripada setahun lalu, dan itu mulai terlihat di ruang latihan.' },
+      { when: 'better', title: 'Kabar baik dari ruang staf', body: 'Kami membandingkan catatan kerja staf dengan musim sebelumnya. Yang masih muda belajar dengan cepat. Klub lain mungkin juga memperhatikannya.' },
+      { when: 'last', title: 'Satu musim terakhir', body: 'Ada staf yang memberi tahu bahwa musim depan akan menjadi musim terakhirnya. Dia ingin menyelesaikannya dengan baik, jadi Coach punya cukup waktu untuk mencari pengganti.' },
+      { when: 'last better', title: 'Ada yang tumbuh, ada yang bersiap pamit', body: 'Staf muda kita berkembang sepanjang musim lalu. Di sisi lain, ada yang memutuskan berhenti setelah musim depan. Lebih baik penggantinya dicari pelan-pelan dari sekarang.' },
+      { when: 'gone', title: 'Perpisahan di ruang staf', body: 'Seperti yang sudah diumumkan, dia benar-benar berhenti. Kuenya habis dalam lima menit dan pidatonya lebih singkat lagi. Kursinya sekarang kosong.' },
+      { when: 'gone better', title: 'Satu kursi kosong, yang lain makin matang', body: 'Kami melepas staf yang pensiun dengan makan malam sederhana. Kursinya perlu diisi. Kabar baiknya, staf yang lebih muda berkembang sepanjang musim lalu.' }
+    ]
+  },
   staff_bid: {
     sender: 'pr',
     lines: [

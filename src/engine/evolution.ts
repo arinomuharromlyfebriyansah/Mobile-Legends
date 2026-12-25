@@ -11,7 +11,7 @@ import { offSeasonDevelopment } from './development';
 import { initPlayerDyn } from './team';
 import { recallAll } from './mplList';
 import { realStaffId } from '../data/staff/realStaff';
-import { staffInfo } from '../data/staff/staffDatabase';
+import { runStaffTurnover, staffInfo } from './staffCareer';
 
 const ID_NEWGEN_PREFIX = [
   'Kenz', 'Raka', 'Zey', 'Nyx', 'Vex', 'Arka', 'Saka', 'Bimo', 'Rexo', 'Lumi',
@@ -192,6 +192,7 @@ export function runOffSeasonEvolution(): OffSeasonReport {
   const userGrowth: OffSeasonReport['userGrowth'] = [];
   const retired: OffSeasonReport['retired'] = [];
   const newCoaches: Coach[] = [];
+  const behindTheBench: Player[] = [];
 
   // Ensure worldPlayers has all user roster players synced
   const worldMap = new Map<string, Player>();
@@ -226,6 +227,7 @@ export function runOffSeasonEvolution(): OffSeasonReport {
         club: p.orgName,
         becameCoach
       });
+      if (!becameCoach) behindTheBench.push(p);
       // Some retired players are on the staff list already: they start there, not as a second person
       if (becameCoach && !staffInfo(realStaffId(p.baseName))) {
         const perk = COACH_PERK_POOL[Math.floor(rng() * COACH_PERK_POOL.length)];
@@ -274,6 +276,7 @@ export function runOffSeasonEvolution(): OffSeasonReport {
   // Same date, counted in the new season (negative: before its pre-season). Its fixtures come at launch
   STATE.calDay = Math.min(-1, convertDay(fromSeason, STATE.calDay, toSeason));
   STATE.schedule = [];
+  runStaffTurnover(behindTheBench);
 
   const report: OffSeasonReport = {
     fromSeason,

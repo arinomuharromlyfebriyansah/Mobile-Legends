@@ -24,6 +24,8 @@ export interface StaffInfo {
   nat: string;
   /** Age in Season 18. Unknown for real people: their sources do not give it. */
   age: number | null;
+  /** Years on record in the trade in Season 18, for real people. */
+  years?: number;
   attrs: StaffAttrs;
   trait: Two;
   story: Two;
@@ -113,34 +115,37 @@ const TEAMS = ['Garuda Timur', 'Rimba Esports', 'Pasar Malam Gaming', 'Kota Tua 
 
 const PER_ROLE = 40;
 
-function build(): StaffInfo[] {
-  const rng = hashSeed('STAFF_DATABASE_1');
+/** Somebody who starts in a trade during a career, by the youngest background of the post. `season`: his first. */
+export function inventNewcomer(role: 'SCOUT' | 'PHYSIO' | 'PSYCH', season: number, n: number, used: Set<string>): StaffInfo {
+  const id = `SN_${role}_${season}_${n}`;
+  const x = invent(id, role, KINDS[role][5], hashSeed(id), used);
+  return { ...x, age: x.age! - (season - 18) };
+}
+
+function invent(id: string, role: StaffRole, kind: Kind, rng: () => number, used: Set<string>): StaffInfo {
   const pick = <T>(list: T[]): T => list[Math.floor(rng() * list.length)];
   const between = ([lo, hi]: [number, number]): number => lo + Math.floor(rng() * (hi - lo + 1));
+  const r = rng();
+  const nat: Nationality = r < 0.78 ? 'ID' : r < 0.9 ? 'PH' : 'MY';
+  let name = '';
+  do name = `${pick(FIRST[nat])} ${pick(LAST[nat])}`;
+  while (used.has(name));
+  used.add(name);
+  const level = between(kind.ability);
+  const cap = (v: number): number => Math.max(2, Math.min(20, v));
+  const skills: [number, number] = [cap(level + kind.tilt), cap(level - kind.tilt)];
+  const age = between(kind.age);
+  const slots: Record<string, string> = { kota: pick(CITY[nat]), tim: pick(TEAMS), n: String(Math.max(2, Math.min(age - 22, 3 + Math.floor(rng() * 9)))) };
+  const fill = (s: string): string => s.replace(/\{(\w+)\}/g, (_, k: string) => slots[k]);
+  const [a, b] = KEY_ATTRS[role];
+  const attrs = buildAttrs(id, (skills[0] + skills[1]) / 2, [role], { [a]: skills[0], [b]: skills[1] });
+  return { id, name, role, posts: [role], nat, age, attrs, trait: kind.trait, story: [fill(kind.story[0]), fill(kind.story[1])], real: false };
+}
+
+function build(): StaffInfo[] {
+  const rng = hashSeed('STAFF_DATABASE_1');
   const used = new Set<string>();
-  const out: StaffInfo[] = [];
-  (Object.keys(KINDS) as StaffRole[]).forEach((role) => {
-    for (let i = 0; i < PER_ROLE; i++) {
-      const kind = KINDS[role][i % KINDS[role].length];
-      const r = rng();
-      const nat: Nationality = r < 0.78 ? 'ID' : r < 0.9 ? 'PH' : 'MY';
-      let name = '';
-      do name = `${pick(FIRST[nat])} ${pick(LAST[nat])}`;
-      while (used.has(name));
-      used.add(name);
-      const level = between(kind.ability);
-      const cap = (v: number): number => Math.max(2, Math.min(20, v));
-      const skills: [number, number] = [cap(level + kind.tilt), cap(level - kind.tilt)];
-      const age = between(kind.age);
-      const slots: Record<string, string> = { kota: pick(CITY[nat]), tim: pick(TEAMS), n: String(Math.max(2, Math.min(age - 22, 3 + Math.floor(rng() * 9)))) };
-      const fill = (s: string): string => s.replace(/\{(\w+)\}/g, (_, k: string) => slots[k]);
-const id = `SF_${role}_${i}`;
-      const [a, b] = KEY_ATTRS[role];
-      const attrs = buildAttrs(id, (skills[0] + skills[1]) / 2, [role], { [a]: skills[0], [b]: skills[1] });
-      out.push({ id, name, role, posts: [role], nat, age, attrs, trait: kind.trait, story: [fill(kind.story[0]), fill(kind.story[1])], real: false });
-    }
-  });
-  return out;
+  return (Object.keys(KINDS) as StaffRole[]).flatMap((role) => Array.from({ length: PER_ROLE }, (_, i) => invent(`SF_${role}_${i}`, role, KINDS[role][i % KINDS[role].length], rng, used)));
 }
 
 // ===== Real people =====
@@ -166,7 +171,7 @@ const POST_TRAIT: Record<RealStaffRow['posts'][number], Two> = {
 
 const REAL: StaffInfo[] = REAL_STAFF.map((r) => {
   const posts: StaffPost[] = r.posts.map((x) => (x === 'COACH' ? 'HEAD' : x));
-  return { id: r.id, name: r.name, role: posts[0], posts, nat: r.nat, age: null, attrs: buildAttrs(r.id, realLevel(r), posts), trait: POST_TRAIT[r.posts[0]], story: [r.career, r.career], real: true, realName: r.realName || undefined };
+  return { id: r.id, name: r.name, role: posts[0], posts, nat: r.nat, age: null, years: r.years, attrs: buildAttrs(r.id, realLevel(r), posts), trait: POST_TRAIT[r.posts[0]], story: [r.career, r.career], real: true, realName: r.realName || undefined };
 });
 
 const INVENTED: StaffInfo[] = build();

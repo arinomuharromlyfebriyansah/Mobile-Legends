@@ -3,7 +3,7 @@ import { L } from '../core/i18n';
 import { autoSaveCareer } from '../core/persistence';
 import { requestRender, STATE } from '../core/state';
 import { ATTR_NAME, ATTR_SHORT, buildAttrs, KEY_ATTRS } from '../data/staff/attributes';
-import { staffInfo } from '../data/staff/staffDatabase';
+import { lastGrowth, lastSeason, staffInfo } from '../engine/staffCareer';
 import { getS18ClubProfile } from '../data/clubs';
 import { ensureClubFinances, fmtJt } from '../engine/financeEngine';
 import {
@@ -50,7 +50,7 @@ import {
   YOUNG_AGE
 } from '../engine/staff';
 import { statBar } from './components/primitives';
-import { attributeSheet, attrTone as tone, postFits, staffFlag } from './components/staffAttributes';
+import { attributeSheet, attrTone as tone, postFits, staffFlag, stageLine } from './components/staffAttributes';
 import { renderSubTabs } from './components/tabs';
 import { renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
@@ -79,6 +79,8 @@ let replacing = '';
 let confirming = false;
 /** One of our own people whose contract is being renewed. */
 let renewing = '';
+/** One of our own people whose attributes are on show. */
+let viewing = '';
 let years = 2;
 /** Null follows whatever he asks for. */
 let bid: number | null = null;
@@ -220,8 +222,23 @@ export function initStaffBindings(): void {
       renewing = '';
       requestRender();
     },
+    'sf-view': (el) => {
+      viewing = viewing === el.dataset.staffId ? '' : (el.dataset.staffId ?? '');
+      renewing = '';
+      closeBid();
+      requestRender();
+      if (viewing) document.querySelector('.sf-own')?.scrollIntoView({ block: 'nearest' });
+    },
+    'sf-home': () => {
+      tab = 'TEAM';
+      viewing = '';
+      renewing = '';
+      STATE.hubTab = 'STAFF';
+      requestRender();
+    },
     'sf-renew': (el) => {
       startTalk();
+      viewing = '';
       closeBid();
       renewing = el.dataset.staffId ?? '';
       releasing = '';
@@ -438,7 +455,7 @@ function post(r: StaffRole, cap: number): string {
       <div class="sf-person">
         <div class="sf-who">
           ${plate(m)}
-          <div class="sf-id"><b>${m.name}</b><small>${about(m)}</small><small class="num">${fmtJt(m.wageJt)}/${L('bln', 'mo')}, ${seasonsLeft(m) ? L(`s.d. S${m.until}`, `to S${m.until}`) : `<span class="txt-warn">${L('habis', 'ended')}</span>`}</small>${canRenew(m) ? `<button type="button" class="sf-link" data-action="sf-renew" data-staff-id="${m.id}" aria-label="${L(`Perpanjang kontrak ${m.name}`, `Renew the contract of ${m.name}`)}">${L('Perpanjang kontrak', 'Renew contract')}</button>` : ''}${bidLink(m)}</div>
+          <div class="sf-id"><button type="button" class="sf-name" data-action="sf-view" data-staff-id="${m.id}" aria-pressed="${viewing === m.id}" title="${L('Lihat atribut', 'See attributes')}">${m.name}</button><small>${about(m)}</small><small class="num">${fmtJt(m.wageJt)}/${L('bln', 'mo')}, ${seasonsLeft(m) ? L(`s.d. S${m.until}`, `to S${m.until}`) : `<span class="txt-warn">${L('habis', 'ended')}</span>`}</small>${canRenew(m) ? `<button type="button" class="sf-link" data-action="sf-renew" data-staff-id="${m.id}" aria-label="${L(`Perpanjang kontrak ${m.name}`, `Renew the contract of ${m.name}`)}">${L('Perpanjang kontrak', 'Renew contract')}</button>` : ''}${lastSeason(m.id) !== undefined ? `<small class="txt-warn">${L(`Pensiun setelah S${lastSeason(m.id)}`, `Retires after S${lastSeason(m.id)}`)}</small>` : ''}${bidLink(m)}</div>
           <b class="sf-rate num txt-${tone(m.ability)}" aria-label="${L('Kemampuan', 'Ability')} ${m.ability}/20">${m.ability}</b>
           <button type="button" class="btn-icon sf-out" data-action="sf-release-ask" data-staff-id="${m.id}" aria-label="${L(`Lepas ${m.name}`, `Release ${m.name}`)}" title="${L('Lepas tanpa pengganti', 'Release without a replacement')}">${icon('x', 14)}</button>
         </div>
@@ -489,10 +506,11 @@ function building(f: FacilityType, budget: number): string {
 
 function teamPage(cap: number, budget: number): string {
   const bid = openBid();
+  const own = ensureClubStaff().members.find((m) => m.id === viewing);
   const person = renewing ? ensureClubStaff().members.find((m) => m.id === renewing) : undefined;
   return `
     <div class="sf-posts">${STAFF_ROLES.map((r) => post(r, cap)).join('')}</div>
-    ${bid ? `<div class="sf-renewal sf-bid">${renderBidCard(bid)}<button type="button" class="btn-icon" data-action="sb-close" aria-label="${L('Tutup', 'Close')}">${icon('x', 15)}</button></div>` : person ? renewal(person) : `<div class="sf-builds">${FACILITIES.map((f) => building(f, budget)).join('')}</div>`}`;
+    ${bid ? `<div class="sf-renewal sf-bid">${renderBidCard(bid)}<button type="button" class="btn-icon" data-action="sb-close" aria-label="${L('Tutup', 'Close')}">${icon('x', 15)}</button></div>` : person ? renewal(person) : own ? ownProfile(own) : `<div class="sf-builds">${FACILITIES.map((f) => building(f, budget)).join('')}</div>`}`;
 }
 
 // ===== Page two: the market =====
@@ -589,6 +607,21 @@ function renewal(m: StaffMember): string {
     </section>`;
 }
 
+/** Attributes of one of our own people, in the place of the buildings. */
+function ownProfile(m: StaffMember): string {
+  const info = staffInfo(m.id);
+  return `
+    <section class="sf-renewal sf-own" aria-label="${m.name}">
+      <div class="sf-renew-who">
+        <div class="sf-id"><h2>${m.name} ${staffFlag(info?.nat)}</h2><small>${info?.realName ? `${info.realName}, ` : ''}${staffRoleLabel(m.role).toLowerCase()}${ageOf(m) ? `, ${ageOf(m)} ${L('tahun', 'years')}` : ''}</small></div>
+        ${info ? stageLine(m.id) : ''}
+        ${postFits(attrsOf(m), m.role)}
+      </div>
+      ${attributeSheet(attrsOf(m), m.role, lastGrowth(m.id))}
+      <button type="button" class="btn-icon" data-action="sf-view" data-staff-id="" aria-label="${L('Tutup', 'Close')}">${icon('x', 15)}</button>
+    </section>`;
+}
+
 function profile(c: StaffMember): string {
   const info = staffInfo(c.id);
   const out = seatFor(c);
@@ -630,7 +663,7 @@ function profile(c: StaffMember): string {
         </header>
         ${c.clubId && !confirming ? `<p class="sf-at">${L(`Bekerja di <b>${getS18ClubProfile(c.clubId).name}</b>, ${seasonsLeft(c) ? `kontrak s.d. S${c.until}` : 'kontraknya sudah habis'}.`, `Works for <b>${getS18ClubProfile(c.clubId).name}</b>, ${seasonsLeft(c) ? `contract to S${c.until}` : 'the contract is over'}.`)}</p>` : ''}
         ${info && !confirming ? `<p class="sf-story">${info.real ? `<b>${L('Riwayat', 'Career')}:</b> ${L(...info.story)}` : `<b>${L(...info.trait)}.</b> ${L(...info.story)}`}</p>` : ''}
-        ${confirming && !talkProblem(c) ? talks(c) : `${attributeSheet(attrsOf(c), c.role)}${postFits(attrsOf(c), c.role)}`}
+        ${confirming && !talkProblem(c) ? talks(c) : `${info ? stageLine(c.id) : ''}${attributeSheet(attrsOf(c), c.role, lastGrowth(c.id))}${postFits(attrsOf(c), c.role)}`}
         <h3>${out ? L('Dibanding staf sekarang', 'Against your current staff') : L('Pengaruh untuk tim', 'What the team gains')}</h3>
         ${seats}${seats || confirming ? '' : versus}
         ${changes(c, out)}

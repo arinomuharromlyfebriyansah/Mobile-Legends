@@ -63,6 +63,7 @@ const blankState = (): GameState => ({
   scoutKnowledge: {},
   scoutAssignments: [],
   clubStaff: null,
+  staffCareer: null,
   playerInstructions: {},
   oppTarget: null,
   matchLog: [],

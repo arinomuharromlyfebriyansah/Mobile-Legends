@@ -6184,6 +6184,7 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .sb-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
 .sb-choices .pm-choice { height: 100%; align-content: start; justify-content: flex-start; }
 .sf-person .sf-id small.txt-loss { color: var(--status-loss-text); }
+.sf-person .sf-id small.txt-warn { color: var(--status-warn-text); }
 .sf-renewal.sf-bid { grid-template-columns: minmax(0, 1fr) auto; }
 .sf-bid .sb-card { grid-template-columns: minmax(230px, 0.8fr) minmax(0, 2.2fr); }
 
@@ -6237,6 +6238,19 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .at-sheet dd { flex: none; font-size: var(--fs-small); font-weight: 700; }
 .at-sheet .at-key { background: var(--accent-club-soft); }
 .at-sheet .at-key dt { color: var(--text-primary); font-weight: 600; }
+.at-sheet dd small { font-size: var(--fs-micro); font-weight: 600; }
+.at-stage { font-size: var(--fs-small); font-weight: 600; color: var(--text-secondary); }
+.at-fast { color: var(--status-win-text); }
+.at-slow { color: var(--status-info-text); }
+.at-last { color: var(--status-warn-text); }
+.sf-name { padding: 0; font: inherit; font-size: var(--fs-body); font-weight: 700; line-height: 1.25; text-align: left; overflow-wrap: anywhere; color: var(--text-primary); background: none; border: 0; cursor: pointer; }
+.sf-name:hover, .sf-name[aria-pressed='true'] { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent-club); }
+.sf-renewal.sf-own { grid-template-columns: minmax(230px, 0.75fr) minmax(0, 2.2fr) auto; border-left-color: var(--accent-club); }
+.sf-own .at-sheet { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .sf-renewal.sf-own { grid-template-columns: minmax(0, 1fr) auto; }
+  .sf-own .at-sheet { grid-row: 2; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .at-fits { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .at-fits li { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; padding: 1px 7px; font-size: var(--fs-micro); color: var(--text-secondary); background: var(--bg-sidebar); border: 1px solid transparent; border-radius: var(--radius-sm); }
 .at-fits .is-now { color: var(--text-primary); border-color: var(--accent-club); }

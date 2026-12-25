@@ -215,6 +215,7 @@ export function renderLetterActions(m: InboxMessage): string {
   if (m.contractIds?.length) return renderContractLetter(m.contractIds);
   if (m.squadQuestionId) return renderSquadQuestion(m.squadQuestionId);
   if (m.staffBidId) return renderBidLetter(m.staffBidId);
+  if (m.staffPage) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-home">${L('Lihat staf', 'See the staff')}</button></div>`;
   if (m.staffContracts) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-contracts">${L('Lihat kontrak staf', 'See staff contracts')}</button></div>`;
   if (m.staffRole) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-applicants" data-role="${m.staffRole}">${L('Lihat pelamar', 'See the applicants')}</button></div>`;
   if (m.rumourId) return renderRumourLetter(m.rumourId);

@@ -6,11 +6,12 @@ import { requestRender, STATE } from '../core/state';
 import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
 import { KEY_ATTRS } from '../data/staff/attributes';
 import { REAL_S18_STAFF, realStaffId } from '../data/staff/realStaff';
-import { abilityAs, canWorkAs, STAFF_DATABASE, staffInfo, type StaffInfo } from '../data/staff/staffDatabase';
+import { abilityAs, canWorkAs, type StaffInfo } from '../data/staff/staffDatabase';
 import { headCoachIds } from './coachCarousel';
 import { aiTransferFee } from './aiBudget';
 import { getLoreFacilitiesRating } from './clubInfoEngine';
 import { ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
+import { careerLetters, hasRetired, lastSeason, staffInfo, staffPool } from './staffCareer';
 import { bidFor, bidsTick, UPSET_LOSS } from './staffBids';
 
 /**
@@ -73,7 +74,7 @@ const employed = (st: ClubStaffState): StaffMember[] => Object.values(st.league 
 /** People of a post who work nowhere and do not stand on the market either. */
 function free(st: ClubStaffState, role: StaffRole): StaffInfo[] {
   const taken = new Set([...[...st.members, ...st.candidates, ...employed(st)].map((x) => x.id), ...unavailable()]);
-  return STAFF_DATABASE.filter((x) => canWorkAs(x, role) && !taken.has(x.id));
+  return staffPool().filter((x) => canWorkAs(x, role) && !taken.has(x.id));
 }
 
 /** Head coaches of an MPL or MDL club, and the few who still play. */
@@ -154,10 +155,10 @@ function firstStaff(org: string, taken: Set<string>, stars: number): StaffMember
     const n = role === 'SCOUT' ? (tier === 3 ? 1 : 2) : 1;
     for (let i = 0; i < n; i++) {
       const goal = best.has(role) && !i ? clubPull(org) : tierLevel(org) + Math.round((rng() - 0.5) * 4);
-      const fits = STAFF_DATABASE.filter((x) => canWorkAs(x, role) && !taken.has(x.id))
+      const fits = staffPool().filter((x) => canWorkAs(x, role) && !taken.has(x.id))
         .map((x) => toMember(x, role))
         .sort((a, b) => Math.abs(a.ability - goal) - Math.abs(b.ability - goal));
-      const known = real[role] && !taken.has(real[role]!) ? staffInfo(real[role]!) : undefined;
+      const known = real[role] && !taken.has(real[role]!) && !hasRetired(real[role]!) ? staffInfo(real[role]!) : undefined;
       const pick = known ? toMember(known, role) : fits[Math.floor(rng() * Math.min(3, fits.length))];
       taken.add(pick.id);
       members.push(pick);
@@ -335,13 +336,26 @@ export function headCoachHopefuls(): { id: string; clubId: string | null }[] {
   const busy = new Set([...st.members.map((m) => m.id), ...employed(st).map((m) => m.id), ...unavailable()]);
   // Somebody who answered our advert or is in talks with us stays available
   st.candidates.filter((c) => c.applied || c.talk).forEach((c) => busy.add(c.id));
-  return [...employed(st).filter(at).map((m) => ({ id: m.id, clubId: m.clubId! })), ...STAFF_DATABASE.filter((x) => x.real && !busy.has(x.id)).map((x) => ({ id: x.id, clubId: null }))];
+  // Whoever stops after this season is not given a team any more
+  return [...employed(st).filter((m) => at(m) && lastSeason(m.id) === undefined).map((m) => ({ id: m.id, clubId: m.clubId! })), ...staffPool().filter((x) => x.real && !busy.has(x.id)).map((x) => ({ id: x.id, clubId: null }))];
 }
 /** Assistant and analyst of a club, ours included. */
 export const deputiesOf = (org: string): StaffMember[] => {
   const st = ensureClubStaff();
   return (org === st.orgId ? st.members : (st.league?.[org] ?? [])).filter((m) => m.role === 'ASSISTANT' || m.role === 'ANALYST');
 };
+/** Ratings follow the attributes, which grow between seasons. Wages stay as agreed. */
+export function updateStaffNumbers(): void {
+  const st = ensureClubStaff();
+  [...st.members, ...st.candidates, ...employed(st)].forEach((m) => {
+    const x = staffInfo(m.id);
+    if (!x) return;
+    const now = toMember(x, m.role);
+    m.ability = now.ability;
+    m.skills = now.skills;
+    if (m.daysLeft !== undefined) m.wageJt = now.wageJt;
+  });
+}
 export const worksAsStaff = (id: string): boolean => Boolean(STATE.clubStaff && [...STATE.clubStaff.members, ...employed(STATE.clubStaff)].some((m) => m.id === id));
 /** He takes a job as head coach: his chair is empty and he is off the market. */
 export function leaveStaffJob(id: string): void {
@@ -406,7 +420,7 @@ export const staffSeason = (): number => STATE.offSeason?.toSeason ?? (STATE.sea
 
 export const seasonsLeft = (m: StaffMember): number => Math.max(0, (m.until ?? staffSeason()) - staffSeason() + 1);
 /** In the last season, and until the window closes after it, a contract can be renewed. */
-export const canRenew = (m: StaffMember): boolean => !bidFor(m.id) && seasonsLeft(m) <= 1 && m.signedIn !== staffSeason();
+export const canRenew = (m: StaffMember): boolean => !bidFor(m.id) && lastSeason(m.id) === undefined && seasonsLeft(m) <= 1 && m.signedIn !== staffSeason();
 
 /** Three months' wage in the last season, two more for each season after it. */
 export const severanceJt = (m: StaffMember): number => (seasonsLeft(m) ? m.wageJt * (1 + 2 * seasonsLeft(m)) : 0);
@@ -543,7 +557,7 @@ export function releaseStaff(memberId: string): void {
 function settleContracts(st: ClubStaffState): void {
   const over = st.members.filter((m) => (m.until ?? 99) < STATE.seasonNum);
   if (!over.length) return;
-  const gone = over.filter((m) => m.ability > staffAbilityCap() || m.heldBack);
+  const gone = over.filter((m) => lastSeason(m.id) === undefined && (m.ability > staffAbilityCap() || m.heldBack));
   const stayed = over.filter((m) => !gone.includes(m));
   stayed.forEach((m) => {
     m.talk = undefined;
@@ -556,7 +570,7 @@ function settleContracts(st: ClubStaffState): void {
 
 function contractLetters(st: ClubStaffState): void {
   const os = STATE.offSeason;
-  const over = st.members.filter((m) => seasonsLeft(m) === 0);
+  const over = st.members.filter((m) => seasonsLeft(m) === 0 && lastSeason(m.id) === undefined);
   if (os && os.day === 2 && over.length)
     sendLetter('staff_contracts', {
       category: 'BOARD',
@@ -619,6 +633,7 @@ export function staffDailyTick(days = 1): void {
   if (!st) return;
   marketTick(ensureClubStaff(), days);
   bidsTick(st, days);
+  careerLetters();
   contractLetters(st);
   if (!st.upgrade) return;
   st.upgrade.daysLeft -= days;

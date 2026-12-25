@@ -3,7 +3,7 @@ import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { MDL_CLUBS } from '../data/activeDatabase';
 import { COACH_CAREERS } from '../data/staff/realStaff';
-import { staffInfo } from '../data/staff/staffDatabase';
+import { lastGrowth, staffInfo } from '../engine/staffCareer';
 import { headCoachHopefuls } from '../engine/staff';
 import { S18_CLUBS } from '../data/clubs';
 import {
@@ -25,7 +25,7 @@ import {
 } from '../engine/coachCarousel';
 import { natFlag } from '../engine/ovr';
 import { statBar } from './components/primitives';
-import { attributeSheet, attrTone, postFits, staffFlag } from './components/staffAttributes';
+import { attributeSheet, attrTone, postFits, staffFlag, stageLine } from './components/staffAttributes';
 import { renderSubTabs } from './components/tabs';
 import { renderTileEmpty } from './components/tile';
 import { icon } from './icons';
@@ -96,7 +96,8 @@ const KIND_TAG: Record<CoachMoveKind, { cls: string; id: string; en: string }> =
   STEPPED_UP: { cls: 'gold', id: 'NAIK JABATAN', en: 'STEPS UP' },
   FROM_MDL: { cls: 'gold', id: 'NAIK DARI MDL', en: 'UP FROM MDL' },
   MDL_HIRED: { cls: 'cyan', id: 'PELATIH MDL', en: 'MDL COACH' },
-  MDL_SACKED: { cls: 'red', id: 'BERPISAH', en: 'PARTED' }
+  MDL_SACKED: { cls: 'red', id: 'BERPISAH', en: 'PARTED' },
+  RETIRED: { cls: '', id: 'PENSIUN', en: 'RETIRED' }
 };
 
 const ATTR_LABEL: Record<ManagerAttrKey, { id: string; en: string }> = {
@@ -113,7 +114,7 @@ export function attrLabel(k: ManagerAttrKey): string {
 
 function routeLabel(e: CoachMoveEvent): string {
   const wrap = (x: string): string => `<span class="txt-muted">${x}</span>`;
-  if (e.kind === 'DISPLACED_BY_USER' || e.kind === 'SACKED' || e.kind === 'MDL_SACKED') return e.fromOrgId ? wrap(`${L('keluar dari', 'leaves')} ${clubName(e.fromOrgId)}`) : '';
+  if (e.kind === 'DISPLACED_BY_USER' || e.kind === 'SACKED' || e.kind === 'MDL_SACKED' || e.kind === 'RETIRED') return e.fromOrgId ? wrap(`${L('keluar dari', 'leaves')} ${clubName(e.fromOrgId)}`) : '';
   if (e.kind === 'PROMOTED_ASSISTANT') return e.toOrgId ? wrap(clubName(e.toOrgId)) : '';
   const none = L('Tanpa klub', 'No club');
   return wrap(`${e.fromOrgId ? `${clubName(e.fromOrgId)} ${icon('chevronRight', 11)} ` : ''}${e.toOrgId ? clubName(e.toOrgId) : none}`);
@@ -290,7 +291,8 @@ function coachPanel(x: Line | undefined): string {
         </header>
         <p class="sf-at">${doing}. ${L('Reputasi', 'Reputation')} <b class="num">${coachRep(c)}</b>.</p>
         <p class="sf-story"><b>${L('Riwayat', 'Career')}:</b> ${record?.career || c.team}</p>
-        ${attributeSheet(attrs, now)}
+        ${stageLine(c.id)}
+        ${attributeSheet(attrs, now, lastGrowth(c.id))}
         <h3>${L('Nilai di setiap posisi', 'Rating in every post')}</h3>
         ${postFits(attrs, now)}
         <h3>${L('Ciri khas', 'Speciality')}: ${c.tag}</h3>
