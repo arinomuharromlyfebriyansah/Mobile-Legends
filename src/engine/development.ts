@@ -10,7 +10,7 @@ import { coachRep, getClubHeadCoach } from './coachCarousel';
 import { pushInboxMessage } from './lockerRoom';
 import { ensurePersonality } from './playerChat';
 import { calcRoleOvr } from './ovr';
-import { staffCoachingShare } from './staff';
+import { rivalCoachingShare, staffCoachingShare } from './staff';
 
 /**
  * Player development (FM-style, shared by the user's squad and AI clubs).
@@ -139,7 +139,7 @@ export function environmentParts(p: Player, squad: Player[]): { facilities: numb
     coaching:
       org === STATE.config.franchiseId
         ? (youth - 10) * 0.02 + staffCoachingShare(p.age ?? 20) // "Pembinaan Muda" 5..20 → −10%..+20%, assistant coach (staff.ts)
-        : (coachRep(getClubHeadCoach(org)) - 75) * 0.005,
+        : (coachRep(getClubHeadCoach(org)) - 75) * 0.005 + rivalCoachingShare(org, p.age ?? 20),
     mentor: mentor ? (mentor.role === p.role ? 0.12 : 0.08) : 0
   };
 }

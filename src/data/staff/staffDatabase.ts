@@ -38,8 +38,8 @@ export const STAFF_SKILLS: Record<StaffRole, { short: Two; name: Two }[]> = {
     { short: ['Cari', 'Search'], name: ['Mencari bakat baru', 'Finding new talent'] }
   ],
   PHYSIO: [
-    { short: ['Pulih', 'Recovery'], name: ['Memulihkan stamina', 'Restoring stamina'] },
-    { short: ['Cegah', 'Prevention'], name: ['Mencegah burnout', 'Preventing burnout'] }
+    { short: ['Pulih', 'Rest'], name: ['Memulihkan stamina', 'Restoring stamina'] },
+    { short: ['Cegah', 'Guard'], name: ['Mencegah burnout', 'Preventing burnout'] }
   ],
   PSYCH: [
     { short: ['Suasana', 'Mood'], name: ['Menjaga suasana tim', 'Keeping spirits up'] },

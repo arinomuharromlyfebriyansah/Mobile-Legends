@@ -3,8 +3,9 @@ import { sendLetter } from './inboxVoice';
 import { L } from '../core/i18n';
 import { clamp, hashSeed } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
-import { getS18ClubProfile } from '../data/clubs';
+import { getS18ClubProfile, S18_CLUBS } from '../data/clubs';
 import { STAFF_DATABASE, type StaffInfo } from '../data/staff/staffDatabase';
+import { aiTransferFee } from './aiBudget';
 import { getLoreFacilitiesRating } from './clubInfoEngine';
 import { ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
 
@@ -12,8 +13,10 @@ import { ensureClubFinances, fmtJt, recordFinanceEntry } from './financeEngine';
  * Backroom staff & facilities of the user's club.
  *
  * Every effect is centred on an "average" club (staff ability 10, facility level 3), so
- * hiring and building are investments, not free buffs. AI clubs are modelled through their
- * coach reputation and static facilities (see development.ts / aiClubs.ts).
+ * hiring and building are investments, not free buffs. The other clubs have staff of their own,
+ * who can be hired away; their assistant coach counts for the growth of their players by the same
+ * rule as ours. Everything else about them rests on coach reputation and static facilities
+ * (see development.ts / aiClubs.ts).
  */
 
 export const STAFF_ROLES: StaffRole[] = ['ASSISTANT', 'ANALYST', 'SCOUT', 'PHYSIO', 'PSYCH'];
@@ -57,9 +60,11 @@ export function staffAbilityCap(): number {
 
 const toMember = (x: StaffInfo): StaffMember => ({ id: x.id, name: x.name, role: x.role, ability: x.ability, skills: x.skills, wageJt: staffWageJt(x.ability), joinedSeason: STATE.seasonNum || 18 });
 
-/** People of a post who neither work for us nor stand on the market already. */
+const employed = (st: ClubStaffState): StaffMember[] => Object.values(st.league ?? {}).flat();
+
+/** People of a post who work nowhere and do not stand on the market either. */
 function free(st: ClubStaffState, role: StaffRole): StaffInfo[] {
-  const taken = new Set([...st.members, ...st.candidates].map((x) => x.id));
+  const taken = new Set([...st.members, ...st.candidates, ...employed(st)].map((x) => x.id));
   return STAFF_DATABASE.filter((x) => x.role === role && !taken.has(x.id));
 }
 
@@ -80,33 +85,69 @@ export function ensureClubStaff(): ClubStaffState {
     // Older saves have a list of unnamed skills that changed once a season
     if (STATE.clubStaff.candidates.some((c) => c.daysLeft === undefined)) refreshStaffCandidates(true);
     giveContracts(STATE.clubStaff);
+    staffTheLeague(STATE.clubStaff);
     return STATE.clubStaff;
   }
+  // A manager who changes clubs leaves his staff behind and finds the staff of the new club
+  const before = STATE.clubStaff;
+  const league = before?.league;
+  if (before && league) league[before.orgId] = before.members.map((m) => ({ ...m, clubId: before.orgId, talk: undefined, coldDays: undefined }));
+  const found = league?.[org]?.map((m) => ({ ...m, clubId: undefined, talk: undefined, coldDays: undefined }));
+  if (league) delete league[org];
   const club = getS18ClubProfile(org);
-  const rng = hashSeed(`STAFF_${org}_${STATE.seed || 'X'}`);
-  const base = club.tier === 1 ? 12 : club.tier === 2 ? 10 : 8;
-  const members: StaffMember[] = [];
-  STAFF_ROLES.forEach((role) => {
-    const n = role === 'SCOUT' ? (club.tier === 3 ? 1 : 2) : 1;
-    for (let i = 0; i < n; i++) {
-      const goal = base + Math.round((rng() - 0.5) * 4);
-      const taken = new Set(members.map((m) => m.id));
-      const fits = STAFF_DATABASE.filter((x) => x.role === role && !taken.has(x.id)).sort((a, b) => Math.abs(a.ability - goal) - Math.abs(b.ability - goal));
-      members.push(toMember(fits[Math.floor(rng() * 3)]));
-    }
-  });
   const lore = getLoreFacilitiesRating(org);
   STATE.clubStaff = {
     orgId: org,
-    members,
-    candidates: [],
+    members: found ?? firstStaff(org, new Set(), 0),
+    candidates: before && league ? before.candidates.map((c) => ({ ...c, applied: undefined, talk: undefined, coldDays: undefined })) : [],
     candidatesSeason: 0,
     facilities: { TRAINING: lore, RECOVERY: clamp(lore - (club.tier === 1 ? 0 : 1), 1, 5), ANALYTICS: clamp(lore - 1, 1, 5) },
-    upgrade: null
+    upgrade: null,
+    draws: before?.draws,
+    league
   };
   giveContracts(STATE.clubStaff);
-  refreshStaffCandidates(true);
+  staffTheLeague(STATE.clubStaff);
+  refreshStaffCandidates();
   return STATE.clubStaff;
+}
+
+/** What a post is worth at a club of this standing. */
+const tierLevel = (org: string): number => {
+  const { tier } = getS18ClubProfile(org);
+  return tier === 1 ? 12 : tier === 2 ? 10 : 8;
+};
+/** The best a club can hold: the same scale as our own pull, without a manager's reputation. */
+const clubPull = (org: string): number => Math.round(clamp(8 + getS18ClubProfile(org).prestige / 10, 9, 20));
+
+/** The staff a club starts with. `stars`: how many posts are held by the best the club can attract. */
+function firstStaff(org: string, taken: Set<string>, stars: number): StaffMember[] {
+  const { tier } = getS18ClubProfile(org);
+  const rng = hashSeed(`STAFF_${org}_${STATE.seed || 'X'}`);
+  const best = new Set<StaffRole>();
+  while (best.size < stars) best.add(STAFF_ROLES[Math.floor(rng() * STAFF_ROLES.length)]);
+  const members: StaffMember[] = [];
+  STAFF_ROLES.forEach((role) => {
+    const n = role === 'SCOUT' ? (tier === 3 ? 1 : 2) : 1;
+    for (let i = 0; i < n; i++) {
+      const goal = best.has(role) && !i ? clubPull(org) : tierLevel(org) + Math.round((rng() - 0.5) * 4);
+      const fits = STAFF_DATABASE.filter((x) => x.role === role && !taken.has(x.id)).sort((a, b) => Math.abs(a.ability - goal) - Math.abs(b.ability - goal));
+      const pick = toMember(fits[Math.floor(rng() * Math.min(3, fits.length))]);
+      taken.add(pick.id);
+      members.push(pick);
+    }
+  });
+  return members;
+}
+
+/** Every other club gets its own staff once, also in older saves. */
+function staffTheLeague(st: ClubStaffState): void {
+  if (st.league) return;
+  const taken = new Set([...st.members, ...st.candidates].map((x) => x.id));
+  st.league = {};
+  S18_CLUBS.filter((c) => c.orgId !== st.orgId).forEach(({ orgId }) => {
+    st.league![orgId] = firstStaff(orgId, taken, 1).map((m) => ({ ...m, clubId: orgId, until: staffSeason() + Math.floor(hashSeed(`STAFFYEARS_${m.id}_${STATE.seed || 'X'}`)() * 3) }));
+  });
 }
 
 /** How many people of a post look for work: more once the season is over and contracts end. */
@@ -185,14 +226,80 @@ function closeAdvert(st: ClubStaffState, ad: StaffAdvert): void {
 
 function marketTick(st: ClubStaffState, days: number): void {
   st.candidates.forEach((c) => (c.daysLeft = (c.daysLeft ?? 14) - days));
-  [...st.members, ...st.candidates].forEach((m) => (m.coldDays = Math.max(0, (m.coldDays ?? 0) - days) || undefined));
+  [...st.members, ...st.candidates, ...employed(st)].forEach((m) => (m.coldDays = Math.max(0, (m.coldDays ?? 0) - days) || undefined));
   st.candidates = st.candidates.filter((c) => c.daysLeft! > 0);
   const ads = st.adverts ?? [];
   ads.forEach((a) => (a.daysLeft -= days));
   st.adverts = ads.filter((a) => a.daysLeft > 0);
   ads.filter((a) => a.daysLeft <= 0).forEach((a) => closeAdvert(st, a));
+  rivalsHire(st, days);
   fillMarket(st);
 }
+
+// ===== The staff of the other clubs =====
+
+/** Chance per day that a club fills an empty post. */
+const RIVAL_HIRES = 0.12;
+
+/** A club without somebody in a post looks for a replacement, first among those looking for work. */
+function rivalsHire(st: ClubStaffState, days: number): void {
+  Object.entries(st.league ?? {}).forEach(([org, list]) => {
+    STAFF_ROLES.filter((role) => !list.some((m) => m.role === role)).forEach((role) => {
+      const rng = draw(st);
+      if (rng() > 1 - (1 - RIVAL_HIRES) ** days) return;
+      const pull = clubPull(org);
+      const suits = (x: { role: StaffRole; ability: number }): boolean => x.role === role && x.ability <= pull && x.ability >= tierLevel(org) - 3;
+      // Applicants answered our advert, and somebody we are talking to stays available
+      const open = st.candidates.filter((c) => suits(c) && !c.applied && !c.talk).sort((a, b) => b.ability - a.ability);
+      const rest = free(st, role).sort((a, b) => Math.abs(a.ability - tierLevel(org)) - Math.abs(b.ability - tierLevel(org)));
+      const pick = open[0] ?? (rest.length ? toMember(rest[Math.floor(rng() * Math.min(4, rest.length))]) : null);
+      if (!pick) return;
+      st.candidates = st.candidates.filter((c) => c.id !== pick.id);
+      list.push({ ...pick, wageJt: staffWageJt(pick.ability), daysLeft: undefined, talk: undefined, coldDays: undefined, clubId: org, joinedSeason: STATE.seasonNum || 18, until: staffSeason() + Math.floor(rng() * 3) });
+    });
+  });
+}
+
+/** Contracts at the other clubs that ended with last season: most stay, some leave and their post is filled later. */
+function settleRivals(st: ClubStaffState): void {
+  Object.entries(st.league ?? {}).forEach(([org, list]) => {
+    st.league![org] = list.filter((m) => {
+      if ((m.until ?? 99) >= STATE.seasonNum) return true;
+      const r = hashSeed(`STAFFSTAY_${m.id}_${STATE.seasonNum}_${STATE.seed || 'X'}`)();
+      m.until = STATE.seasonNum + Math.floor(r * 40) % 3;
+      return r > 0.3;
+    });
+  });
+}
+
+/** Everybody who works for another club, as a list. */
+export const rivalStaff = (): StaffMember[] => employed(ensureClubStaff());
+
+/** The assistant coach of another club, for the growth of its players. */
+export function rivalCoachingShare(org: string, age: number): number {
+  const m = ensureClubStaff().league?.[org]?.find((x) => x.role === 'ASSISTANT');
+  return ((m ? (m.skills?.[age <= YOUNG_AGE ? 1 : 0] ?? m.ability) : EMPTY_POST) - 10) * 0.012;
+}
+
+/** A club lets this many people go to us in one season. */
+export const POACH_LIMIT = 2;
+const takenFrom = (org: string): number => {
+  const p = ensureClubStaff().poached;
+  return p?.season === staffSeason() ? (p.count[org] ?? 0) : 0;
+};
+
+/** What his club wants for tearing up the contract: twice as much as releasing him would cost it. Nothing once it is over. */
+export const buyoutJt = (m: StaffMember): number => (m.clubId ? severanceJt(m) * 2 : 0);
+
+/** Leaving a job takes more than finding one: at least a point of our pull, more if his club stands higher than ours. */
+function pullOn(m: StaffMember): number {
+  if (!m.clubId) return staffAbilityCap();
+  const above = (getS18ClubProfile(m.clubId).prestige - ensureClubFinances().prestige) / 10;
+  return staffAbilityCap() - 1 - clamp(Math.round(above), 0, 3);
+}
+/** Points by which he is above what we can offer without persuading. */
+export const staffGap = (m: StaffMember): number => m.ability - pullOn(m);
+
 
 export function staffOf(role: StaffRole): StaffMember[] {
   return ensureClubStaff().members.filter((m) => m.role === role);
@@ -223,8 +330,8 @@ export const canRenew = (m: StaffMember): boolean => seasonsLeft(m) <= 1 && m.si
 /** Three months' wage in the last season, two more for each season after it. */
 export const severanceJt = (m: StaffMember): number => (seasonsLeft(m) ? m.wageJt * (1 + 2 * seasonsLeft(m)) : 0);
 
-/** Signing bonus, plus the severance of the one who makes room. */
-export const hireCostJt = (wageJt: number, out?: StaffMember): number => wageJt + (out ? severanceJt(out) : 0);
+/** Signing bonus, plus the severance of the one who makes room and what his present club asks for. */
+export const hireCostJt = (wageJt: number, out?: StaffMember, from?: StaffMember): number => wageJt + (out ? severanceJt(out) : 0) + (from ? buyoutJt(from) : 0);
 
 /** How far above the pull of our club somebody may be and still listen. */
 export const PERSUADE_REACH = 3;
@@ -242,7 +349,7 @@ const YEAR_FACTOR: Record<StaffWish, [number, number, number]> = { WAGE: [1, 1, 
 
 export type StaffMood = 'KEEN' | 'OPEN' | 'DOUBT' | 'NO';
 export function staffMood(c: StaffMember): StaffMood {
-  const gap = c.ability - staffAbilityCap();
+  const gap = staffGap(c);
   return gap > PERSUADE_REACH ? 'NO' : gap > 0 ? 'DOUBT' : c.applied || gap <= -4 ? 'KEEN' : 'OPEN';
 }
 
@@ -250,7 +357,7 @@ const isMember = (m: StaffMember): boolean => ensureClubStaff().members.some((x)
 
 function wageRange(m: StaffMember, years: number): { full: number; floor: number } {
   const wish = staffWish(m);
-  const gap = clamp(m.ability - staffAbilityCap(), 0, PERSUADE_REACH);
+  const gap = clamp(staffGap(m), 0, PERSUADE_REACH);
   const full = staffWageJt(m.ability) * (1 + gap * EXTRA_PER_POINT) * YEAR_FACTOR[wish][clamp(years, 1, 3) - 1] * (m.applied ? 0.95 : 1);
   const r = hashSeed(`STAFFFLOOR_${m.id}_${staffSeason()}`)();
   return { full, floor: full * (wish === 'WAGE' ? 0.93 + r * 0.05 : 0.84 + r * 0.1) };
@@ -266,7 +373,11 @@ export const triesLeft = (m: StaffMember): number => MAX_TRIES - (m.talk?.tries 
 
 /** Why there is nothing to talk about with this person, or null. */
 export function talkProblem(m: StaffMember): string | null {
-  if (!isMember(m) && staffMood(m) === 'NO') return L('Menolak bergabung. Klub kita masih terlalu kecil untuknya, berapa pun gajinya.', 'Declines. Our club is still too small, whatever the wage.');
+  if (m.clubId) {
+    const club = getS18ClubProfile(m.clubId).name;
+    if (takenFrom(m.clubId) >= POACH_LIMIT) return L(`${club} sudah kehilangan ${POACH_LIMIT} staf ke klub kita musim ini dan menutup pintu.`, `${club} already lost ${POACH_LIMIT} people to us this season and will not talk.`);
+    if (staffMood(m) === 'NO') return L(`Betah di ${club}. Klub kita belum cukup besar untuk membuatnya pindah.`, `Settled at ${club}. Our club is not big enough to tempt anybody away from there.`);
+  } else if (!isMember(m) && staffMood(m) === 'NO') return L('Menolak bergabung. Klub kita masih terlalu kecil untuknya, berapa pun gajinya.', 'Declines. Our club is still too small, whatever the wage.');
   if (m.coldDays) return L(`Tidak mau berunding lagi. Coba ${m.coldDays} hari lagi.`, `No more talks for now. Try again in ${m.coldDays} days.`);
   return null;
 }
@@ -277,7 +388,7 @@ export type OfferAnswer = { status: 'YES' | 'COUNTER' | 'WALK' } | { status: 'BL
 export function offerStaff(id: string, offer: StaffOffer, replaceId?: string): OfferAnswer {
   const st = ensureClubStaff();
   const own = st.members.find((x) => x.id === id);
-  const m = own ?? st.candidates.find((x) => x.id === id);
+  const m = own ?? st.candidates.find((x) => x.id === id) ?? employed(st).find((x) => x.id === id);
   const blocked = (reason: string): OfferAnswer => ({ status: 'BLOCKED', reason });
   if (!m) return blocked(L('Dia sudah menerima pekerjaan lain.', 'Already took another job.'));
   const wageJt = Math.round(offer.wageJt);
@@ -288,7 +399,7 @@ export function offerStaff(id: string, offer: StaffOffer, replaceId?: string): O
   const out = !own && replaceId ? st.members.find((x) => x.id === replaceId && x.role === m.role) : undefined;
   if (!own) {
     if (!out && staffOf(m.role).length >= STAFF_MAX[m.role]) return blocked(L('Posisi ini penuh. Pilih siapa yang digantikan.', 'This post is full. Choose who makes room.'));
-    const cost = hireCostJt(wageJt, out);
+    const cost = hireCostJt(wageJt, out, m);
     if (ensureClubFinances().transferBudgetJt < cost) return blocked(L(`Anggaran kurang, butuh ${fmtJt(cost)}.`, `Not enough budget, ${fmtJt(cost)} needed.`));
   }
   const { full, floor } = wageRange(m, years);
@@ -309,12 +420,24 @@ export function offerStaff(id: string, offer: StaffOffer, replaceId?: string): O
     Object.assign(own, contract, { until: Math.max(own.until ?? 0, staffSeason() - 1) + years });
   } else {
     if (out) letGo(st, out);
+    if (m.clubId) leaveClub(st, m);
     st.candidates = st.candidates.filter((x) => x.id !== m.id);
-    st.members.push({ ...m, ...contract, daysLeft: undefined, applied: undefined, joinedSeason: STATE.seasonNum || 18 });
+    st.members.push({ ...m, ...contract, clubId: undefined, daysLeft: undefined, applied: undefined, joinedSeason: STATE.seasonNum || 18 });
     recordFinanceEntry('EXPENSE', wageJt, `Bonus tanda tangan staf: ${m.name}`, `Staff signing bonus: ${m.name}`, true);
   }
   requestRender();
   return { status: 'YES' };
+}
+
+/** His old club is paid and has a post to fill. */
+function leaveClub(st: ClubStaffState, m: StaffMember): void {
+  const org = m.clubId!;
+  const fee = buyoutJt(m);
+  if (fee) recordFinanceEntry('EXPENSE', fee, `Tebusan staf untuk ${getS18ClubProfile(org).name}: ${m.name}`, `Staff compensation to ${getS18ClubProfile(org).name}: ${m.name}`, true);
+  aiTransferFee(null, org, fee);
+  st.league![org] = st.league![org].filter((x) => x.id !== m.id);
+  if (st.poached?.season !== staffSeason()) st.poached = { season: staffSeason(), count: {} };
+  st.poached.count[org] = (st.poached.count[org] ?? 0) + 1;
 }
 
 /** Whoever leaves looks for work again, so a mistake can be put right for a price. */
@@ -488,5 +611,6 @@ export function staffMoraleBaseShift(morale = 100): number {
 export function startSeasonStaff(): void {
   if (STATE.config.gameType !== 'CAREER_S18') return;
   settleContracts(ensureClubStaff());
+  settleRivals(ensureClubStaff());
   refreshStaffCandidates();
 }

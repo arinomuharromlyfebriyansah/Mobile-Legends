@@ -3,6 +3,7 @@ import { L } from '../core/i18n';
 import { autoSaveCareer } from '../core/persistence';
 import { requestRender, STATE } from '../core/state';
 import { STAFF_SKILLS, staffInfo } from '../data/staff/staffDatabase';
+import { getS18ClubProfile } from '../data/clubs';
 import { ensureClubFinances, fmtJt } from '../engine/financeEngine';
 import { natFlag } from '../engine/ovr';
 import {
@@ -10,6 +11,7 @@ import {
   ADVERT_DAYS,
   advertFor,
   askingWageJt,
+  buyoutJt,
   canRenew,
   ensureClubStaff,
   FACILITIES,
@@ -21,6 +23,7 @@ import {
   PERSUADE_REACH,
   placeAdvert,
   releaseStaff,
+  rivalStaff,
   seasonStaffAndFacilityCostJt,
   seasonsLeft,
   severanceJt,
@@ -32,6 +35,7 @@ import {
   staffMatchPrepBonus,
   staffMood,
   staffMoraleBaseShift,
+  staffGap,
   staffOf,
   staffRecoveryBonus,
   staffRoleLabel,
@@ -63,6 +67,8 @@ let role: StaffRole | 'ALL' = 'ALL';
 let query = '';
 let sort: SortKey = 'gain';
 let asc = false;
+/** People looking for work, or those who work for the other clubs. */
+let source: 'FREE' | 'CLUBS' = 'FREE';
 let onlyWilling = true;
 let onlyApplied = false;
 let selected = '';
@@ -91,7 +97,7 @@ const startTalk = (): void => {
   reply = '';
 };
 
-const find = (id: string): StaffMember | undefined => ensureClubStaff().candidates.find((c) => c.id === id);
+const find = (id: string): StaffMember | undefined => ensureClubStaff().candidates.find((c) => c.id === id) ?? rivalStaff().find((c) => c.id === id);
 const openMarket = (r: StaffRole | 'ALL'): void => {
   renewing = '';
   tab = 'MARKET';
@@ -101,6 +107,7 @@ const openMarket = (r: StaffRole | 'ALL'): void => {
   confirming = false;
   advertOpen = false;
   onlyApplied = false;
+  source = 'FREE';
 };
 
 const talkingTo = (): StaffMember | undefined => (renewing ? ensureClubStaff().members.find((m) => m.id === renewing) : find(selected));
@@ -145,6 +152,13 @@ export function initStaffBindings(): void {
     },
     'sf-role': (el) => {
       role = (el.dataset.role as StaffRole | 'ALL') ?? 'ALL';
+      selected = '';
+      confirming = false;
+      requestRender();
+    },
+    'sf-source': (el) => {
+      source = el.dataset.source === 'CLUBS' ? 'CLUBS' : 'FREE';
+      onlyApplied = false;
       selected = '';
       confirming = false;
       requestRender();
@@ -469,11 +483,11 @@ function teamPage(cap: number, budget: number): string {
 
 // ===== Page two: the market =====
 
-function rows(cap: number): StaffMember[] {
+function rows(): StaffMember[] {
   const q = query.trim().toLowerCase();
-  const val = (c: StaffMember): number | string => (sort === 'name' ? c.name : sort === 'wage' ? askingWageJt(c, 2) : sort === 'days' ? (c.daysLeft ?? 0) : sort === 'gain' ? gain(c) : c.ability);
-  return ensureClubStaff()
-    .candidates.filter((c) => (role === 'ALL' || c.role === role) && (!onlyWilling || c.ability <= cap + PERSUADE_REACH) && (!onlyApplied || c.applied) && (!q || c.name.toLowerCase().includes(q)))
+  const val = (c: StaffMember): number | string => (sort === 'name' ? c.name : sort === 'wage' ? askingWageJt(c, 2) : sort === 'days' ? (c.clubId ? seasonsLeft(c) : (c.daysLeft ?? 0)) : sort === 'gain' ? gain(c) : c.ability);
+  return (source === 'CLUBS' ? rivalStaff() : ensureClubStaff().candidates)
+    .filter((c) => (role === 'ALL' || c.role === role) && (!onlyWilling || staffMood(c) !== 'NO') && (!onlyApplied || c.applied) && (!q || c.name.toLowerCase().includes(q)))
     .sort((a, b) => {
       const x = val(a);
       const y = val(b);
@@ -499,7 +513,7 @@ function row(c: StaffMember): string {
   const [sa, sb] = STAFF_SKILLS[c.role];
   return `
     <button type="button" class="sf-cand ${selected === c.id ? 'active' : ''}" data-action="sf-open" data-staff-id="${c.id}" aria-pressed="${selected === c.id}">
-      <span class="sf-who">${plate(c)}<span class="sf-id"><b>${c.name}</b><small>${info ? `${natFlag(info.nat)} ${ageOf(c)} ${L('th', 'y')}, ${L(...info.trait)}` : L('Tersedia', 'Available')}</small></span></span>
+      <span class="sf-who">${plate(c)}<span class="sf-id"><b>${c.name}</b><small>${c.clubId ? `<span class="sf-club">${getS18ClubProfile(c.clubId).short}</span> ` : ''}${info ? `${c.clubId ? '' : `${natFlag(info.nat)} `}${ageOf(c)} ${L('th', 'y')}, ${L(...info.trait)}` : L('Tersedia', 'Available')}</small></span></span>
       <span class="sf-c-role">${staffRoleLabel(c.role)}</span>
       <span class="sf-c-skill"><small>${L(...sa.short)}</small> <b class="num txt-${tone(a)}">${a}</b></span>
       <span class="sf-c-skill"><small>${L(...sb.short)}</small> <b class="num txt-${tone(b)}">${b}</b></span>
@@ -507,7 +521,7 @@ function row(c: StaffMember): string {
       <span class="sf-c-gain num ${vacant || d > 0 ? 'txt-win' : d < 0 ? 'txt-loss' : 'txt-sec'}">${vacant ? L('Kosong', 'Vacant') : d === 0 ? '=' : plus(d)}</span>
       <span class="sf-c-wage num">${fmtJt(askingWageJt(c, 2))}</span>
       <span class="sf-c-int">${interest(c)}</span>
-      <span class="sf-c-days num ${(c.daysLeft ?? 9) <= 5 ? 'txt-warn' : 'txt-sec'}">${c.daysLeft ?? '–'} ${L('hari', 'days')}</span>
+      ${c.clubId ? `<span class="sf-c-days num ${seasonsLeft(c) ? 'txt-sec' : 'txt-win'}">${seasonsLeft(c) ? L(`s.d. S${c.until}`, `to S${c.until}`) : L('Habis', 'Ended')}</span>` : `<span class="sf-c-days num ${(c.daysLeft ?? 9) <= 5 ? 'txt-warn' : 'txt-sec'}">${c.daysLeft ?? '–'} ${L('hari', 'days')}</span>`}
     </button>`;
 }
 
@@ -527,10 +541,10 @@ function talks(m: StaffMember): string {
   const ask = askingWageJt(m, years);
   const wage = Math.min(bid ?? ask, ask);
   const left = triesLeft(m);
-  const doubt = m.ability > staffAbilityCap();
+  const doubt = staffGap(m) > 0;
   return `
     <div class="sf-talk">
-      ${reply ? `<p class="sf-reply" role="status">${reply}</p>` : `<p class="sf-wish">${doubt ? `<span class="txt-warn">${L('Ragu karena klub kita belum cukup besar, jadi meminta di atas pasaran.', 'In doubt about the size of our club, so the demand is above the market.')}</span> ` : ''}${L(...WISH[staffWish(m)])}</p>`}
+      ${reply ? `<p class="sf-reply" role="status">${reply}</p>` : `<p class="sf-wish">${doubt ? `<span class="txt-warn">${m.clubId ? L('Ragu meninggalkan klubnya, jadi meminta di atas pasaran.', 'Reluctant to leave the club, so the demand is above the market.') : L('Ragu karena klub kita belum cukup besar, jadi meminta di atas pasaran.', 'In doubt about the size of our club, so the demand is above the market.')}</span> ` : ''}${L(...WISH[staffWish(m)])}</p>`}
       <div class="sf-lever"><span>${L('Durasi (musim)', 'Length (seasons)')}</span><div class="pm-segs" role="group" aria-label="${L('Durasi kontrak', 'Length of the contract')}">${[1, 2, 3].map((n) => `<button type="button" class="btn-sm pm-seg num ${years === n ? 'active' : ''}" aria-pressed="${years === n}" data-action="sf-years" data-years="${n}">${n}</button>`).join('')}</div></div>
       <div class="sf-lever"><span>${L('Gaji/bln', 'Wage/mo')}</span><div class="sf-step"><button type="button" class="btn-icon" data-action="sf-bid" data-step="-1" aria-label="${L('Turunkan tawaran 1 Jt', 'Offer 1 Jt less')}" ${wage <= 1 ? 'disabled' : ''}>−</button><b class="num" aria-live="polite">${fmtJt(wage)}</b><button type="button" class="btn-icon" data-action="sf-bid" data-step="1" aria-label="${L('Naikkan tawaran 1 Jt', 'Offer 1 Jt more')}" ${wage >= ask ? 'disabled' : ''}>+</button></div></div>
       <div class="sf-lever"><span class="txt-sec num">${L('Permintaan', 'Demand')} ${fmtJt(ask)}</span><span class="sf-patience ${left <= 1 ? 'txt-loss' : 'txt-sec'}" aria-label="${L(`Kesabaran ${left} dari 3`, `Patience ${left} of 3`)}">${L('Kesabaran', 'Patience')} ${[1, 2, 3].map((n) => `<i class="${n <= left ? 'is-on' : ''}"></i>`).join('')}</span></div>
@@ -566,7 +580,7 @@ function profile(c: StaffMember): string {
   const out = seatFor(c);
   const list = staffOf(c.role);
   const wage = confirming ? Math.min(bid ?? askingWageJt(c, years), askingWageJt(c, years)) : askingWageJt(c, 2);
-  const total = hireCostJt(wage, out);
+  const total = hireCostJt(wage, out, c);
   const broke = ensureClubFinances().transferBudgetJt < total ? L(`Anggaran kurang, butuh ${fmtJt(total)}.`, `Not enough budget, ${fmtJt(total)} needed.`) : null;
   const problem = talkProblem(c) ?? broke;
   const seats =
@@ -582,9 +596,9 @@ function profile(c: StaffMember): string {
   const cost = `
     <div class="kv-list sf-cost">
       <div class="kv-row"><span class="kv-lbl">${L('Bonus tanda tangan', 'Signing bonus')}</span><span class="kv-val num">${fmtJt(wage)}</span></div>
+      ${c.clubId ? `<div class="kv-row"><span class="kv-lbl">${L(`Tebusan untuk ${getS18ClubProfile(c.clubId).short}`, `Compensation to ${getS18ClubProfile(c.clubId).short}`)}</span><span class="kv-val num">${fmtJt(buyoutJt(c))}</span></div>` : ''}
       ${out ? `<div class="kv-row"><span class="kv-lbl">${L(`Kompensasi ${out.name}`, `Severance ${out.name}`)}</span><span class="kv-val num">${fmtJt(severanceJt(out))}</span></div>` : ''}
       <div class="kv-row"><span class="kv-lbl">${L('Gaji staf per bulan', 'Staff wages per month')}</span><span class="kv-val num">${plus(wage - (out?.wageJt ?? 0)) || '0'} Jt</span></div>
-      <div class="kv-row"><span class="kv-lbl txt-bold">${L('Dibayar sekarang', 'Paid now')}</span><span class="kv-val num txt-bold">${fmtJt(total)}</span></div>
     </div>`;
   const action = problem
     ? `<p class="sf-problem">${icon('lock', 13)} <span>${reply && c.coldDays ? `${reply} ` : ''}${problem}</span></p>`
@@ -600,6 +614,7 @@ function profile(c: StaffMember): string {
           <span class="sf-big num txt-${tone(c.ability)}" aria-label="${L('Kemampuan', 'Ability')} ${c.ability}/20">${c.ability}<small>/20</small></span>
           <button type="button" class="btn-icon" data-action="sf-close" aria-label="${L('Tutup profil', 'Close profile')}">${icon('x', 15)}</button>
         </header>
+        ${c.clubId && !confirming ? `<p class="sf-at">${L(`Bekerja di <b>${getS18ClubProfile(c.clubId).name}</b>, ${seasonsLeft(c) ? `kontrak s.d. S${c.until}` : 'kontraknya sudah habis'}.`, `Works for <b>${getS18ClubProfile(c.clubId).name}</b>, ${seasonsLeft(c) ? `contract to S${c.until}` : 'the contract is over'}.`)}</p>` : ''}
         ${info && !confirming ? `<p class="sf-story"><b>${L(...info.trait)}.</b> ${L(...info.story)}</p>` : ''}
         ${confirming && !talkProblem(c) ? talks(c) : skillBars(c, true)}
         <h3>${out ? L('Dibanding staf sekarang', 'Against your current staff') : L('Pengaruh untuk tim', 'What the team gains')}</h3>
@@ -607,7 +622,7 @@ function profile(c: StaffMember): string {
         ${changes(c, out)}
         ${cost}
       </div>
-      <div class="sf-panel-foot">${action}</div>
+      <div class="sf-panel-foot">${talkProblem(c) ? '' : `<p class="sf-total"><span>${L('Dibayar sekarang', 'Paid now')}</span><b class="num">${fmtJt(total)}</b></p>`}${action}</div>
     </aside>`;
 }
 
@@ -633,9 +648,9 @@ function advertPanel(): string {
     </aside>`;
 }
 
-function marketPage(cap: number): string {
+function marketPage(): string {
   const all = ensureClubStaff().candidates;
-  const list = rows(cap);
+  const list = rows();
   const c = selected ? find(selected) : undefined;
   const applied = all.filter((x) => x.applied).length;
   const ads = ensureClubStaff().adverts ?? [];
@@ -651,12 +666,15 @@ function marketPage(cap: number): string {
     <div class="sf-market ${c || advertOpen ? 'sf-has-side' : ''}">
       <section class="sf-list" aria-label="${L('Bursa staf', 'Staff market')}">
         <div class="sf-filters">
+          <div class="pm-segs sf-source" role="group" aria-label="${L('Asal staf', 'Where to look')}">
+            ${([['FREE', L('Cari kerja', 'Looking for work'), all.length], ['CLUBS', L('Klub lain', 'Other clubs'), rivalStaff().length]] as const).map(([id, name, n]) => `<button type="button" class="btn-sm pm-seg ${source === id ? 'active' : ''}" aria-pressed="${source === id}" data-action="sf-source" data-source="${id}">${name} <span class="num">${n}</span></button>`).join('')}
+          </div>
           <div class="pm-segs" role="group" aria-label="${L('Posisi', 'Post')}">
             ${(['ALL', ...STAFF_ROLES] as const).map((r) => `<button type="button" class="btn-sm pm-seg ${role === r ? 'active' : ''}" aria-pressed="${role === r}" data-action="sf-role" data-role="${r}">${r === 'ALL' ? L('Semua', 'All') : staffRoleLabel(r)}</button>`).join('')}
           </div>
           <div class="sf-filter-more">
             ${toggle('sf-willing', onlyWilling, L('Bisa direkrut', 'Can be hired'))}
-            ${applied || onlyApplied ? toggle('sf-applied', onlyApplied, L(`Pelamar (${applied})`, `Applicants (${applied})`)) : ''}
+            ${source === 'FREE' && (applied || onlyApplied) ? toggle('sf-applied', onlyApplied, L(`Pelamar (${applied})`, `Applicants (${applied})`)) : ''}
             <input type="text" id="staffSearch" class="draft-search-input" placeholder="${L('Cari nama', 'Search name')}" aria-label="${L('Cari nama staf', 'Search staff by name')}" value="${query.replace(/"/g, '&quot;')}" />
             <button type="button" class="btn-sm" data-action="sf-advert">${icon('megaphone', 13)} ${L('Pasang lowongan', 'Place an advert')}</button>
           </div>
@@ -669,7 +687,7 @@ function marketPage(cap: number): string {
           ${head('gain', L('Selisih', 'Gain'), 'sf-c-gain', L('selisih dengan staf kita', 'difference to our staff'))}
           ${head('wage', L('Gaji/bln', 'Wage/mo'), 'sf-c-wage', L('gaji', 'wage'))}
           <span class="sf-c-int">${L('Minat', 'Interest')}</span>
-          ${head('days', L('Sisa', 'Left'), 'sf-c-days', L('sisa hari di bursa', 'days left on the market'))}
+          ${source === 'CLUBS' ? head('days', L('Kontrak', 'Contract'), 'sf-c-days', L('sisa kontrak', 'time left on the contract')) : head('days', L('Sisa', 'Left'), 'sf-c-days', L('sisa hari di bursa', 'days left on the market'))}
         </div>
         <div class="sf-cands">${list.length ? list.map((x) => row(x)).join('') : renderTileEmpty(L('Tidak ada kandidat yang cocok.', 'No candidates match.'), L('Longgarkan saringan, atau pasang lowongan.', 'Loosen the filters or place an advert.'))}</div>
       </section>
@@ -709,6 +727,6 @@ export function renderStaffTab(): string {
           { id: 'MARKET', label: L('Bursa staf', 'Staff market'), count: String(st.candidates.length) }
         ]
       })}<p class="sf-note ${note ? (note.good ? 'txt-win' : 'txt-warn') : ''}" role="status">${note?.text ?? ''}</p></div>
-      ${tab === 'TEAM' ? teamPage(cap, fin.transferBudgetJt) : marketPage(cap)}
+      ${tab === 'TEAM' ? teamPage(cap, fin.transferBudgetJt) : marketPage()}
     </section>`;
 }

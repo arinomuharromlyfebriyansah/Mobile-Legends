@@ -806,6 +806,8 @@ export interface StaffMember {
   until?: number;
   /** Season in which the contract was last signed; it is not reopened in the same one. */
   signedIn?: number;
+  /** The other club he works for, while he is not one of ours. */
+  clubId?: string;
   /** Contract talks: offers turned down, and how far (0 to 1) the demand has already come down. */
   talk?: { tries: number; eased: number };
   /** Days during which there is nothing to talk about after talks broke down. */
@@ -835,6 +837,10 @@ export interface ClubStaffState {
   draws?: number;
   /** What happened to contracts nobody renewed, told on the next day. */
   ended?: { stayed: string[]; gone: string[] };
+  /** The staff of the other clubs. */
+  league?: Record<string, StaffMember[]>;
+  /** How many people we took from each club, and in which season. */
+  poached?: { season: number; count: Record<string, number> };
 }
 
 /** Scouting (engine/scouting.ts) */

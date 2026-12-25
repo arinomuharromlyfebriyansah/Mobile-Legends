@@ -6100,6 +6100,13 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .sf-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; padding: 9px 12px; }
 .sf-filters .pm-segs { flex-wrap: wrap; }
 .sf-filters .pm-seg { gap: 4px; }
+.sf-source { padding-right: 12px; border-right: 1px solid var(--border-strong); }
+.sf-source .num { font-weight: 500; opacity: 0.75; }
+.sf-filters { justify-content: flex-start; }
+.sf-filter-more { margin-left: auto; }
+.sf-club { display: inline-block; padding: 0 5px; font-weight: 700; color: var(--text-primary); background: var(--bg-elevated); border-radius: var(--radius-sm); }
+.sf-at { font-size: var(--fs-small); color: var(--text-secondary); }
+.sf-at b { color: var(--text-primary); }
 .sf-filter-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sf-filter-more .draft-search-input { width: 130px; }
 .sf-cands { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -6122,6 +6129,8 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .sf-panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-top: 3px solid var(--accent-club); }
 .sf-panel-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 12px 14px; }
 .sf-panel-foot { display: grid; gap: 7px; padding: 10px 14px 12px; border-top: 1px solid var(--border-subtle); }
+.sf-total { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: var(--fs-small); }
+.sf-total b { font-size: 17px; }
 .sf-wide { width: 100%; justify-content: center; }
 .sf-face { display: flex; align-items: center; gap: 10px; }
 .sf-face h2 { font-size: 17px; line-height: 1.25; }
@@ -6195,6 +6204,8 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 @media (max-width: 760px) {
   .sf-posts, .sf-builds, .sf-renewal { grid-template-columns: minmax(0, 1fr); }
   .sf-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .sf-filter-more { margin-left: 0; }
+  .sf-source { padding-right: 0; border-right: 0; width: 100%; }
   .sf-filter-more .draft-search-input { flex: 1 1 110px; }
   .sf-thead { display: none; }
   .sf-cand { grid-template-columns: minmax(0, 1fr) auto auto; gap: 3px 12px; padding: 8px 12px; }
