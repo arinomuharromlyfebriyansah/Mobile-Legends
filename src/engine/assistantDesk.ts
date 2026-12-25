@@ -8,6 +8,7 @@ import { answerComplaints, openComplaints } from './complaints';
 import { expiredPlayers } from './contracts';
 import { calcExpectedWageJt, calcMarketValueJt, ensureClubFinances, fmtJt, renewalAskJt, renewPlayerContract } from './financeEngine';
 import { sendLetter } from './inboxVoice';
+import { answerBid, bidClubName, bidMember, staffBids, stayWageJt } from './staffBids';
 import { today } from './payments';
 import { promisedWageJt, promises, wantsOut } from './playerFuture';
 import { answerBlocked, answerSquad, hasReplacement, isOpenQuestion, questions } from './squadQuestions';
@@ -107,6 +108,18 @@ function settleContracts(done: string[]): void {
   });
 }
 
+/** Clubs after our staff: he pays up to half as much again, otherwise the man may go. */
+function settleStaff(done: string[]): void {
+  staffBids().filter((b) => b.daysLeft <= 0).forEach((b) => {
+    const m = bidMember(b);
+    if (!m) return;
+    const wage = stayWageJt(b);
+    const keep = wage <= m.wageJt * 1.5;
+    if (!answerBid(b.id, keep ? 'RAISE' : 'RELEASE').ok) return;
+    done.push(keep ? L(`Menaikkan gaji ${m.name} ke ${fmtJt(wage)} per bulan supaya dia bertahan`, `Raised ${m.name}'s wage to ${fmtJt(wage)} a month so that he stays`) : L(`Melepas ${m.name} ke ${bidClubName(b.orgId)}`, `Let ${m.name} go to ${bidClubName(b.orgId)}`));
+  });
+}
+
 function settleSquad(done: string[]): void {
   questions().filter((q) => isOpenQuestion(q) && q.dueOn <= today()).forEach((q) => {
     const kind = hasReplacement(q) ? 'REPLACEMENT' : q.willing ? 'HIS_WISH' : 'OWN_IT';
@@ -124,6 +137,7 @@ export function settleDelegated(): void {
   if (isDelegated('TALKS')) settleTalks(done);
   if (isDelegated('LOANS')) settleLoans(done);
   if (isDelegated('CONTRACTS')) settleContracts(done);
+  if (isDelegated('CONTRACTS')) settleStaff(done);
   if (isDelegated('SQUAD')) settleSquad(done);
   if (isDelegated('COMPLAINTS')) {
     // He listens, so nobody feels ignored; the matter itself stays with the coach

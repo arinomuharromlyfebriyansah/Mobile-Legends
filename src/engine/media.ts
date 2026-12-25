@@ -310,6 +310,7 @@ function sendOpponentPreview(opp: Team): void {
     category: 'SCOUT',
     facts: { prevLost: meeting === 'lost', prevWon: meeting === 'won', oppStreak: opp.streak, oppBottom: settled && rank >= 8, oppTop: settled && rank === 1 },
     slots: { lawan: opp.name, gaya: style, lane, oppBeruntun: numberWord(opp.streak) },
+    reportOppId: opp.id,
     chips: [`Posisi ${rank}`, `Menang ${opp.wins}, kalah ${opp.losses}`, `Lane terlemah: ${lane}`],
     titleEn: `Next opponent: ${opp.name}`,
     bodyEn: `${opp.name} play ${style}. Their weakest lane is ${lane}.`

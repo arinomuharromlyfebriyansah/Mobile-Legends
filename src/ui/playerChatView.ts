@@ -72,6 +72,9 @@ export function initPlayerChatBindings(): void {
     'chat-open-player': (el) => {
       const id = el.dataset.playerId;
       if (id) STATE.chatSelectedId = id;
+      // The psychologist's advice opens the talk as he would hold it
+      if (el.dataset.topic) selTopic = el.dataset.topic as ChatTopic;
+      if (el.dataset.tone) selTone = el.dataset.tone as ChatTone;
       STATE.hubTab = 'CHAT';
       requestRender();
     }

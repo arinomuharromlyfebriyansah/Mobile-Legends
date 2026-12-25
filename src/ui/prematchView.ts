@@ -3,12 +3,14 @@ import { L, t } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { ROLES, STYLES_ARR } from '../data/rosters';
 import { GAMEPLAN_OPTS, INDIV_TALKS, INTER_TALKS, optLabel, PRE_TALKS } from '../data/tactics';
-import { counterOption, getStaffAdvice, VOD_REVEAL_LEVEL, type AdviceChange } from '../engine/gameplanAdvice';
+import { counterOption, getStaffAdvice, type AdviceChange } from '../engine/gameplanAdvice';
 import { ensureSeasonalPatch } from '../engine/heroDraft';
 import { deliverIndivTalk, deliverInterTalk, deliverPreTalk, liveChangeFocus, liveChangePlan, liveChangeStance, swapStarterInMatch } from '../engine/liveMatch';
 import { checkImportQuota, natFlag, validateSwapImportQuota } from '../engine/ovr';
 import { getMatchStarters } from '../engine/playerPerformance';
+import { guessFor, opponentReport, type Sure } from '../engine/oppReport';
 import { estOvr } from '../engine/scouting';
+import { guessLine, sureText } from './staffNotesView';
 import { calcUserTeamStats, effRating, evalPhaseMatchup, getTacticalMatchup, moraleBadge } from '../engine/team';
 import { talkQuote } from '../engine/teamTalk';
 import { playerPhoto } from './components/packImage';
@@ -70,7 +72,6 @@ const verdict = (bonus: number): string =>
 
 function matchTile(m: ActiveMatchState, power: number): string {
   const tac = getTacticalMatchup(STATE.stance, m.enemyPlan.stance);
-  const read = m.scoutLevel >= VOD_REVEAL_LEVEL;
   const styles = t('styles');
   return renderTile({
     title: `${L('Persiapan laga', 'Pre-match briefing')} · ${m.label} (Bo${m.bestOf})`,
@@ -82,7 +83,7 @@ function matchTile(m: ActiveMatchState, power: number): string {
       <span class="pm-meta" title="${stripEmoji(L(m.mapMechanic.descId, m.mapMechanic.descEn))}">${icon('map', 13)} <b>${L(m.mapMechanic.nameId, m.mapMechanic.nameEn)}</b></span>
       <span class="pm-meta">${icon('flask', 13)} ${ensureSeasonalPatch().version}</span>
       <span class="pm-meta">Coach: <b>${STATE.coach?.name ?? '–'}</b></span>
-      <span class="tag ${read ? 'green' : ''}" title="${L('Naik lewat sesi bedah rekaman di Kalender', 'Grows with video sessions in the Calendar')}">${icon('eye', 12)} ${read ? L(`VOD terbuka ${m.scoutLevel}%`, `VOD open ${m.scoutLevel}%`) : L(`Scouting ${m.scoutLevel}%, rencana lawan terbaca mulai ${VOD_REVEAL_LEVEL}%`, `Scouting ${m.scoutLevel}%, their plan shows from ${VOD_REVEAL_LEVEL}%`)}</span>`,
+<span class="tag" title="${L('Naik lewat sesi bedah rekaman di Kalender. Makin tinggi, makin tepat perkiraan analis.', 'Grows with video sessions in the Calendar. The higher, the better the analyst reads them.')}">${icon('eye', 12)} Scouting <span class="num">${STATE.scout}%</span></span>`,
     body: `
       <div class="pm-board">
         <div>${teamPlate({ teamId: 'USER', nameHtml: club(m.uTeam.name), side: 'u' })}</div>
@@ -166,8 +167,11 @@ interface PlanLine {
   label: string;
   /** What we have chosen */
   value: string;
-  /** What they do, when we know it */
+  /** What they do, when we know it or our analyst expects it */
   foe: string;
+  foeId?: string;
+  /** Set while it is only expected. */
+  guess?: Sure;
   bonus: number | null;
   options: Choice[];
   current: string;
@@ -179,17 +183,17 @@ interface PlanLine {
 function planLines(m: ActiveMatchState, advice: AdviceChange[], blind = false): PlanLine[] {
   const ep = m.enemyPlan;
   const styles = t('styles');
-  const read = !blind && m.scoutLevel >= VOD_REVEAL_LEVEL;
   const mine = calcUserTeamStats().roleRatings;
-  const theirs = m.opp.roleRatings;
-  const lead = (r: Role): number => (mine[r] ?? 0) - (theirs?.[r] ?? m.opp.power);
-  const gap = (r: Role): string => (theirs ? (lead(r) >= 0 ? L(`Lane ini unggul ${lead(r).toFixed(1)} poin`, `We lead this lane by ${lead(r).toFixed(1)}`) : L(`Lane ini tertinggal ${Math.abs(lead(r)).toFixed(1)} poin`, `We trail in this lane by ${Math.abs(lead(r)).toFixed(1)}`)) : '');
+  const lanes = m.opp.roleRatings;
+  const lead = (r: Role): number => (mine[r] ?? 0) - (lanes?.[r] ?? m.opp.power);
+  const gap = (r: Role): string => (lanes ? (lead(r) >= 0 ? L(`Lane ini unggul ${lead(r).toFixed(1)} poin`, `We lead this lane by ${lead(r).toFixed(1)}`) : L(`Lane ini tertinggal ${Math.abs(lead(r)).toFixed(1)} poin`, `We trail in this lane by ${Math.abs(lead(r)).toFixed(1)}`)) : '');
   const out: PlanLine[] = [];
-  const line = (key: PlanRow, label: string, current: string, options: Choice[], foe: string, bonus: number | null): void => {
+  const report = blind ? null : opponentReport(m.opp);
+  const line = (key: PlanRow, label: string, current: string, options: Choice[], foe: string, bonus: number | null, foeId?: string, guess?: Sure): void => {
     const c = advice.find((x) => x.kind === key);
     const tip = c ? (options.find((o) => o.id === c.to) ?? null) : null;
     const why = !c ? '' : c.kind === 'focus' ? gap(c.to) : L(`unggul lawan ${foe}`, `beats ${foe}`);
-    out.push({ key, label, value: options.find((o) => o.id === current)?.name ?? current, foe, bonus, options, current, tip, why });
+    out.push({ key, label, value: options.find((o) => o.id === current)?.name ?? current, foe, foeId, guess, bonus, options, current, tip, why });
   };
   line('stance', L('Gaya main', 'Style'), STATE.stance, STYLES_ARR.map((s) => ({ id: s, name: styles[s].name, desc: styles[s].desc })), blind ? '' : styles[ep.stance].name, blind ? null : getTacticalMatchup(STATE.stance, ep.stance).bonus);
   line('focus', L('Fokus lane', 'Focus lane'), STATE.focusRole, ROLES.map((r) => ({ id: r, name: r, desc: gap(r) })), '', null);
@@ -201,9 +205,8 @@ function planLines(m: ActiveMatchState, advice: AdviceChange[], blind = false): 
     ['lord', 'Lord', 'Lord']
   ];
   phases.forEach(([key, id, en]) => {
-    // The analysts do not read their Turtle call
-    const known = read && key !== 'turtle';
-    line(key, L(id, en), STATE.plan[key], GAMEPLAN_OPTS[key].map((o) => ({ id: o.id, name: stripEmoji(L(o.idName, o.enName)), desc: stripEmoji(L(o.idDesc, o.enDesc)) })), known ? stripEmoji(optLabel(key, ep[key])) : '', known ? evalPhaseMatchup(key, STATE.plan[key], ep[key]).bonus : null);
+    const g = guessFor(report, key);
+    line(key, L(id, en), STATE.plan[key], GAMEPLAN_OPTS[key].map((o) => ({ id: o.id, name: stripEmoji(L(o.idName, o.enName)), desc: stripEmoji(L(o.idDesc, o.enDesc)) })), g ? stripEmoji(optLabel(key, g.id)) : '', null, g?.id, g?.sure);
   });
   return out;
 }
@@ -212,21 +215,22 @@ function planChoices(m: ActiveMatchState, x: PlanLine): Panel {
   const beats = (id: string): boolean => {
     if (!x.foe) return false;
     if (x.key === 'stance') return getTacticalMatchup(id as TacticalStyle, m.enemyPlan.stance).bonus > 1;
-    if (x.key === 'early' || x.key === 'mid' || x.key === 'late') return counterOption(x.key, m.enemyPlan[x.key]) === id;
-    return x.key !== 'focus' && evalPhaseMatchup(x.key, id, m.enemyPlan[x.key]).bonus > 0;
+    if (x.key === 'focus' || !x.foeId) return false;
+    if (x.key === 'early' || x.key === 'mid' || x.key === 'late') return counterOption(x.key, x.foeId) === id;
+    return evalPhaseMatchup(x.key, id, x.foeId).bonus > 0;
   };
   return {
     title: x.label,
     iconName: 'map',
     action: `<button type="button" class="btn-sm" data-action="pm-edit" data-row="">${icon('chevronLeft', 13)} ${L('Semua rencana', 'Whole plan')}</button>`,
     body: `
-    <p class="pm-note">${x.foe ? L(`${club(m.opp.name)} memilih ${x.foe}.`, `${club(m.opp.name)} go for ${x.foe}.`) : x.key === 'focus' ? L('Roam dan Mid lebih sering membantu lane ini.', 'Roam and Mid help this lane more often.') : L('Pilihan mereka belum terbaca.', 'We do not know their choice.')}</p>
+    <p class="pm-note">${x.guess ? guessLine(m.opp, x.guess, x.foe) : x.foe ? L(`${club(m.opp.name)} memilih ${x.foe}.`, `${club(m.opp.name)} go for ${x.foe}.`) : x.key === 'focus' ? L('Roam dan Mid lebih sering membantu lane ini.', 'Roam and Mid help this lane more often.') : L('Pilihan mereka belum terbaca.', 'We do not know their choice.')}</p>
     <div class="pm-choices">
       ${x.options
         .map(
           (o) => `
         <button type="button" class="opt-btn pm-choice ${o.id === x.current ? 'active' : ''}" data-action="pm-set" data-row="${x.key}" data-value="${o.id}" aria-pressed="${o.id === x.current}">
-          <b>${o.name}${beats(o.id) ? `<em class="txt-win">${L('Mengalahkan pilihan mereka', 'Beats their choice')}</em>` : x.tip?.id === o.id ? `<em class="txt-win">${L('Saran staf', 'Staff pick')}</em>` : ''}</b>
+          <b>${o.name}${beats(o.id) ? `<em class="txt-win">${x.guess ? L('Mengalahkan perkiraan itu', 'Beats that guess') : L('Mengalahkan pilihan mereka', 'Beats their choice')}</em>` : x.tip?.id === o.id ? `<em class="txt-win">${L('Saran staf', 'Staff pick')}</em>` : ''}</b>
           ${o.desc ? `<small>${o.desc}</small>` : ''}
         </button>`
         )
@@ -264,7 +268,7 @@ export function plan(m: ActiveMatchState, blind = false): Panel {
           <button type="button" class="pm-line" data-action="pm-edit" data-row="${x.key}" ${x.why ? `title="${L('Saran staf', 'Staff')}: ${x.tip?.name}, ${x.why}"` : ''}>
             <span class="pm-key">${x.label}</span>
             <span class="pm-our"><b>${x.value}</b>${x.tip ? `<small class="pm-tip">${L('Staf', 'Staff')}: ${x.tip.name}</small>` : ''}</span>
-            <span class="pm-their">${blind ? drilled(x.key) : x.foe ? `<span>${L('lawan', 'v')} ${x.foe}</span>${x.bonus === null ? '' : verdict(x.bonus)}` : ''}</span>
+            <span class="pm-their">${blind ? drilled(x.key) : x.guess ? `<span class="pm-guess">${L('mungkin', 'maybe')} ${x.foe}</span><em class="${x.guess === 'HIGH' ? 'txt-win' : x.guess === 'FAIR' ? '' : 'txt-warn'}">${sureText(x.guess)}</em>` : x.foe ? `<span>${L('lawan', 'v')} ${x.foe}</span>${x.bonus === null ? '' : verdict(x.bonus)}` : ''}</span>
             ${icon('chevronRight', 14)}
           </button>
         </li>`

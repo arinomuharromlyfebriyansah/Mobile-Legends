@@ -15,7 +15,7 @@ import type {
   WeekRounds
 } from '../types';
 import { getLang, L } from '../core/i18n';
-import { clamp } from '../core/rng';
+import { clamp, hashSeed } from '../core/rng';
 import { S18_FIXTURES } from '../data/fixtures';
 import { STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
@@ -198,6 +198,14 @@ export function evalPhaseMatchup(cat: PlanCategory, myId: string, enId: string):
   return { bonus: 0, note: L('Seimbang', 'Even') };
 }
 
+/** One series against this opponent: the same from the day before until its first game. */
+export function seriesKey(opp: Team): string {
+  const us = STATE.teams.find((x) => x.isUser);
+  return `${STATE.seasonNum || 18}_${opp.id}_${us ? us.wins + us.losses : 0}_${STATE.playoffs?.round ?? '-'}_${STATE.intl?.round ?? '-'}`;
+}
+/** How often a coach leaves the textbook of his style in one phase, so that his plan has to be read and not looked up. */
+const OWN_IDEA = 0.35;
+
 export function getEnemyPlan(opp: Team, gameNum = 1): EnemyPlan {
   const st: TacticalStyle = opp.style || 'BALANCED';
   const presets: Record<TacticalStyle, Omit<EnemyPlan, 'focusRole' | 'gameNum'>> = {
@@ -213,7 +221,13 @@ export function getEnemyPlan(opp: Team, gameNum = 1): EnemyPlan {
     const top = entries.sort((a, b) => b[1] - a[1])[0];
     if (top) focusRole = top[0];
   }
-  return { ...base, focusRole, gameNum };
+  const plan: EnemyPlan = { ...base, focusRole, gameNum };
+  if (STATE.config.gameType === 'CAREER_S18')
+    (['early', 'mid', 'late', 'turtle', 'lord'] as const).forEach((cat) => {
+      const rng = hashSeed(`PLAN_${seriesKey(opp)}_${cat}_${STATE.seed || 'X'}`);
+      if (rng() < OWN_IDEA) plan[cat] = GAMEPLAN_OPTS[cat][Math.floor(rng() * GAMEPLAN_OPTS[cat].length)].id;
+    });
+  return plan;
 }
 
 export function adaptEnemyPlan(m: ActiveMatchState, lastGame: GameResultRecord | null): void {

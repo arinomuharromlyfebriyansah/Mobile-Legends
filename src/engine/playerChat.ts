@@ -28,9 +28,10 @@ import { currentRuns } from './pressRoom';
 import { managerShortName } from './coachCarousel';
 import { adjustChemistry } from './lockerRoom';
 import { relax, wantsOut as wantsToLeave } from './playerFuture';
+import { preparedBonus } from './staffNotes';
 import { addMorale, addSharpness } from './team';
 
-const TRAITS: PersonalityTrait[] = [
+export const TRAITS: PersonalityTrait[] = [
   'PROFESSIONAL',
   'TEMPERAMENTAL',
   'AMBITIOUS',
@@ -106,6 +107,17 @@ const TOPIC_MOD: Record<PersonalityTrait, Partial<Record<ChatTopic, number>>> = 
 };
 
 const TONE_IDX: Record<ChatTone, 0 | 1 | 2> = { CALM: 0, FIRM: 1, HARSH: 2 };
+
+/** The topic and tone that would lift a player of this character, by the same rules as the talk itself. */
+export function bestApproach(p: Player, trait: PersonalityTrait): { topic: ChatTopic; tone: ChatTone } {
+  const form = recentForm(p);
+  const starter = STATE.roster.slice(0, 5).some((x) => x?.id === p.id);
+  const topics: ChatTopic[] = [...(starter && !p.unhappy ? [] : (['REASSURE'] as ChatTopic[])), 'MOTIVATE', ...(form !== null && form < 6.4 ? [] : (['PRAISE'] as ChatTopic[]))];
+  const tones: ChatTone[] = ['CALM', 'FIRM'];
+  const all = topics.flatMap((topic) => tones.map((tone) => ({ topic, tone, score: TOPIC_BASE[topic] + (TOPIC_MOD[trait][topic] ?? 0) + TONE_MOD[trait][TONE_IDX[tone]] })));
+  const { topic, tone } = all.sort((a, b) => b.score - a.score)[0];
+  return { topic, tone };
+}
 
 function recentForm(p: Player): number | null {
   const f = p.formHistory || [];
@@ -255,6 +267,7 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
   let score = TOPIC_BASE[topic] + (TOPIC_MOD[trait][topic] ?? 0) + TONE_MOD[trait][TONE_IDX[tone]];
   score += (getRapport(p) - 50) / 8;
   score += (attrs.manManagement - 10) * 0.45;
+  score += preparedBonus(p.id, topic, tone);
   if (topic === 'MOTIVATE') score += (attrs.motivation - 10) * 0.45;
   if (topic === 'CRIT_ATTITUDE' || topic === 'TRAINING') score += (attrs.discipline - 10) * 0.35;
   score += ((p.morale ?? 70) - 62) / 14;

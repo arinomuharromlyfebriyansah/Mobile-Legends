@@ -34,6 +34,7 @@ import { applyAttrGrowth } from './ovr';
 import { developSquadSession, postDevelopmentReport } from './development';
 import { scoutTick } from './scouting';
 import { adjustChemistry, tickDailyBurnoutRecovery, trainingChemDelta, tryHeroPoolExpansion } from './lockerRoom';
+import { staffNotesTick } from './staffNotes';
 import { staffDailyTick, staffMoraleBaseShift, staffRecoveryBonus } from './staff';
 import { mediaDailyTick, onUpcomingBigMatch } from './media';
 
@@ -182,6 +183,7 @@ export function overnightRecovery(): void {
   // Scouting knowledge & assignments advance every day (engine/scouting.ts)
   scoutTick(1);
   staffDailyTick(1);
+  staffNotesTick();
   // Media: expire unanswered press conferences; pre-match press the day before a derby
   mediaDailyTick();
   if (STATE.screen === 'SEASON' && STATE.config.gameType === 'CAREER_S18') {

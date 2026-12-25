@@ -106,7 +106,8 @@ function dealTask(d: TransferDeal): TodayTask | null {
 /** The assistant takes care of it. Rare warnings always come to the manager. */
 function delegated(t: TodayTask): boolean {
   const deal = t.playerId ? activeDeals().find((d) => d.playerId === t.playerId) : null;
-  const area: Record<Exclude<TaskKind, 'NOTICE' | 'REGISTER' | 'STAFF'>, TaskArea> = {
+  const area: Record<Exclude<TaskKind, 'NOTICE' | 'REGISTER'>, TaskArea> = {
+    STAFF: 'CONTRACTS',
     SHORT_SQUAD: 'SHORT_SQUAD',
     LINEUP: 'SHORT_SQUAD',
     RACE: 'TALKS',
@@ -119,7 +120,7 @@ function delegated(t: TodayTask): boolean {
     COMPLAINT: 'COMPLAINTS',
     CUP: 'CUP'
   };
-  return t.kind !== 'NOTICE' && t.kind !== 'REGISTER' && t.kind !== 'STAFF' && isDelegated(area[t.kind]);
+  return t.kind !== 'NOTICE' && t.kind !== 'REGISTER' && isDelegated(area[t.kind]);
 }
 
 /** Everything that holds the button today, the most serious first. */

@@ -2,10 +2,8 @@ import { GAMEPLAN_OPTS } from '../data/tactics';
 import { ROLES } from '../data/rosters';
 import type { ActiveMatchState, GamePlan, Role, TacticalStyle } from '../types';
 import { STATE } from '../core/state';
+import { guessFor, opponentReport } from './oppReport';
 import { calcUserTeamStats, getTacticalMatchup } from './team';
-
-/** Scouting level at which the opponent's Early–Late plan is revealed (same gate as the VOD strip). */
-export const VOD_REVEAL_LEVEL = 40;
 
 type PhaseKey = 'early' | 'mid' | 'late';
 
@@ -21,7 +19,8 @@ export function counterOption(cat: PhaseKey, enemyOpt: string): string | null {
 
 /**
  * Staff suggestion for Game 1. Only uses what the player can already see:
- * the opponent's stance and lane ratings, plus their Early–Late plan once scouted.
+ * the opponent's stance and lane ratings, plus what our analyst
+ * expects of their Early–Late plan as long as he is at least fairly sure (engine/oppReport.ts).
  */
 export function getStaffAdvice(m: ActiveMatchState): AdviceChange[] {
   const out: AdviceChange[] = [];
@@ -46,11 +45,13 @@ export function getStaffAdvice(m: ActiveMatchState): AdviceChange[] {
     }
   }
 
-  if (m.scoutLevel >= VOD_REVEAL_LEVEL) {
-    for (const cat of ['early', 'mid', 'late'] as PhaseKey[]) {
-      const to = counterOption(cat, ep[cat]);
-      if (to && to !== STATE.plan[cat]) out.push({ kind: cat, from: STATE.plan[cat], to, vs: ep[cat] });
-    }
+  const report = opponentReport(m.opp);
+  for (const cat of ['early', 'mid', 'late'] as PhaseKey[]) {
+    const guess = guessFor(report, cat);
+    // Nobody changes a drilled plan for a hunch
+    const vs = guess && guess.sure !== 'LOW' ? guess.id : null;
+    const to = vs && counterOption(cat, vs);
+    if (vs && to && to !== STATE.plan[cat]) out.push({ kind: cat, from: STATE.plan[cat], to, vs });
   }
   return out;
 }

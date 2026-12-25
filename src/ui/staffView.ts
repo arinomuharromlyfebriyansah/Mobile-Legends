@@ -54,6 +54,7 @@ import { attributeSheet, attrTone as tone, postFits, staffFlag, stageLine } from
 import { renderSubTabs } from './components/tabs';
 import { renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
+import { analystRecord, initStaffNotesBindings } from './staffNotesView';
 import { bidLink, closeBid, initStaffBidBindings, openBid, renderBidCard } from './staffBidView';
 import { icon } from './icons';
 
@@ -146,6 +147,7 @@ export function initStaffBindings(): void {
   if (ready) return;
   ready = true;
   initStaffBidBindings();
+  initStaffNotesBindings();
   registerActions({
     'sf-tab': (el) => {
       tab = el.dataset.tabId === 'MARKET' ? 'MARKET' : 'TEAM';
@@ -170,6 +172,7 @@ export function initStaffBindings(): void {
     },
     'sf-search': (el) => {
       openMarket(el.dataset.role as StaffRole);
+      STATE.hubTab = 'STAFF';
       requestRender();
     },
     'sf-applicants': (el) => {
@@ -615,6 +618,7 @@ function ownProfile(m: StaffMember): string {
       <div class="sf-renew-who">
         <div class="sf-id"><h2>${m.name} ${staffFlag(info?.nat)}</h2><small>${info?.realName ? `${info.realName}, ` : ''}${staffRoleLabel(m.role).toLowerCase()}${ageOf(m) ? `, ${ageOf(m)} ${L('tahun', 'years')}` : ''}</small></div>
         ${info ? stageLine(m.id) : ''}
+        ${m.role === 'ANALYST' ? `<p class="sf-story">${analystRecord()}</p>` : ''}
         ${postFits(attrsOf(m), m.role)}
       </div>
       ${attributeSheet(attrsOf(m), m.role, lastGrowth(m.id))}

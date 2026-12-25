@@ -130,6 +130,7 @@ import { renderSubTabs } from './components/tabs';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
 import { handleFinanceTableSort, openRenewContractModal, renderFinancesTab } from './financesView';
+import { reportLine } from './staffNotesView';
 import { icon, stripEmoji } from './icons';
 import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal, refreshProfile } from './modals';
 import { renderFMShell } from './sidebar';
@@ -2127,7 +2128,6 @@ function renderOverviewDashboard(
       ? Object.entries(targetOpp.roleRatings).sort((a, b) => a[1] - b[1])[0]
       : ['EXP', targetOpp.power];
     const tac = getTacticalMatchup(STATE.stance, targetOpp.style);
-    const ep = getEnemyPlan(targetOpp, 1);
     const matchDateStr = todayMatch
       ? `${todayMatch.label} (Bo${todayMatch.bestOf}), ${fmtDay(STATE.calDay, true)}`
       : `${nextMatch!.label}, ${fmtDay(nextMatch!.day, true)} (${nextMatch!.day - STATE.calDay} ${L('hari lagi', 'days away')})`;
@@ -2179,11 +2179,7 @@ function renderOverviewDashboard(
       </div>
 
       <div class="nm-vod-note">
-        ${
-          STATE.scout >= 40
-            ? `<span class="txt-win">${L('Laporan VOD:', 'VOD Report:')}</span> ${L('Awal', 'Early')}: <span class="txt-bold">${stripEmoji(optLabel('early', ep.early))}</span> · ${L('Tengah', 'Mid')}: <span class="txt-bold">${stripEmoji(optLabel('mid', ep.mid))}</span> · ${L('Akhir', 'Late')}: <span class="txt-bold">${stripEmoji(optLabel('late', ep.late))}</span> · Lord: <span class="txt-bold">${stripEmoji(optLabel('lord', ep.lord))}</span>`
-            : L('Jadwalkan sesi VOD & Scouting (≥40%) di Kalender Latihan untuk membuka rencana Early–Late & Lord lawan.', 'Schedule VOD & Scouting (≥40%) in Training Calendar to reveal enemy Early–Late & Lord plans.')
-        }
+        ${reportLine(targetOpp)}
       </div>
       ${diaryLine}
     `;

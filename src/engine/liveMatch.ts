@@ -71,6 +71,7 @@ import {
   startingLiveRating
 } from './playerPerformance';
 import { validateSwapImportQuota } from './ovr';
+import { judgeReport } from './oppReport';
 import { staffMatchPrepBonus } from './staff';
 import { getInstruction, instructionEdge, instructionsFor, targetEdge, teamInstructions, userInstructions } from './playerInstructions';
 import { recordMatchLog } from './matchAnalysis';
@@ -191,6 +192,7 @@ export function startMatchExperience(opts: StartMatchOptions): void {
     timeoutActiveForGame: false,
     oppStanceDelta: aiRead.countered ? aiRead.delta : 0
   };
+  judgeReport(STATE.match);
   prepareTalkLines(STATE.match);
   STATE.screen = 'MATCH';
   requestRender();

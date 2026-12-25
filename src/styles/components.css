@@ -6185,6 +6185,19 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .sb-choices .pm-choice { height: 100%; align-content: start; justify-content: flex-start; }
 .sf-person .sf-id small.txt-loss { color: var(--status-loss-text); }
 .sf-person .sf-id small.txt-warn { color: var(--status-warn-text); }
+.sn-card .sf-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sn-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 18px; }
+.sn-reads dt { font-size: var(--fs-micro); color: var(--text-secondary); }
+.sn-reads dd { font-size: var(--fs-small); line-height: 1.4; }
+.sn-reads dd small { display: block; font-size: var(--fs-micro); color: var(--text-secondary); }
+.sn-card h2 span { font-size: var(--fs-small); font-weight: 600; }
+.sn-list { list-style: none; padding: 0; }
+.sn-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--border-subtle); }
+.sn-list li:first-child { padding-top: 0; border-top: 0; }
+.sn-list li:last-child { padding-bottom: 0; }
+.sn-list li > :last-child { flex: none; font-size: var(--fs-small); }
+.sn-list p { font-size: var(--fs-small); line-height: 1.45; color: var(--text-secondary); }
+.sn-list small { font-size: var(--fs-micro); color: var(--text-muted); }
 .sf-renewal.sf-bid { grid-template-columns: minmax(0, 1fr) auto; }
 .sf-bid .sb-card { grid-template-columns: minmax(230px, 0.8fr) minmax(0, 2.2fr); }
 

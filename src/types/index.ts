@@ -845,6 +845,29 @@ export interface StaffNewcomer {
   real: boolean;
 }
 
+/** One proposal from the weekly staff meeting (engine/staffNotes.ts). */
+export interface StaffNote {
+  kind: 'PROMOTE' | 'REST' | 'FIT' | 'TALK';
+  /** Name of the adviser. */
+  by: string;
+  playerId: string;
+  name: string;
+  outId?: string;
+  outName?: string;
+  rivalName?: string;
+  /** Average rating in the MDL. */
+  form?: number;
+  frail?: boolean;
+  topic?: ChatTopic;
+  tone?: ChatTone;
+  done?: boolean;
+}
+export interface StaffNotes {
+  id: string;
+  day: number;
+  items: StaffNote[];
+}
+
 /** Another club wants one of our staff (engine/staffBids.ts). */
 export interface StaffBid {
   id: string;
@@ -939,6 +962,9 @@ export interface InboxMessage {
   staffContracts?: boolean;
   /** Bid of another club for one of our staff. */
   staffBidId?: string;
+  staffNotesId?: string;
+  /** Next opponent whose report stands under the letter. */
+  reportOppId?: string;
   /** Leads to our staff. */
   staffPage?: boolean;
   /** Player of another club on offer. */
@@ -1937,6 +1963,9 @@ export interface GameState {
   scoutKnowledge: Record<string, number>;
   scoutAssignments: ScoutAssignment[];
   clubStaff: ClubStaffState | null;
+  staffNotes?: StaffNotes[];
+  /** How often our analyst read the opponent right this season (engine/oppReport.ts). */
+  analystLog?: { season: number; name: string; right: number; total: number; last: string };
   staffCareer: StaffCareerState | null;
   /** Per-lane player instructions ('AUTO' or an instruction id, engine/playerInstructions.ts). */
   playerInstructions: Partial<Record<Role, string>>;

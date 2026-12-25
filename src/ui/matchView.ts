@@ -4,7 +4,7 @@ import { clamp } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
 import { GAMEPLAN_OPTS, SHOUTS } from '../data/tactics';
 import { openClubInfo } from '../engine/clubInfoEngine';
-import { applyStaffAdvice, counterOption, getStaffAdvice, VOD_REVEAL_LEVEL } from '../engine/gameplanAdvice';
+import { applyStaffAdvice, counterOption, getStaffAdvice } from '../engine/gameplanAdvice';
 import {
   callTacticalTimeout,
   enterHeroDraft,
@@ -26,6 +26,7 @@ import { roleTag, statBar } from './components/primitives';
 import { teamPlate } from './components/scoreboard';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { renderHeroDraftView } from './draftView';
+import { guessFor, opponentReport } from '../engine/oppReport';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
 import { clubName, paneCls, paneOf, paneTabs, seriesTitle, startPanes } from './matchLayout';
@@ -162,6 +163,11 @@ function renderLiveTimelineSvg(live: LiveGameState, maxClock: number): string {
 }
 
 /** The plan category the current automatic pause is asking about, if any. */
+const lateCounter = (m: ActiveMatchState): string | null => {
+  const g = guessFor(opponentReport(m.opp), 'late');
+  return g && g.sure !== 'LOW' ? counterOption('late', g.id) : null;
+};
+
 function pauseCategory(live: LiveGameState): PlanCategory | null {
   if (!live.pauseNotice) return null;
   if (live.pitState?.status === 'UPCOMING') return live.pitState.type === 'LORD' ? 'lord' : 'turtle';
@@ -176,7 +182,7 @@ function decision(m: ActiveMatchState, live: LiveGameState, cat: PlanCategory): 
       : cat === 'lord'
         ? L('Lord muncul 30 detik lagi', 'Lord spawns in 30 seconds')
         : L('Masuk fase akhir', 'Entering the late game');
-  const counter = cat === 'late' && m.scoutLevel >= VOD_REVEAL_LEVEL && m.gameNum === 1 ? counterOption('late', m.enemyPlan.late) : null;
+  const counter = cat === 'late' && m.gameNum === 1 ? lateCounter(m) : null;
   return renderTile({
     title,
     iconName: 'alert',
@@ -189,7 +195,7 @@ function decision(m: ActiveMatchState, live: LiveGameState, cat: PlanCategory): 
         ${GAMEPLAN_OPTS[cat]
           .map((o) => {
             const now = STATE.plan[cat] === o.id;
-            const note = now ? `<em class="txt-info">${L('Rencana sekarang', 'Current plan')}</em>` : o.id === counter ? `<em class="txt-win">${L('Mengalahkan rencana mereka', 'Beats their plan')}</em>` : '';
+            const note = now ? `<em class="txt-info">${L('Rencana sekarang', 'Current plan')}</em>` : o.id === counter ? `<em class="txt-win">${L('Mengalahkan perkiraan analis', 'Beats what the analyst expects')}</em>` : '';
             return `
           <button type="button" class="opt-btn pm-choice ${now ? 'active' : ''}" data-action="match-decide" data-cat="${cat}" data-opt="${o.id}">
             <b>${stripEmoji(L(o.idName, o.enName))}${note}</b>

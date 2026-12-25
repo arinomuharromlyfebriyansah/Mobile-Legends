@@ -357,6 +357,18 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { title: 'Kontrak staf diperpanjang satu musim', body: 'Kontrak yang belum sempat Coach bicarakan kami perpanjang satu musim dengan gaji yang mereka minta. Tidak ada yang pergi.' }
     ]
   },
+  staff_meeting: {
+    sender: 'assistant',
+    lines: [
+      { title: 'Hasil rapat staf', body: 'Kami berkumpul sore ini untuk membahas pekan yang baru. Usulannya ada di bawah. Tidak ada yang berubah sebelum Coach setuju.' },
+      { title: 'Catatan staf pekan ini', body: 'Rapatnya singkat, kopinya habis lebih dulu. Ini hal yang menurut kami perlu Coach putuskan sendiri.' },
+      { when: 'up', title: 'Ada nama dari tim MDL', body: 'Aku menonton latihan tim MDL beberapa hari ini, dan ada satu pemain yang sulit kuabaikan. Usulan lengkapnya ada di bawah, bersama catatan staf yang lain.' },
+      { when: 'tired', title: 'Ada pemain yang mulai kelelahan', body: 'Dalam rapat staf kami paling lama membahas kondisi tubuh pemain. Lebih baik satu latihan yang ringan sekarang daripada kehilangan dia nanti.' },
+      { when: 'low', title: 'Suasana hati perlu perhatian', body: 'Tidak semua masalah terlihat di layar permainan. Ada pemain yang lebih pendiam dari biasanya, dan kami punya saran cara mendekatinya.' },
+      { when: 'up tired', title: 'Tenaga baru untuk yang lelah', body: 'Rapat staf kali ini berputar pada dua hal: pemain yang mulai kehabisan tenaga dan pemain MDL yang mengetuk pintu. Keduanya ada di bawah.' },
+      { when: 'tired low', title: 'Tubuh lelah, pikiran juga', body: 'Fisioterapis dan psikolog datang ke rapat dengan catatan yang mirip. Jadwal padat mulai terasa. Usulan mereka ada di bawah.' }
+    ]
+  },
   staff_years: {
     sender: 'pr',
     lines: [
