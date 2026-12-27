@@ -859,6 +859,8 @@ export interface GameLogEntry {
   lords: [number, number];
   players: [string[], string[]];
   picks: [string[], string[]];
+  /** Kills, deaths, assists and rating of every player; missing in games logged before this was added. */
+  lines?: [number[][], number[][]];
   bans: [string[], string[]];
   stance: [TacticalStyle, TacticalStyle];
   /** Early, mid, late and lord. */

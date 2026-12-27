@@ -59,6 +59,7 @@ export function logGame(sides: [BoxSide, BoxSide], winner: 0 | 1, g: number, min
     lords: each((s) => s.lords),
     players: each((s) => s.lines.map((l) => l.id)),
     picks: each((s) => s.lines.map((l) => l.heroId ?? '')),
+    lines: each((s) => s.lines.map((l) => [l.k, l.d, l.a, +l.rating.toFixed(1)])),
     bans,
     stance: each((_, i) => plans[i].stance),
     plans: each((_, i) => LOG_PHASES.map((c) => plans[i][c as 'early']))

@@ -189,12 +189,17 @@ export function buildInsights(a: SeasonAnalysis): AnalysisInsight[] {
   }
   if (a.objectives.lordShare !== null && a.objectives.lordShare < 0.4) out.push({ tone: 'bad', textId: `Hanya ${Math.round(a.objectives.lordShare * 100)}% Lord yang menjadi milik kita. Tambah latihan Turtle dan Lord, dan periksa rencana Lord.`, textEn: `Lord control only ${Math.round(a.objectives.lordShare * 100)}% — use Lord/Turtle Dance Lab training and review your Lord call.` });
   if (a.earlyDeficits >= 3) out.push({ tone: a.comebacks / a.earlyDeficits >= 0.3 ? 'good' : 'info', textId: `Tim bangkit di ${a.comebacks} dari ${a.earlyDeficits} game setelah kalah di fase awal.`, textEn: `Comebacks: ${a.comebacks} of ${a.earlyDeficits} games after losing the early game.` });
-  a.players
-    .filter((p) => p.games >= 4)
-    .forEach((p) => {
-      if (p.last5 < 6.4) out.push({ tone: 'bad', textId: `Permainan ${p.name} menurun, rating lima game terakhir ${p.last5.toFixed(2)}. Ajak dia bicara, atau beri istirahat.`, textEn: `${p.name} (${p.role}) is slumping: last-5 rating ${p.last5.toFixed(2)} — rest him, talk to him, or rotate.` });
-      else if (p.last5 >= 7.6) out.push({ tone: 'good', textId: `${p.name} sedang dalam bentuk terbaik, rating lima game terakhir ${p.last5.toFixed(2)}.`, textEn: `${p.name} (${p.role}) is on fire: last-5 rating ${p.last5.toFixed(2)}.` });
-    });
+  // One sentence for everybody in the same boat, not one each
+  const regulars = a.players.filter((p) => p.games >= 4 && STATE.roster.some((x) => x?.id === p.id));
+  const names = (l: typeof regulars): [string, string] => {
+    const n = l.map((p) => `${p.name} (${p.last5.toFixed(1)})`);
+    const last = n.pop();
+    return n.length ? [`${n.join(', ')} dan ${last}`, `${n.join(', ')} and ${last}`] : [last ?? '', last ?? ''];
+  };
+  const low = regulars.filter((p) => p.last5 < 6.4).sort((x, y) => x.last5 - y.last5);
+  const high = regulars.filter((p) => p.last5 >= 7.6).sort((x, y) => y.last5 - x.last5);
+  if (low.length) out.push({ tone: 'bad', textId: `Rating lima game terakhir rendah: ${names(low)[0]}. Ajak bicara, atau beri istirahat.`, textEn: `Low rating over the last five games: ${names(low)[1]}. Talk to them, or give them a rest.` });
+  if (high.length) out.push({ tone: 'good', textId: `Sedang dalam bentuk terbaik: ${names(high)[0]} di lima game terakhir.`, textEn: `In top form over the last five games: ${names(high)[1]}.` });
   const stances = Object.entries(STATE.userStanceLog ?? {}) as [TacticalStyle, number][];
   const total = stances.reduce((a2, [, n]) => a2 + n, 0);
   if (total >= 5) {

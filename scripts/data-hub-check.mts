@@ -45,4 +45,14 @@ ok(acc['18FINAL'] > acc['18EARLY'] + 0.1 && acc['18FINAL'] > acc['5FINAL'] + 0.1
 
 // 5. A save from before the log
 { S.startCareerS18('EVOS'); for (let i = 0; i < 45; i++) day(); STATE.gameLog = undefined; STATE.oppWork = undefined; STATE.oppPrep = undefined; STATE.oppPriority = undefined; ok(!/undefined|NaN/.test(V.renderDataHub()), 'an old save opens'); ok(G.clubRecord(O.fixturesAhead()[0].opp.id).games.length === 0, 'empty, not broken'); for (let i = 0; i < 14; i++) day(); ok(STATE.gameLog.games.length > 0, 'and starts recording'); ok(C.getNextUserMatch() !== undefined, 'goes on'); }
+// 6. Our team, the players and the league
+{ const D = await import('../src/engine/leagueData.ts'); const P = await import('../src/ui/dataHubParts.ts');
+  const views = () => [P.renderTeamPart(), P.renderPlayersPart(), P.renderLeaguePart()];
+  S.startCareerS18('GEEK'); ok(views().every((v) => /dh-empty/.test(v) && !/undefined|NaN/.test(v)), 'empty before the season');
+  for (let i = 0; i < 58; i++) { day(); if (i % 6 === 0) { ok(views().every((v) => !/undefined|NaN|Infinity/.test(v)), `pages on day ${STATE.calDay}`); [...D.clubFindings(), ...D.leagueFindings(), ...D.playerRows(false).flatMap((p) => D.playerFindings(p))].forEach((x) => ok(!/undefined|NaN|\{/.test(x.text), x.text)); } }
+  const clubs = D.clubRows(); ok(clubs.length === 9 && Math.abs(clubs.reduce((a, c) => a + c.win * c.g, 0) / clubs.reduce((a, c) => a + c.g, 0) - 0.5) < 0.01, 'half of all games are won');
+  const h = D.heroRows(); const n = STATE.gameLog.games.length; ok(h.reduce((a, x) => a + x.picks, 0) === n * 10 && h.reduce((a, x) => a + x.wins, 0) === n * 5 && h.every((x) => x.presence <= 1), 'every pick counted once');
+  D.playerRows(false).forEach((p) => { const l = D.playerGames(p.id); ok(l.length === p.g && Math.abs(l.reduce((a, x) => a + x.rating, 0) / l.length - p.rating) < 0.1, `${p.name}: his games add up to his season`); ok(p.part <= 1 && D.playerHeroes(p.id).reduce((a, x) => a + x.g, 0) === p.g, 'heroes and share'); });
+  // Games logged before the box score was added
+  STATE.gameLog.games.forEach((x: any) => delete x.lines); ok(views().every((v) => !/undefined|NaN/.test(v)), 'a log without box scores'); STATE.gameLog = undefined; ok(views().every((v) => !/undefined|NaN/.test(v)), 'and no log at all'); }
 console.log(bad ? `FAILED ${bad}` : 'PASS'); process.exit(bad ? 1 : 0);

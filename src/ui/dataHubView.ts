@@ -2,7 +2,6 @@ import type { PlanCategory, Player, Team } from '../types';
 import { L, t } from '../core/i18n';
 import { autoSaveCareer } from '../core/persistence';
 import { requestRender, STATE } from '../core/state';
-import { getHeroById } from '../data/heroes';
 import { ROLES } from '../data/rosters';
 import { optLabel } from '../data/tactics';
 import { fmtDay } from '../engine/calendar';
@@ -15,27 +14,25 @@ import { getMatchStarters } from '../engine/playerPerformance';
 import { getSortedStandings } from '../engine/season';
 import { kdaOf } from '../engine/seasonStats';
 import { staffOf } from '../engine/staff';
-import { renderAnalysisTab } from './analysisView';
 import { clubEmblem } from './components/emblem';
 import { heroImage } from './components/packImage';
 import { formStrip, roleTag, statBar } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
+import { block, empty, fact, hero, heroList, heroName, share } from './dataHubKit';
+import { initHubPartBindings, renderLeaguePart, renderPlayersPart, renderTeamPart } from './dataHubParts';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
 import { analystRecord, sureText } from './staffNotesView';
 
-/** Data Hub: everything about the opponents of the next two weeks, and the analysis of our own team. */
+/** Data Hub: the opponents of the next two weeks. Our team, the players and the league are in ui/dataHubParts.ts. */
 
-type Part = 'NEXT' | 'TEAM';
+type Part = 'NEXT' | 'TEAM' | 'PLAYERS' | 'LEAGUE';
 type Section = 'SUMMARY' | 'LINEUP' | 'DRAFT' | 'PLAN' | 'MEETINGS';
 let part: Part = 'NEXT';
 let section: Section = 'SUMMARY';
 let chosen = '';
 
 const club = (name: string): string => name.replace(/ \(S\d+\)$/, '');
-const heroName = (id: string): string => getHeroById(id)?.name ?? '–';
-const hero = (id: string): string => `<span class="dh-hero">${heroImage(heroName(id), 22)}<span>${heroName(id)}</span></span>`;
-const share = (v: number): string => `${Math.round(v * 100)}%`;
 const PHASE: Record<string, [string, string]> = { early: ['Fase awal', 'Early'], mid: ['Fase tengah', 'Mid'], late: ['Fase akhir', 'Late'], lord: ['Lord', 'Lord'] };
 const away = (x: OppFixture): string => (x.daysAway === 0 ? L('hari ini', 'today') : x.daysAway === 1 ? L('besok', 'tomorrow') : L(`${x.daysAway} hari lagi`, `in ${x.daysAway} days`));
 const sureTone = (s: Sure): string => (s === 'HIGH' ? 'txt-win' : s === 'FAIR' ? 'txt-sec' : 'txt-warn');
@@ -87,10 +84,6 @@ function analystCard(): string {
 }
 
 // ===== The report =====
-
-const empty = (title: string, text: string): string => `<div class="dh-empty"><b>${title}</b><p>${text}</p></div>`;
-const block = (title: string, body: string, extra = '', cls = ''): string => `<section class="dh-block ${cls}"><header><h3>${title}</h3>${extra}</header>${body}</section>`;
-const fact = (label: string, value: string): string => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
 
 const oldNote = (r: ClubRecord): string => (r.old ? `<p class="dh-note">${L('Sebagian data berasal dari musim lalu karena musim ini baru berjalan.', 'Part of this comes from last season, because this one is still young.')}</p>` : '');
 
@@ -155,14 +148,6 @@ function lineup(opp: Team, x: OppFixture): string {
       <tbody>${rows.join('')}</tbody></table></div>
       <p class="dh-note">${x.stage === 'FINAL' ? L('Perbandingan berasal dari perkiraan staf dan bisa meleset.', 'The comparison is an estimate by the staff and can be off.') : L(`Susunan yang akan turun baru dipastikan di laporan akhir, ${REPORT_DAYS.FINAL} hari sebelum laga. Perbandingan berasal dari perkiraan staf.`, `The final report, ${REPORT_DAYS.FINAL} days before the match, confirms who plays. The comparison is an estimate by the staff.`)}</p>`
   );
-}
-
-function heroList(list: { heroId: string; g: number; w?: number }[], of: number): string {
-  if (!list.length) return `<p class="dh-note">${L('Belum ada catatan.', 'Nothing on record yet.')}</p>`;
-  return `<ol class="dh-heroes">${list
-    .slice(0, 7)
-    .map((x) => `<li>${hero(x.heroId)}${statBar((x.g / Math.max(1, of)) * 100, 'info', heroName(x.heroId))}<span class="num">${x.w === undefined ? L(`${x.g}x`, `${x.g}x`) : `${x.w}/${x.g}`}</span></li>`)
-    .join('')}</ol>`;
 }
 
 function draft(opp: Team, rec: ClubRecord, x: OppFixture): string {
@@ -320,18 +305,19 @@ function nextOpponents(): string {
 }
 
 export function renderDataHub(): string {
-  if (STATE.config.gameType !== 'CAREER_S18') return renderAnalysisTab();
+  if (STATE.config.gameType !== 'CAREER_S18') return `<section class="page-panel dh">${empty('Data Hub', L('Tersedia di Mode Career.', 'Available in Career Mode.'))}</section>`;
   return `
-    <section class="page-panel dh ${part === 'NEXT' ? 'dh-fit' : ''}">
+    <section class="page-panel dh dh-fit">
       <header class="dh-top">
         <h1 class="page-title">Data Hub</h1>
-        ${renderSubTabs({ groupId: 'dh-part', activeId: part, action: 'dh-part', ariaLabel: L('Bagian Data Hub', 'Parts of the Data Hub'), tabs: [{ id: 'NEXT', label: L('Lawan berikutnya', 'Next opponents'), count: reportFixtures().length }, { id: 'TEAM', label: L('Tim kita', 'Our team') }] })}
+        ${renderSubTabs({ groupId: 'dh-part', activeId: part, action: 'dh-part', ariaLabel: L('Bagian Data Hub', 'Parts of the Data Hub'), tabs: [{ id: 'NEXT', label: L('Lawan berikutnya', 'Next opponents'), count: reportFixtures().length }, { id: 'TEAM', label: L('Tim kita', 'Our team') }, { id: 'PLAYERS', label: L('Pemain', 'Players') }, { id: 'LEAGUE', label: L('Liga', 'League') }] })}
       </header>
-      ${part === 'TEAM' ? renderAnalysisTab() : nextOpponents()}
+      ${part === 'TEAM' ? renderTeamPart() : part === 'PLAYERS' ? renderPlayersPart() : part === 'LEAGUE' ? renderLeaguePart() : nextOpponents()}
     </section>`;
 }
 
 export function initDataHubBindings(): void {
+  initHubPartBindings();
   registerActions({
     'dh-open': (el) => openDataHub(el.dataset.opp, (el.dataset.section as Section) || 'SUMMARY'),
     'dh-part': (el) => {

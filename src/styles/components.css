@@ -6385,6 +6385,83 @@ button.cc-row:focus-visible { outline: 2px solid var(--accent-club); outline-off
 .dh-five { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
 .dh-empty { display: grid; align-content: center; justify-items: center; gap: 6px; flex: 1; padding: 48px 24px; text-align: center; }
 .dh-empty p { max-width: 460px; font-size: var(--fs-small); line-height: 1.5; color: var(--text-secondary); }
+.dh-fit > .dh-panel > .dh-lead:first-child { border-top-left-radius: var(--radius-lg); }
+.dh-against th[scope=row], .dh-factors th[scope=row] { font-weight: 500; text-align: left; }
+.dh .dt-table tbody th { padding: 7px 8px; font-size: var(--fs-data); text-transform: none; letter-spacing: 0; color: var(--text-secondary); background: none; }
+.dh .dt-table tbody tr:last-child th { border-bottom: 0; }
+.dh-div { display: inline-flex; align-items: center; gap: 8px; }
+.dh-axis { stroke: var(--border-strong); stroke-width: 1; }
+.dh-plus { fill: var(--status-win); }
+.dh-minus { fill: var(--status-loss); }
+.dh-pools li { display: grid; grid-template-columns: 52px 120px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 34px; font-size: var(--fs-small); border-top: 1px solid var(--border-subtle); }
+.dh-pools .dh-hero { margin-left: 10px; }
+.dh-pools small { color: var(--text-secondary); font-size: var(--fs-micro); }
+.dh-log li { grid-template-columns: 64px 62px 92px 40px 110px minmax(0, 1fr); }
+.dh-pick { display: grid; gap: 6px; padding: 11px 12px; border-bottom: 1px solid var(--border-subtle); }
+.dh-pick .pm-segs { flex-wrap: wrap; }
+.dh-pick .pm-seg { min-height: 28px; padding: 0 8px; }
+.dh-men { flex: 1; min-height: 0; overflow-y: auto; }
+.dh-man { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto 38px; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 12px; font: inherit; font-size: var(--fs-body); text-align: left; color: var(--text-primary); background: none; border: 0; border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
+.dh-man:hover { background: var(--bg-elevated); }
+.dh-man.active { background: var(--accent-club-soft); outline: 1px solid var(--accent-club); outline-offset: -1px; }
+.dh-man:focus-visible, .dh-sort:focus-visible { outline: 2px solid var(--accent-club); outline-offset: -2px; }
+.dh-man b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-man small { font-size: var(--fs-micro); color: var(--text-secondary); }
+.dh-man .num { text-align: right; font-weight: 600; }
+.dh-ranks li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 48px 40px; align-items: center; gap: 12px; min-height: 36px; font-size: var(--fs-small); border-top: 1px solid var(--border-subtle); }
+.dh-ranks li > span:first-child { color: var(--text-secondary); }
+.dh-ranks .num { text-align: right; }
+.dh-ranks .stat-bar { width: 100%; }
+.dh-block + .dh-block { margin-top: 14px; }
+.dh-two > .dh-block + .dh-block, .dh-three > .dh-block + .dh-block, .dh-meta > .dh-block + .dh-block { margin-top: 0; }
+.dh-chart { display: block; width: 100%; height: auto; max-height: 100%; }
+.dh-chart text { font-size: 12px; fill: var(--text-secondary); }
+.dh-chart text.dh-us { font-weight: 700; fill: var(--text-primary); }
+.dh-chart .dh-corner { fill: var(--text-muted); }
+.dh-mean { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.dh-line { fill: none; stroke: var(--text-muted); stroke-width: 2; stroke-linejoin: round; }
+.dh-dot { fill: var(--status-info); stroke: var(--bg-surface); stroke-width: 2; }
+.dh-dot-lost { fill: var(--bg-surface); stroke: var(--status-info); }
+.dh-hit { fill: transparent; }
+.dh-club { fill: var(--text-muted); stroke: var(--bg-surface); stroke-width: 2; }
+.dh-club.dh-us { fill: var(--status-info); }
+.dh-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-micro); color: var(--text-secondary); }
+.dh-key span { display: inline-flex; align-items: center; gap: 6px; }
+.dh-key i { width: 9px; height: 9px; border: 2px solid var(--status-info); border-radius: 50%; }
+.dh-key .dh-key-won { background: var(--status-info); }
+.dh-key .dh-key-mean { width: 14px; height: 0; border: 0; border-top: 1px dashed var(--text-muted); border-radius: 0; }
+.dh-used { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--fs-small); }
+.dh-clubname { display: inline-flex; align-items: center; gap: 8px; }
+.dh-sort { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; min-height: 28px; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.dh-sort:hover, .dh-sort.active { color: var(--text-primary); }
+.dh-meta { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px 28px; }
+.dh-meta .dt-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-surface); }
+.dh-pres { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.dh-pres .stat-bar { width: 70px; }
+.dh-mini li { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; align-items: center; gap: 10px; min-height: 32px; font-size: var(--fs-small); border-top: 1px solid var(--border-subtle); }
+.dh-mini small { font-size: var(--fs-micro); color: var(--text-secondary); }
+.dh-mini b { text-align: right; }
+@media (min-width: 1000px) and (min-height: 600px) {
+  .dh-fit .dh-body-meta { overflow: hidden; }
+  .dh-fit .dh-meta { height: 100%; }
+  .dh-fit .dh-meta > .dh-block { display: flex; flex-direction: column; min-height: 0; }
+  .dh-fit .dh-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+}
+@media (min-width: 1000px) and (max-height: 760px) {
+  .dh-ranks li { min-height: 30px; }
+  .dh .dh-league .dt-table td { padding-top: 4px; padding-bottom: 4px; }
+  .dh-block + .dh-block { margin-top: 9px; }
+  .dh-finds li { padding: 6px 0; }
+  .dh-pools li { min-height: 29px; }
+}
+@media (max-width: 999px) {
+  .dh-meta { grid-template-columns: minmax(0, 1fr); }
+  .dh-men { max-height: 300px; }
+  .dh .dh-log li { grid-template-columns: 64px 56px 1fr auto; }
+  .dh-pools li { grid-template-columns: 52px minmax(0, 1fr) auto; padding: 6px 0; }
+  .dh-pools li > span:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+  .dh-pools .dh-hero { margin-left: 0; margin-right: 2px; }
+}
 @media (min-width: 1000px) and (min-height: 600px) {
   .dh-fit { height: calc(100dvh - var(--topbar-h) - 78px); }
   .dh-fit .dh-cols, .dh-fit > .dh-panel { flex: 1; min-height: 0; }
@@ -6397,6 +6474,10 @@ button.cc-row:focus-visible { outline: 2px solid var(--accent-club); outline-off
   .dh-heroes li { grid-template-columns: minmax(0, 1fr) 40px 34px; }
   .dh-table .dt-table th, .dh-table .dt-table td { padding-left: 5px; padding-right: 5px; }
   .dh-head .dh-form { display: none; }
+  .dh-league { gap: 14px 16px; }
+  .dh-ranks li { grid-template-columns: minmax(0, 1fr) 72px 44px 32px; gap: 9px; }
+  .dh-league .dt-table th { letter-spacing: 0; }
+  .dh-league .dh-table .dt-table th, .dh-league .dh-table .dt-table td { padding-left: 4px; padding-right: 4px; }
 }
 @media (min-width: 1000px) and (max-height: 760px) {
   .dh-head { padding: 9px 16px; }
