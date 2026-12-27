@@ -4,6 +4,7 @@ import { STATE } from '../core/state';
 import { today } from './payments';
 import { getRapport } from './playerChat';
 import { futureLevel, promiseOf } from './playerFuture';
+import { contentOnBench } from './squadRole';
 
 /**
  * Complaints of our players. A letter that carries one holds "Lanjut" (engine/todayTasks.ts) until
@@ -28,7 +29,7 @@ function stillTrue(kind: ComplaintKind, p: Player, slot: number): boolean {
   if (kind === 'PROMISE') return Boolean(promiseOf(p.id));
   if (kind === 'SQUAD') return false; // held as the question itself
   if (kind === 'BODY') return slot < 5 && (p.burnoutDays ?? 0) > 0;
-  return Boolean(p.unhappy) && !(kind === 'BENCH' && slot < 5);
+  return Boolean(p.unhappy) && !(kind === 'BENCH' && (slot < 5 || contentOnBench(p)));
 }
 
 /** Open complaints, the newest first, one per player and matter. */

@@ -6602,3 +6602,11 @@ button.cc-row:focus-visible { outline: 2px solid var(--accent-club); outline-off
   .sc-filters .filter-search { flex: 1 1 100%; max-width: none; }
   .sc-filters .filter-select { flex: 1 1 30%; }
 }
+
+/* Squad role of one of our players (ui/listingView.ts) */
+.role-list { display: grid; gap: 8px; margin: 12px 0; }
+.role-opt { display: block; width: 100%; padding: 10px 13px; text-align: left; }
+.role-opt b, .role-opt small { display: block; }
+.role-opt b { font-size: var(--fs-body); }
+.role-opt em { font-size: var(--fs-micro); font-style: normal; font-weight: 500; }
+.role-opt small { margin-top: 2px; font-size: var(--fs-small); line-height: 1.45; color: var(--text-secondary); }

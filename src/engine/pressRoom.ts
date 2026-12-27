@@ -1,3 +1,4 @@
+import { contentOnBench } from './squadRole';
 import type { MatchContext, MatchFactorKey, Player, PressQuestion, Team } from '../types';
 import { leagueWeek } from './seasonCalendar';
 import { STATE } from '../core/state';
@@ -113,7 +114,7 @@ function squadBrief(brief: PressBrief, ratings: Map<string, number>): void {
     facts.slump = true;
     set('terburuk', worst);
   }
-  const benched = STATE.roster.slice(5).find((p) => p && (p.benchedStreak ?? 0) >= 2 && (p.contract?.squadRole === 'STARTER' || p.rating >= 82));
+  const benched = STATE.roster.slice(5).find((p) => p && (p.benchedStreak ?? 0) >= 2 && !contentOnBench(p));
   if (benched) {
     facts.starBenched = true;
     set('cadangan', benched);

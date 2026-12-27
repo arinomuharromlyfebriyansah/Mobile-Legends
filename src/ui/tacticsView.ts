@@ -21,7 +21,7 @@ import { ratingValue, roleTag, statBar } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
-import { listButton, listedTag } from './listingView';
+import { listButton, roleButton, listedTag } from './listingView';
 
 /**
  * Tactics: who plays where (map and bench), what one player should do (card), and the plan of the team.
@@ -182,7 +182,7 @@ function playerCard(): string {
             ? `<button type="button" class="btn-sm dt-act-warn" data-action="squad-talk" data-slot="${slot}">${L('Tanggapi keluhan', 'Answer complaint')}</button>`
             : `<button type="button" class="btn-sm" data-action="chat-open-player" data-player-id="${p.id}">${L('Ajak bicara', 'Talk')}</button>`
       }
-      ${p.contract?.isLoan ? '' : `<button type="button" class="btn-sm" data-action="squad-renew" data-slot="${slot}">${L('Perpanjang', 'Renew')}</button>${listButton(p)}`}
+      ${p.contract?.isLoan ? '' : `<button type="button" class="btn-sm" data-action="squad-renew" data-slot="${slot}">${L('Perpanjang', 'Renew')}</button>${roleButton(p)}${listButton(p)}`}
       ${slot >= LANES && squadCount() > LANES ? `<button type="button" class="btn-sm" data-action="squad-demote" data-slot="${slot}">${L('Turunkan ke MDL', 'Send to MDL')}</button>` : ''}`)}`;
 }
 

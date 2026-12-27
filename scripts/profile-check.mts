@@ -37,8 +37,8 @@ for (const club of ['EVOS', 'ONIC', 'BTR', 'GEEK', 'NAVI', 'TLID']) {
   list.forEach((x: any) => { if (!STATE.roster.includes(x.p)) return; D.offSeasonDevelopment(x.p); said += x.g; got += O.calcRoleOvr(x.p.attrs, x.p.role) - x.a; });
 }
 console.log(`growth forecast ${said.toFixed(1)} OVR, real ${got.toFixed(1)}`); ok(got / said > 0.6 && got / said < 1.4, 'the forecast is in the right range');
-// An ambitious reserve does speak up (the scale runs to 10)
-S.startCareerS18('EVOS'); const r = STATE.worldPlayers.find((p: any) => p.tier === 'MDL'); T.initPlayerDyn(r); Object.assign(r, { rating: 74, ambition: 9 }); r.contract.squadRole = 'SUB'; const calm = { ...r, id: 'calm', ambition: 6, contract: { ...r.contract } }; STATE.roster = [...STATE.roster.slice(0, 5), r, calm]; for (let k = 0; k < 3; k++) L.evaluatePlayingTimePromises();
-ok(r.unhappy && !calm.unhappy, 'ambition decides who complains about the bench');
+// The promised role decides who speaks up, not his ambition (engine/squadRole.ts)
+S.startCareerS18('EVOS'); const r = STATE.worldPlayers.find((p: any) => p.tier === 'MDL'); T.initPlayerDyn(r); Object.assign(r, { rating: 74, ambition: 9 }); r.contract.squadRole = 'SUB'; const calm = { ...r, id: 'calm', ambition: 6, contract: { ...r.contract, squadRole: 'STARTER' } }; STATE.roster = [...STATE.roster.slice(0, 5), r, calm]; for (let k = 0; k < 8; k++) L.evaluatePlayingTimePromises();
+ok(!r.unhappy && calm.unhappy, 'the promised role decides who complains about the bench');
 Object.values(X.TRAIT_NOTES).flat().forEach((n: any) => ok(!/[!—0-9]/.test(n.id), n.id));
 console.log(errors ? `FAILED (${errors})` : 'PASS');

@@ -13,6 +13,7 @@ import { fillSlots, lines, pickText } from './narrative';
 import { paymentDate, today } from './payments';
 import { ensurePersonality, getRapport, logFutureTalk } from './playerChat';
 import { addMorale } from './team';
+import { contentOnBench } from './squadRole';
 import { windowDaysLeft } from './transferEngine';
 
 /**
@@ -187,7 +188,7 @@ export function windowAmbitions(): void {
   const rank = clubLastRank(STATE.config.franchiseId);
   if (rank <= 3) return;
   STATE.roster
-    .filter((p): p is Player => Boolean(p && !p.contract?.isLoan && p.rating >= 80 && (p.ambition ?? 6) >= 7 && (p.loyalty ?? 6) <= 7))
+    .filter((p): p is Player => Boolean(p && !p.contract?.isLoan && p.rating >= 80 && (p.ambition ?? 6) >= 7 && (p.loyalty ?? 6) <= 7 && !contentOnBench(p)))
     .sort((a, b) => b.rating - a.rating)
     .filter(() => STATE.rng() < 0.15 + (rank - 3) * 0.06)
     .slice(0, 2)
@@ -487,7 +488,7 @@ export function convince(playerId: string, option: ConvinceOption): ConvinceResu
     change(option === 'FIRM' ? -6 : -3, option === 'FIRM' ? -6 : -1);
   }
   sync(p);
-  const facts = { trait: ensurePersonality(p), bench: STATE.roster.findIndex((x) => x?.id === p.id) >= 5 };
+  const facts = { trait: ensurePersonality(p), bench: STATE.roster.findIndex((x) => x?.id === p.id) >= 5 && !contentOnBench(p) };
   const say = (who: 'coach' | 'yes' | 'no'): string => fillSlots(pickText(lines(`future.${option}.${who}`, CONVINCE_LINES[option][who]), facts, 'future')?.item ?? '', { nama: p.baseName });
   const coach = say('coach');
   const reply = say(ok ? 'yes' : 'no');

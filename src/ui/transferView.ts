@@ -44,7 +44,7 @@ import { getPlayerReleaseClauseJt, returnLoanPlayer, triggerLoanBuyout } from '.
 import { scoutOvrText } from './components/scoutDisplay';
 import { renderOfferLetter, renderRumourLetter, renderRumourList, renderSquadQuestion } from './dramaView';
 import { renderContractLetter, renderExpiredList } from './contractView';
-import { listButton } from './listingView';
+import { listButton, roleButton } from './listingView';
 import { bidFeelings, renderFutureLetter, renderPromiseList } from './futureView';
 import { roleTag } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
@@ -381,9 +381,9 @@ function openContractForm(dealId: string): void {
   const fin = ensureClubFinances();
   const bill = calcCurrentMonthlyWageBillJt(payroll());
   const roles: [SquadRoleType, string][] = [
-    ['STARTER', L('Starter', 'Starter')],
-    ['ROTATION', L('Rotasi', 'Rotation')],
-    ['SUB', L('Cadangan', 'Substitute')]
+    ['STARTER', L('Inti: berharap jadi pilihan utama', 'Starter: expects to play')],
+    ['ROTATION', L('Rotasi: berharap sesekali bermain', 'Rotation: expects to play now and then')],
+    ['SUB', L('Cadangan atau prospek: tidak menuntut main', 'Reserve or prospect: demands nothing')]
   ];
   modalShell(
     L(`Kontrak untuk ${p.baseName}`, `Contract for ${p.baseName}`),
@@ -446,6 +446,7 @@ export function profileDealActions(p: Player, slot: number | null): string {
     if (p.contract?.isLoan || STATE.config.gameType !== 'CAREER_S18') return open;
     return `${open}
       <button type="button" class="btn-sm" data-action="fin-renew" data-slot="${slot}">${icon('edit', 13)} ${L('Perpanjang kontrak', 'Renew contract')}</button>
+      ${roleButton(p)}
       ${listButton(p)}`;
   }
   if (d) return open;

@@ -1,3 +1,4 @@
+import { contentOnBench } from './squadRole';
 import type { Player, Role } from '../types';
 import { L } from '../core/i18n';
 import { addLog } from '../core/activityLog';
@@ -44,6 +45,8 @@ export function mdlSide(): Player[] {
 /** Would he take it badly to play in the MDL? */
 export function resentsMdl(p: Player): boolean {
   if (p.fromAcademy || (p.tier === 'MDL' && !p.sentDown) || (p.age ?? 21) <= 18) return false;
+  // A reserve or a prospect plays more there than with us
+  if (contentOnBench(p)) return p.rating >= 82 && (p.age ?? 21) >= 21;
   return p.rating >= 78 || (p.ambition ?? 6) >= 8 || p.contract?.squadRole === 'STARTER';
 }
 

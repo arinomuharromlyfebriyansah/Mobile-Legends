@@ -28,6 +28,7 @@ import { currentRuns } from './pressRoom';
 import { managerShortName } from './coachCarousel';
 import { adjustChemistry } from './lockerRoom';
 import { relax, wantsOut as wantsToLeave } from './playerFuture';
+import { contentOnBench } from './squadRole';
 import { preparedBonus } from './staffNotes';
 import { addMorale, addSharpness } from './team';
 
@@ -195,6 +196,12 @@ function chatFacts(p: Player, topic: ChatTopic, tone: ChatTone): Facts {
   };
 }
 
+/** What he answers: a reserve by agreement does not talk about his minutes. */
+function replyFacts(p: Player, topic: ChatTopic, tone: ChatTone): Facts {
+  const f = chatFacts(p, topic, tone);
+  return contentOnBench(p) ? { ...f, bench: false, promised: false } : f;
+}
+
 function coachLine(p: Player, topic: ChatTopic, tone: ChatTone): Choice<string> | null {
   return peekText(lines(`co.${topic}.${tone}`, COACH_LINES[topic][tone]), chatFacts(p, topic, tone), 'coach');
 }
@@ -256,7 +263,7 @@ export function sendPlayerChat(rosterIdx: number, topic: ChatTopic, toneIn: Chat
   const harshTyped = typed ? detectHarshText(typed) : false;
   if (harshTyped) tone = 'HARSH';
   // Facts are read before the talk changes morale or adds to the history
-  const facts = chatFacts(p, topic, tone);
+  const facts = replyFacts(p, topic, tone);
   const managerText = typed || getDefaultManagerLine(p, topic, tone);
   if (!typed) {
     const used = coachLine(p, topic, tone);

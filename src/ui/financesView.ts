@@ -361,9 +361,9 @@ export function openRenewContractModal(rosterIdx: number, feedbackMsg = ''): voi
       <div class="form-field mt-12">
         <label class="lbl-sm" for="renewRoleSelect">${L('Janji Peran Skuad', 'Squad Role Promise')}</label>
         <select id="renewRoleSelect" name="renewRole" class="form-input">
-          <option value="STARTER" ${curRole === 'STARTER' ? 'selected' : ''}>Star Player / Regular Starter</option>
-          <option value="ROTATION" ${curRole === 'ROTATION' ? 'selected' : ''}>Rotation</option>
-          <option value="SUB" ${curRole === 'SUB' ? 'selected' : ''}>Prospect / Sub</option>
+          <option value="STARTER" ${curRole === 'STARTER' ? 'selected' : ''}>${L('Inti: berharap jadi pilihan utama', 'Starter: expects to play')}</option>
+          <option value="ROTATION" ${curRole === 'ROTATION' ? 'selected' : ''}>${L('Rotasi: berharap sesekali bermain', 'Rotation: expects to play now and then')}</option>
+          <option value="SUB" ${curRole === 'SUB' ? 'selected' : ''}>${L('Cadangan atau prospek: tidak menuntut main', 'Reserve or prospect: demands nothing')}</option>
         </select>
       </div>
     </div>

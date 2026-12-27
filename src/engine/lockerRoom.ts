@@ -20,6 +20,7 @@ import { sendLetter } from './inboxVoice';
 import { numberWord } from './narrative';
 import { answerComplaints } from './complaints';
 import { ensurePersonality } from './playerChat';
+import { benchPatience } from './squadRole';
 
 let msgSeq = 1;
 
@@ -166,8 +167,8 @@ export function tickDailyBurnoutRecovery(extraHeal = 0): void {
 }
 
 /**
- * Rule 02 Sec 5: Playing Time Promise Tracker.
- * Starters reset bench streak; benched Star/Starter players complain after >= 3 straight series on bench.
+ * Playing time against the promised role (engine/squadRole.ts). Whoever plays has nothing to complain about; on the bench
+ * only those promised a place or a rotation do, and only after their patience has run out.
  */
 export function evaluatePlayingTimePromises(): void {
   STATE.roster.forEach((p, idx) => {
@@ -180,13 +181,18 @@ export function evaluatePlayingTimePromises(): void {
         p.morale = addMorale(p.morale ?? 74, 6);
       }
     } else {
-      const expectsStart =
-        p.contract?.squadRole === 'STARTER' ||
-        p.rating >= 82 ||
-        (p.ambition ?? 6) >= 9;
-      if (!expectsStart) return;
+      const patience = benchPatience(p);
+      if (patience === Infinity) {
+        // Left over from before he got this role, or from an older save
+        if (p.unhappy && (p.benchedStreak ?? 0) >= 3 && !wantsOut(p)) {
+          p.unhappy = false;
+          p.unhappyReason = undefined;
+        }
+        p.benchedStreak = 0;
+        return;
+      }
       p.benchedStreak = (p.benchedStreak ?? 0) + 1;
-      if (p.benchedStreak >= 3 && !p.unhappy) {
+      if (p.benchedStreak >= patience && !p.unhappy) {
         p.unhappy = true;
         p.morale = addMorale(p.morale ?? 74, -14);
         p.unhappyReason = L(

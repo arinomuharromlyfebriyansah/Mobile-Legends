@@ -326,3 +326,10 @@ src/
 - **Conclusions** (`engine/oppInsights.ts`) only use the record, estimates and what the report has reached. Every sentence has its number and says what to do.
 - **No free knowledge**: signature heroes go through `knownSignatures`, lanes through `laneRead`, power through `powerRead`. Never show `signatureHeroes`, `roleRatings` or `power` of another club directly.
 - Page: `ui/dataHubView.ts` (hub tab `ANALYSIS`), one screen on computers. Its other parts are in `ui/dataHubParts.ts` with the numbers from `engine/leagueData.ts`: **Tim kita** (advice, place among the clubs, factors, our draft, latest games), **Pemain** (every regular against the players of his lane, rating per game, heroes), **Liga** (club map, averages, heroes and meta). Ranks and shares come from `STATE.seasonStats`, whatever needs single games from the log; `lines` in a log entry is missing in older saves. Charts use one accent for us and grey for the others, draw at display size (text 12px) and have a table beside them. Check: `scripts/data-hub-check.mts`.
+
+## 39. Squad Roles (added Dec 2026, owner request)
+
+- `engine/squadRole.ts`: the promised role (`contract.squadRole`) alone decides what a player expects. **A reserve or prospect (`SUB`, `ACADEMY`) never complains about minutes**, not even after a whole season on the bench and however good or ambitious he is. Rotation speaks up after about 10 series, a starter after about 5, moved a little by character (`benchPatience`). Do not add another source of playing-time complaints that ignores `contentOnBench`.
+- The coach can change a role at any time ("Ubah peran" on the profile and in Tactics). A smaller role disappoints once (`demotionCost`), settles an open complaint and is quiet afterwards; a bigger one gives nothing for free.
+- Good players still ask more to sign as a reserve (`roleScore`, `renewalMood`): the price is paid at the table, not in the season.
+- Check: `npx tsx scripts/squad-role-check.mts`.

@@ -1239,6 +1239,8 @@ export interface Player {
   // Stage B Locker Room: Burnout & Playing Time Promise
   burnoutDays?: number;
   benchedStreak?: number;
+  /** Date his role was last changed by the coach (engine/squadRole.ts). */
+  roleSince?: number;
   unhappy?: boolean;
   // Player chat: hidden personality, relationship with manager, last chat day
   personality?: PersonalityTrait;
