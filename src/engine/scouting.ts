@@ -11,6 +11,7 @@ import { calcRoleOvr } from './ovr';
 import { getProfessionalism, professionalismHint } from './development';
 import { EMPTY_POST, staffOf, staffScoutingRate, staffScoutSlots } from './staff';
 import { today } from './payments';
+import { hash01 } from './playerValue';
 
 /**
  * Scouting & fog of war.
@@ -88,15 +89,6 @@ function addPublic(p: Player, amount: number, max: number): void {
 }
 
 export const scoutReport = (id: string): ScoutReport | undefined => STATE.scoutReports?.[id];
-
-function hash01(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0) / 4294967295;
-}
 
 export interface ScoutRange {
   est: number;

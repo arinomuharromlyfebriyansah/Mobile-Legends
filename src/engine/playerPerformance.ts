@@ -7,6 +7,7 @@ import { getClubRosterFromWorld } from '../data/activeDatabase';
 import { ROLES } from '../data/rosters';
 import { ensurePersonality } from './playerChat';
 import { calcRoleOvr } from './ovr';
+import { impactOf } from './playerValue';
 
 /**
  * Individual attributes in matches.
@@ -15,6 +16,7 @@ import { calcRoleOvr } from './ovr';
  * average hides, for both the live engine and quick sim:
  *  - consistency → how much a player's form swings from game to game
  *  - mechanics / macro / teamfight / clutch → which phase of the game a squad is good at
+ *  - impact → what clutch, consistency and macro add beyond the OVR in every game (playerValue.ts)
  *  - clutch → deciding games and late-game objective fights
  *  - mechanics → who gets the kills, who gets caught
  *  - per-player game ratings (4.0–10.0) driven by quality + form, feeding form history,
@@ -22,6 +24,9 @@ import { calcRoleOvr } from './ovr';
  */
 
 const DEFAULT_ATTRS: PlayerAttributes = { mechanics: 80, macro: 80, teamfight: 80, heroPool: 80, clutch: 80, consistency: 80 };
+
+/** A point of impact is worth as much as a point of OVR, which also counts in lane match-ups and focus. */
+const IMPACT_POWER = 1.4;
 
 /** Attribute blend that decides each phase (sums to 1). */
 export const PHASE_BLEND: Record<GamePhase, Partial<Record<AttrKey, number>>> = {
@@ -62,7 +67,7 @@ export function getMatchStarters(team: Team): (Player | null)[] {
 export function buildTeamPerfProfile(starters: (Player | null)[], rng: () => number = STATE.rng): TeamPerfProfile {
   const real = starters.filter((p): p is Player => Boolean(p));
   if (!real.length) {
-    return { slots: [], form: 0, phase: { early: 0, mid: 0, late: 0 }, clutch: 0, objMacro: 80 };
+    return { slots: [], form: 0, phase: { early: 0, mid: 0, late: 0 }, clutch: 0, objMacro: 80, impact: 0 };
   }
   const slots: PerfSlot[] = starters.map((p, i) => {
     const attrs = attrsOf(p);
@@ -94,7 +99,8 @@ export function buildTeamPerfProfile(starters: (Player | null)[], rng: () => num
     form: +(slots.reduce((s, x) => s + x.form, 0) / slots.length).toFixed(2),
     phase: { early: phaseScore('early'), mid: phaseScore('mid'), late: phaseScore('late') },
     clutch: +((slots.reduce((s, x) => s + x.attrs.clutch, 0) / slots.length - 75) * 0.08).toFixed(2),
-    objMacro: objSlots.length ? objSlots.reduce((s, x) => s + x.attrs.macro, 0) / objSlots.length : 80
+    objMacro: objSlots.length ? objSlots.reduce((s, x) => s + x.attrs.macro, 0) / objSlots.length : 80,
+    impact: +(slots.reduce((s, x) => s + impactOf(x.attrs, x.role), 0) / slots.length).toFixed(2)
   };
 }
 
@@ -112,7 +118,7 @@ export function attributeEdge(
   phase: GamePhase | 'all',
   isDecider: boolean
 ): number {
-  let edge = a.form - b.form;
+  let edge = a.form - b.form + (a.impact - b.impact) * IMPACT_POWER;
   if (phase === 'all') {
     // Quick sim: games pass through all phases; teams strong in one phase get part of it.
     edge += ((a.phase.early + a.phase.mid + a.phase.late) - (b.phase.early + b.phase.mid + b.phase.late)) / 3 * 0.5;
@@ -170,7 +176,7 @@ export function pickWeighted(weights: number[], rng: () => number): number {
 /** Starting rating for a live game: better & in-form players start higher. */
 export function startingLiveRating(slot: PerfSlot | undefined): number {
   if (!slot) return 7.0;
-  return +clamp(6.7 + (slot.ovr - 82) * 0.025 + slot.form * 0.12, 5.8, 7.8).toFixed(1);
+  return +clamp(6.7 + (slot.ovr - 82) * 0.025 + impactOf(slot.attrs, slot.role) * 0.045 + slot.form * 0.12, 5.8, 7.8).toFixed(1);
 }
 
 /**
@@ -178,6 +184,6 @@ export function startingLiveRating(slot: PerfSlot | undefined): number {
  * so ratings (and therefore development & MVP) follow the attributes.
  */
 export function quickSimGameRating(slot: PerfSlot, won: boolean, rng: () => number): number {
-  const r = 6.75 + (slot.ovr - 82) * 0.04 + slot.form * 0.22 + (won ? 0.45 : -0.4) + gauss(rng) * 0.25;
+  const r = 6.75 + (slot.ovr - 82) * 0.04 + impactOf(slot.attrs, slot.role) * 0.07 + slot.form * 0.22 + (won ? 0.45 : -0.4) + gauss(rng) * 0.25;
   return +clamp(r, 4.0, 10.0).toFixed(1);
 }

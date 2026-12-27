@@ -18,6 +18,8 @@ import { tickRumours } from './rumours';
 import { tickSquadQuestions } from './squadQuestions';
 import { releaseExpired, tickContracts } from './contracts';
 import { scoutTick } from './scouting';
+import { tickTrials } from './trials';
+import { perceivedOvr } from './playerValue';
 import { formatDate, getSeasonCalendar } from './seasonCalendar';
 import { staffDailyTick } from './staff';
 
@@ -439,6 +441,37 @@ function signOutsider(orgId: string): boolean {
   return true;
 }
 
+/** Free agents the other clubs take besides their planned signings, spread over the window. */
+const FREE_SIGNINGS = 3;
+
+/** Now and then a club picks up the free agent with the best name. What the numbers say about the others they do not see. */
+function takeFreeAgent(os: OffSeasonState): void {
+  if (STATE.rng() > Math.min(0.5, FREE_SIGNINGS / Math.max(6, os.maxDays * 0.8))) return;
+  const talking = new Set([...activeDeals().map((d) => d.playerId), ...STATE.roster.map((x) => x?.id)]);
+  const best = STATE.worldPlayers
+    .filter((p) => p.tier === 'LFT' && !talking.has(p.id) && !justMoved(p) && (p.age ?? 22) <= 27)
+    .map((p) => ({ p, w: perceivedOvr(p) + STATE.rng() * 3 }))
+    .sort((a, b) => b.w - a.w)
+    .slice(0, 6);
+  for (const { p } of best) {
+    const foreign = (p.nationality ?? 'ID') !== 'ID';
+    const club = S18_CLUBS.filter((c) => {
+      if (c.orgId === STATE.config.franchiseId) return false;
+      const squad = getClubRosterFromWorld(STATE.worldPlayers, c.orgId);
+      if (squad.length >= MAX_SQUAD || (foreign && squad.filter((x) => (x.nationality ?? 'ID') !== 'ID').length >= 2)) return false;
+      const lane = squad.filter((x) => x.role === p.role).map((x) => x.rating).sort((a, b) => b - a);
+      // Better than the starter, or clearly better than the cover
+      return perceivedOvr(p) >= (lane[0] ?? 60) + 1 || (lane.length < 2 && perceivedOvr(p) >= (lane[0] ?? 60) - 5);
+    })
+      .map((c) => ({ c, w: STATE.rng() * clubNeed(c.orgId) }))
+      .sort((a, b) => b.w - a.w)[0]?.c;
+    if (!club) continue;
+    movePlayerToAiClub(p, club.orgId, calcExpectedWageJt(p), 'ROTATION');
+    addTransferNews('OFFICIAL', `${club.name} merekrut ${p.baseName} (${p.role}) tanpa biaya transfer.`, `${club.name} sign ${p.baseName} (${p.role}) on a free transfer.`);
+    return;
+  }
+}
+
 /** One day of the window. */
 export function advanceOffSeasonDay(silent = false): void {
   const os = STATE.offSeason;
@@ -447,6 +480,7 @@ export function advanceOffSeasonDay(silent = false): void {
   STATE.calDay++;
   staffDailyTick(1);
   if (scoutDayAt(os, os.day) > scoutDayAt(os, os.day - 1)) scoutTick(7);
+  tickTrials();
   processPayments();
   tickFutures();
   tickSquadQuestions();
@@ -457,6 +491,7 @@ export function advanceOffSeasonDay(silent = false): void {
     // Free agents of the first day are there for everybody, then the coaches close their gaps
     coverAiGaps();
     runAiMarketDay(os);
+    takeFreeAgent(os);
     maybeReceiveBid();
   }
   if (os.day === os.maxDays && os.maxDays > 1) {

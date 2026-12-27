@@ -1,3 +1,4 @@
+import { playerImpact } from './playerValue';
 import { playerBoard } from './seasonStats';
 import { sendLetter } from './inboxVoice';
 import { addLog } from '../core/activityLog';
@@ -74,7 +75,8 @@ const blankStat = (p: Player): MdlPlayerStat => ({
 /** Average of the five who would play: the best of every lane. */
 function mdlPower(squad: Player[]): number {
   const best = ROLES.map((r) => Math.max(0, ...squad.filter((p) => p.role === r).map((p) => p.rating))).filter(Boolean);
-  return best.reduce((a, b) => a + b, 0) / Math.max(1, best.length);
+  const used = ROLES.map((r) => squad.filter((p) => p.role === r).sort((x, y) => y.rating - x.rating)[0]).filter(Boolean);
+  return best.reduce((a, b) => a + b, 0) / Math.max(1, best.length) + used.reduce((a, p) => a + playerImpact(p), 0) / Math.max(1, used.length);
 }
 
 export function initMdlLeague(seasonNum: number): MdlLeagueState {
@@ -142,6 +144,7 @@ function simMdlSeries(a: MdlTeamStanding, b: MdlTeamStanding, bo: 3 | 5, mdl: Md
   const winner = sa > sb ? a : b;
   const gCount = sa + sb;
 
+  const impact = new Map(STATE.worldPlayers.filter((p) => p.tier === 'MDL').map((p) => [p.id, playerImpact(p)]));
   // Update real MDL player stats for scouting!
   const updateTeamPlayers = (tm: MdlTeamStanding, won: boolean) => {
     const squad = mdl.playerStats.filter((ps) => ps.clubId === tm.id);
@@ -149,7 +152,7 @@ function simMdlSeries(a: MdlTeamStanding, b: MdlTeamStanding, bo: 3 | 5, mdl: Md
     let mvpIdx = -1;
     let bestR = -1;
     squad.forEach((ps, idx) => {
-      const perf = clamp(6.5 + (ps.ovr - 71) * 0.14 + (won ? 0.65 : -0.45) + (rng() - 0.45) * 1.4, 5.0, 9.8);
+      const perf = clamp(6.5 + (ps.ovr - 71) * 0.14 + (impact.get(ps.playerId) ?? 0) * 0.07 + (won ? 0.65 : -0.45) + (rng() - 0.45) * 1.4, 5.0, 9.8);
       const prevTotal = ps.avgRating * ps.games;
       ps.games += gCount;
       if (won) ps.wins += won ? (tm.id === a.id ? sa : sb) : 0;

@@ -33,6 +33,7 @@ import {
 import { applyAttrGrowth } from './ovr';
 import { developSquadSession, postDevelopmentReport } from './development';
 import { scoutTick } from './scouting';
+import { tickTrials } from './trials';
 import { adjustChemistry, tickDailyBurnoutRecovery, trainingChemDelta, tryHeroPoolExpansion } from './lockerRoom';
 import { addVideoWork, oppScoutTick } from './oppScout';
 import { staffNotesTick } from './staffNotes';
@@ -183,6 +184,7 @@ export function overnightRecovery(): void {
   });
   // Scouting knowledge & assignments advance every day (engine/scouting.ts)
   scoutTick(1);
+  tickTrials();
   staffDailyTick(1);
   staffNotesTick();
   oppScoutTick();

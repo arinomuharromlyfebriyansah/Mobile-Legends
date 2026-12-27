@@ -35,6 +35,7 @@ import {
   worthScouting,
   type ScoutWorker
 } from '../engine/scouting';
+import { canTrial, endTrial, inviteTrial, TRIAL_PLACES, trialOf, trialResult } from '../engine/trials';
 import { playerPhoto } from './components/packImage';
 import { roleTag, statBar } from './components/primitives';
 import { scoutKnowledgeCell, scoutOvrCell, scoutPaCell } from './components/scoutDisplay';
@@ -108,6 +109,19 @@ export const starButton = (p: Player, words = true): string => {
   return `<button type="button" class="${words ? 'btn-sm' : 'btn-icon'} sc-star ${on ? 'on' : ''}" data-action="sc-star" data-player-id="${p.id}" aria-pressed="${on}" ${words ? '' : `aria-label="${label}: ${p.baseName}" title="${label}"`}>${icon('star', words ? 13 : 15)}${words ? ` ${on ? L('Diincar', 'Shortlisted') : L('Incar', 'Shortlist')}` : ''}</button>`;
 };
 
+function trialButton(p: Player): string {
+  const t = trialOf(p.id);
+  if (t) return `<button type="button" class="btn-sm" data-action="sc-trial-end" data-player-id="${p.id}">${icon('x', 13)} ${L(`Hentikan uji coba (${t.left} hari lagi)`, `End trial (${t.left} days left)`)}</button>`;
+  if (p.tier !== 'LFT' || trialResult(p.id)) return '';
+  return `<button type="button" class="btn-sm" data-action="sc-trial" data-player-id="${p.id}" ${canTrial(p) ? '' : `disabled title="${L(`Sudah ada ${TRIAL_PLACES} pemain yang sedang uji coba`, `${TRIAL_PLACES} players are on trial already`)}"`}>${icon('activity', 13)} ${L('Uji coba', 'Invite for a trial')}</button>`;
+}
+
+/** Everything that can be done about a player of another club. */
+export function playerActions(p: Player): string {
+  const emergency = !registrationOpen() && squadCount() < 5 && p.tier === 'LFT';
+  return `${trialButton(p)}${scoutingButton(p)}${starButton(p)}${emergency ? `<button type="button" class="btn-sm" data-action="scout-sign" data-player-id="${p.id}">${L('Rekrut', 'Sign')}</button>` : dealButton(p)}`;
+}
+
 function card(p: Player): string {
   const v = scoutView(p);
   const r = scoutReport(p.id);
@@ -118,7 +132,7 @@ function card(p: Player): string {
   const byEst = [...attrs].sort((a, b) => b.x.est - a.x.est);
   const names = (l: typeof attrs): string => l.map((a) => L(a.m.idName, a.m.enName)).join(', ');
   const own = isOwnPlayer(p);
-  const emergency = !registrationOpen() && squadCount() < 5 && p.tier === 'LFT';
+  const tested = trialResult(p.id);
   return `
     <aside class="dh-panel sc-card" aria-label="${L('Laporan pemain', 'Player report')}">
       <header class="sc-who">
@@ -139,9 +153,10 @@ function card(p: Player): string {
           <div><dt>${L('Klausul rilis', 'Release clause')}</dt><dd class="num">${p.contract && p.tier !== 'LFT' ? fmtIDR(p.contract.releaseClauseIDR) : '–'}</dd></div>
         </dl>
         ${r ? `<p class="dh-note">${r.full ? L(`Laporan ${r.by}, ${ago(r.day)}.`, `Report by ${r.by}, ${ago(r.day)}.`) : L(`Catatan sekilas ${r.by}, ${ago(r.day)}. Pantau dia untuk gambaran lengkap.`, `Short note by ${r.by}, ${ago(r.day)}. Watching him properly gives a fuller picture.`)} ${L('Penilaiannya', 'His judgement is')} <span class="${trust(r.skills[0])[1]}">${trust(r.skills[0])[0]}</span>.</p>` : ''}
+        ${tested ? `<p class="dh-note">${L(`Uji coba bersama kita: rating rata-rata ${tested.rating.toFixed(2)} dari ${tested.g} game latihan.`, `Trial with us: average rating ${tested.rating.toFixed(2)} over ${tested.g} practice games.`)}</p>` : ''}
         ${job ? jobBar(job) : ''}
       </div>
-      <footer class="sc-foot">${own ? `<span class="txt-sec">${L('Pemain kita', 'Our player')}</span>` : `${scoutingButton(p)}${starButton(p)}${emergency ? `<button type="button" class="btn-sm" data-action="scout-sign" data-player-id="${p.id}">${L('Rekrut', 'Sign')}</button>` : dealButton(p)}`}</footer>
+      <footer class="sc-foot">${own ? `<span class="txt-sec">${L('Pemain kita', 'Our player')}</span>` : playerActions(p)}</footer>
     </aside>`;
 }
 
@@ -374,6 +389,8 @@ export function initScoutingBindings(): void {
       toggleShortlist(el.dataset.playerId ?? '');
       refreshProfile('[data-action="sc-star"]');
     },
+    'sc-trial': (el) => inviteTrial(el.dataset.playerId ?? ''),
+    'sc-trial-end': (el) => endTrial(el.dataset.playerId ?? ''),
     'sc-auto': () => toggleScoutAuto(),
     'sc-brief': (el) => {
       const k = el.dataset.key as keyof ScoutBrief;

@@ -340,6 +340,7 @@ export function launchSeason(startDay = STATE.config.gameType === 'CAREER_S18' ?
   STATE.training = {};
   STATE.dayLog = {};
   STATE.scout = 0;
+  STATE.trialData = {};
   STATE.oppPrep = {};
   STATE.oppWork = {};
   STATE.oppPriority = null;

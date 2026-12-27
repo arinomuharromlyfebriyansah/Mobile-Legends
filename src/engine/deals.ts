@@ -836,6 +836,9 @@ export function interestedClub(p: Player): string | null {
     if (squad.length >= MAX_SQUAD) return false;
     if (foreign && squad.filter((x) => (x.nationality ?? 'ID') !== 'ID').length >= 3) return false;
     const best = Math.max(60, ...squad.filter((x) => x.role === p.role).map((x) => x.rating));
+    // A club that is building pays for a future, not only for a starter
+    const future = (p.age ?? 22) <= 21 && (p.potential ?? p.rating) >= Math.max(84, best + 1) && p.rating >= best - 12 && squad.filter((x) => (x.age ?? 22) <= 20).length < 4 && aiCanPay(c.orgId, calcMarketValueJt(p) * 0.95);
+    if (future && (clubLastRank(c.orgId) >= 4 || p.transferListed)) return true;
     return p.rating >= best + (p.transferListed ? (askingPriceJt(p) <= calcMarketValueJt(p) * 0.85 ? -3 : -1) : 1) && aiCanPay(c.orgId, calcMarketValueJt(p) * (p.transferListed ? 0.9 : 1.05));
   });
   if (!options.length) return null;

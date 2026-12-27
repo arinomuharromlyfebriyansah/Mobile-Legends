@@ -1676,6 +1676,8 @@ export interface TeamPerfProfile {
   clutch: number;
   /** Average macro of JGL/MID/ROAM (objective control). */
   objMacro: number;
+  /** Average of what the OVR of the five does not say (engine/playerValue.ts). */
+  impact: number;
 }
 
 export interface LivePlayerStat {
@@ -2037,6 +2039,9 @@ export interface GameState {
   scoutAssignments: ScoutAssignment[];
   scoutReports?: Record<string, ScoutReport>;
   shortlist?: ShortlistEntry[];
+  /** Free agents training with us, and what came out of it (engine/trials.ts). */
+  trials?: { id: string; left: number }[];
+  trialData?: Record<string, { rating: number; g: number; day: number }>;
   /** Free scouts watch the shortlist by themselves. */
   scoutAuto?: boolean;
   clubStaff: ClubStaffState | null;

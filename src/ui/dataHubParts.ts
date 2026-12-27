@@ -1,4 +1,4 @@
-import type { Role } from '../types';
+import type { Player, Role } from '../types';
 import { L } from '../core/i18n';
 import { requestRender, STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
@@ -29,13 +29,21 @@ import {
   type PlayerMetric,
   type PlayerRowData
 } from '../engine/leagueData';
+import { assess, bargainFindings, bargains, dataSure, overpriced, sourceText, trialTips, type Bargain } from '../engine/bargains';
+import { fmtJt } from '../engine/financeEngine';
+import { isOwnPlayer, scoutReport, scoutView } from '../engine/scouting';
+import { staffOf } from '../engine/staff';
+import { trialOf, trialResult } from '../engine/trials';
 import { analyzeSeason, buildInsights, FACTOR_KEYS, factorLabel, seasonLog, topFactorsText } from '../engine/matchAnalysis';
 import { clubEmblem } from './components/emblem';
 import { playerPhoto } from './components/packImage';
 import { roleTag, statBar } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
 import { block, empty, hero, heroList, share } from './dataHubKit';
+import { scoutOvrCell, scoutPaCell } from './components/scoutDisplay';
 import { registerActions } from './events';
+import { playerActions } from './scoutingView';
+import { sureText } from './staffNotesView';
 import { icon } from './icons';
 
 /** The Data Hub parts on our team, the players and the league. What they say is worked out in engine/leagueData.ts. */
@@ -46,7 +54,7 @@ type Chart = 'FIGHT' | 'OBJECTIVES' | 'PACE';
 let teamTab: TeamTab = 'SUMMARY';
 let leagueTab: LeagueTab = 'CLUBS';
 let chart: Chart = 'FIGHT';
-let scope: 'OURS' | 'LEAGUE' = 'OURS';
+let scope: 'OURS' | 'LEAGUE' | 'BARGAIN' = 'OURS';
 let lane: Role | 'ALL' = 'ALL';
 let picked = '';
 let clubSort: { key: ClubMetric; up: boolean } = { key: 'win', up: false };
@@ -233,9 +241,100 @@ function playerPanel(p: PlayerRowData): string {
     </div></div>`;
 }
 
+/** Open the players part on one group. */
+export const setPlayerScope = (s: typeof scope): void => {
+  scope = s;
+};
+
+const pickers = (): string => `
+        <div class="dh-pick">
+          <div class="pm-segs" role="group" aria-label="${L('Kelompok pemain', 'Group of players')}">${seg('dh-scope', 'OURS', L('Tim kita', 'Our team'), scope === 'OURS')}${seg('dh-scope', 'LEAGUE', L('Seluruh liga', 'Whole league'), scope === 'LEAGUE')}${seg('dh-scope', 'BARGAIN', 'Undervalued', scope === 'BARGAIN')}</div>
+          <div class="pm-segs" role="group" aria-label="Lane">${(['ALL', ...ROLES] as const).map((r) => seg('dh-lane', r, r === 'ALL' ? L('Semua', 'All') : r, lane === r)).join('')}</div>
+        </div>`;
+
+const priceText = (b: Bargain): string => (b.p.tier === 'LFT' ? L('Gratis', 'Free') : `± ${fmtJt(b.priceJt)}`);
+/** What the reading says in words; the number behind it would look more certain than it is. */
+const impactText = (v: number): [string, string] => (v >= 3.5 ? [L('Jauh di atas OVR-nya', 'Far above his OVR'), 'txt-win'] : v >= 1.2 ? [L('Di atas OVR-nya', 'Above his OVR'), 'txt-win'] : v > -1.2 ? [L('Sesuai OVR-nya', 'As his OVR says'), 'txt-sec'] : v > -3.5 ? [L('Di bawah OVR-nya', 'Below his OVR'), 'txt-loss'] : [L('Jauh di bawah OVR-nya', 'Far below his OVR'), 'txt-loss']);
+
+function bargainPanel(p: Player): string {
+  const b = assess(p);
+  const own = isOwnPlayer(p);
+  const slot = STATE.roster.findIndex((x) => x?.id === p.id);
+  const trial = trialOf(p.id);
+  const f = b ? bargainFindings(b) : [];
+  const row = (label: string, value: string): string => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const who = staffOf('ANALYST')[0];
+  const first: Finding = f[0] ?? { tone: 'info', text: trial ? L(`${p.baseName} sedang uji coba bersama kita, ${trial.left} hari lagi.`, `${p.baseName} is on trial with us, ${trial.left} days left.`) : L(`${p.baseName} tidak punya klub, jadi belum ada data tentang permainannya. Uji coba beberapa hari memberi jawabannya.`, `${p.baseName} has no club, so there are no numbers about him. A few days on trial give the answer.`) };
+  const [say, tone] = impactText(b?.impact ?? 0);
+  const sure = b ? dataSure(b) : 'LOW';
+  return `
+    <header class="dh-head">
+      ${playerPhoto(p.baseName, 44)}
+      <div class="dh-title">
+        <h2><button type="button" class="link-btn" data-action="club-open-player" ${slot >= 0 ? `data-slot="${slot}"` : `data-player-id="${p.id}"`}>${p.baseName}</button></h2>
+        <p>${p.role}, ${(p.orgName ?? '').replace(/ \(S\d+\)$/, '')}, ${L(`${p.age ?? 20} tahun`, `aged ${p.age ?? 20}`)}</p>
+      </div>
+      <dl class="dh-work">
+        ${row('OVR', scoutOvrCell(p))}${row(L('Potensi', 'Potential'), scoutPaCell(p))}${row(L('Harga', 'Price'), `<span class="num">${b ? (own ? `± ${fmtJt(b.priceJt)}` : priceText(b)) : L('Gratis', 'Free')}</span>`)}
+      </dl>
+    </header>
+    ${lead(first)}
+    <div class="dh-body"><div class="dh-two dh-even">
+      ${block(L('Alasannya', 'Why'), f.length > 1 ? finds(f.slice(1)) : `<p class="dh-note">${L('Kemampuan yang terlihat hanya kesan umum. Pemain gratis sering tampak lebih baik atau lebih buruk daripada aslinya.', 'What you see is only the general impression. Free agents often look better or worse than they are.')}</p>`)}
+      ${block(
+        L('Kata data', 'The numbers'),
+        b
+          ? `<dl class="dh-facts">
+          ${row(L('Sumber', 'Source'), sourceText(b.data))}
+          ${row(L('Rating rata-rata', 'Average rating'), `<span class="num">${b.data.rating.toFixed(2)}</span>`)}
+          ${row(L('Pengaruh pada kemenangan', 'Influence on winning'), `<span class="${tone}">${say}</span>`)}
+          ${row(L('Gaji yang wajar', 'Fair wage'), `<span class="num">± ${fmtJt(b.wageJt)}</span>`)}
+          ${row(L('Kontrak', 'Contract'), p.tier === 'LFT' ? L('Tidak ada', 'None') : `<span class="num">${L(`${p.contract?.seasonsLeft ?? 0} musim`, `${p.contract?.seasonsLeft ?? 0} seasons`)}</span>`)}
+          ${row(L('Keyakinan', 'Confidence'), `<span class="${sure === 'HIGH' ? 'txt-win' : sure === 'FAIR' ? 'txt-sec' : 'txt-warn'}">${sureText(sure)}</span>`)}
+        </dl>
+        <p class="dh-note">${who ? L(`Dibaca oleh ${who.name}. Bacaannya bisa meleset${scoutReport(p.id)?.full || own ? '' : ', dan OVR-nya belum dipastikan scout'}.`, `Read by ${who.name}. He can be wrong${scoutReport(p.id)?.full || own ? '' : ', and no scout has confirmed the OVR'}.`) : L('Tanpa analis, bacaan ini sering meleset.', 'Without an analyst this reading is often wrong.')}</p>`
+          : `<p class="dh-note">${L('Belum ada data.', 'No data yet.')}</p>`
+      )}
+    </div></div>
+    ${own ? '' : `<footer class="sc-foot">${playerActions(p)}</footer>`}`;
+}
+
+function bargainPart(): string {
+  const fits = (p: Player): boolean => lane === 'ALL' || p.role === lane;
+  const good = bargains(lane === 'ALL' ? 20 : 60).filter((b) => fits(b.p)).slice(0, 20);
+  const onTrial = STATE.worldPlayers.filter((p) => trialOf(p.id) && fits(p));
+  const tested = STATE.worldPlayers.filter((p) => trialResult(p.id) && p.tier === 'LFT' && fits(p) && !good.some((b) => b.p === p));
+  const tips = trialTips(lane === 'ALL' ? 8 : 30).filter((p) => fits(p) && !trialOf(p.id)).slice(0, 8);
+  const dear = overpriced().filter((b) => fits(b.p));
+  const all = [...good.map((b) => b.p), ...onTrial, ...tested, ...tips, ...dear.map((b) => b.p)];
+  const cur = all.find((p) => p.id === picked) ?? all[0];
+  const item = (p: Player, note: string, value: string): string => `<li><button type="button" class="dh-man" data-action="dh-player" data-id="${p.id}" aria-pressed="${p === cur}">${roleTag(p.role)}<b>${p.baseName}</b><small>${note}</small><span class="num">${value}</span></button></li>`.replace('class="dh-man"', `class="dh-man dh-man-wide ${p === cur ? 'active' : ''}"`);
+  const group = (title: string, items: string[]): string => (items.length ? `<li class="dh-group">${title}</li>${items.join('')}` : '');
+  const ovr = (p: Player): string => { const v = scoutView(p).ovr; return v.exact ? `${v.lo}` : `${v.lo}–${v.hi}`; };
+  return `
+    <div class="dh-cols">
+      <aside class="dh-side" aria-label="${L('Pilih pemain', 'Choose a player')}">
+        ${pickers()}
+        ${
+          all.length
+            ? `<ol class="dh-men">
+          ${group(L('Murah dan bagus menurut data', 'Cheap and good by the numbers'), good.map((b) => item(b.p, ovr(b.p), priceText(b))))}
+          ${group(L('Sedang uji coba', 'On trial'), onTrial.map((p) => item(p, ovr(p), L(`${trialOf(p.id)!.left} hari`, `${trialOf(p.id)!.left} days`))))}
+          ${group(L('Selesai uji coba', 'Trial finished'), tested.map((p) => item(p, ovr(p), trialResult(p.id)!.rating.toFixed(2))))}
+          ${group(L('Gratis, perlu uji coba', 'Free, needs a trial'), tips.map((p) => item(p, ovr(p), L('Gratis', 'Free'))))}
+          ${group(L('Pemain kita yang kemahalan', 'Our overpriced players'), dear.map((b) => item(b.p, `${b.p.rating}`, `± ${fmtJt(b.priceJt)}`)))}</ol>`
+            : `<p class="dh-note">${L('Belum ada nama untuk lane ini.', 'No names for this lane yet.')}</p>`
+        }
+      </aside>
+      <div class="dh-panel">${cur ? bargainPanel(cur) : empty(L('Belum ada nama', 'No names yet'), L('Data bertambah setiap pekan liga.', 'The data grows with every week of the league.'))}</div>
+    </div>`;
+}
+
 export function renderPlayersPart(): string {
+  if (scope === 'BARGAIN') return bargainPart();
   const all = playerRows(false);
-  if (!all.length) return noGames();
+  if (!all.length)
+    return `<div class="dh-cols"><aside class="dh-side">${pickers()}</aside>${noGames()}</div>`;
   const regular = new Set(playerRows().map((x) => x.id));
   const list = all
     .filter((p) => (scope === 'OURS' ? p.teamId === 'USER' : regular.has(p.id)) && (lane === 'ALL' || p.role === lane))
@@ -244,10 +343,7 @@ export function renderPlayersPart(): string {
   return `
     <div class="dh-cols">
       <aside class="dh-side" aria-label="${L('Pilih pemain', 'Choose a player')}">
-        <div class="dh-pick">
-          <div class="pm-segs" role="group" aria-label="${L('Klub', 'Club')}">${seg('dh-scope', 'OURS', L('Tim kita', 'Our team'), scope === 'OURS')}${seg('dh-scope', 'LEAGUE', L('Seluruh liga', 'Whole league'), scope === 'LEAGUE')}</div>
-          <div class="pm-segs" role="group" aria-label="Lane">${(['ALL', ...ROLES] as const).map((r) => seg('dh-lane', r, r === 'ALL' ? L('Semua', 'All') : r, lane === r)).join('')}</div>
-        </div>
+        ${pickers()}
         ${
           list.length
             ? `<ol class="dh-men">${list

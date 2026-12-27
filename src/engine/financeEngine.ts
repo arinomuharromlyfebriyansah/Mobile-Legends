@@ -8,6 +8,7 @@ import { getS18ClubProfile } from '../data/clubs';
 import { pushInboxMessage } from './lockerRoom';
 import { futureLevel, onRenewed, promisedWageJt, promiseOf, wantsOut } from './playerFuture';
 import { today } from './payments';
+import { perceivedOvr } from './playerValue';
 import { addMorale } from './team';
 import { seasonStaffAndFacilityCostJt } from './staff';
 
@@ -69,8 +70,9 @@ export function calcExpectedWageJt(p: Player): number {
 
 export function calcMarketValueJt(p: Player): number {
   if (p.tier === 'LFT') return 0;
-  const ovr = p.rating;
-  const pa = p.potential ?? ovr;
+  // The market pays for the name (engine/playerValue.ts)
+  const ovr = perceivedOvr(p);
+  const pa = Math.max(ovr, p.potential ?? ovr);
   const age = p.age ?? 20;
   let val = 180;
   if (ovr >= 90) val = 2350 + (ovr - 90) * 340;

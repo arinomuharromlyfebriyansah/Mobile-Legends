@@ -333,3 +333,14 @@ src/
 - The coach can change a role at any time ("Ubah peran" on the profile and in Tactics). A smaller role disappoints once (`demotionCost`), settles an open complaint and is quiet afterwards; a bigger one gives nothing for free.
 - Good players still ask more to sign as a reserve (`roleScore`, `renewalMood`): the price is paid at the table, not in the season.
 - Check: `npx tsx scripts/squad-role-check.mts`.
+
+## 40. Moneyball (added Dec 2026, owner request)
+
+- The owner's definition: reading data well plus cheap and free players. Free agents stay plentiful, but good and poor ones look alike until somebody looks.
+- **Impact** (`engine/playerValue.ts`, `impactOf`): what clutch, consistency and macro add beyond the OVR, about -8 to +8 and zero on average. It counts in every game of every club (`attributeEdge`, MDL power) and shows in game ratings. A point is worth a point of OVR. Never print the number; the UI says "di atas OVR-nya".
+- **Hype**: name, club and MVP awards. `calcMarketValueJt` uses `perceivedOvr` (rating + hype), and so do rivals when they pick free agents. The name's bias is the same as the bias in what everybody sees of a player, so scouting corrects both.
+- **Bargains** (`engine/bargains.ts`): needs data (this season, MDL, a trial, or last season), read by the analyst with an error by "Mengolah data" and the number of games. Lists cheap players who would help, free agents worth a trial, and our own overpriced players. Shown in Data Hub, Pemain, "Undervalued".
+- **Trials** (`engine/trials.ts`): free agents only, 4 days (the first window has five), 3 places, a letter at the end; a rival may sign him meanwhile.
+- AI clubs buy prospects for their potential (`interestedClub`) and take a few of the best known free agents per window (`takeFreeAgent`).
+- Balance with GEEK's 1.2 M: untouched squad about 8th, best looking free agents about 6th, data with good staff about 5th and sometimes top four.
+- Check: `npx tsx scripts/moneyball-check.mts`.

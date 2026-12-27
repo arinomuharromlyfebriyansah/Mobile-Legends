@@ -6610,3 +6610,8 @@ button.cc-row:focus-visible { outline: 2px solid var(--accent-club); outline-off
 .role-opt b { font-size: var(--fs-body); }
 .role-opt em { font-size: var(--fs-micro); font-style: normal; font-weight: 500; }
 .role-opt small { margin-top: 2px; font-size: var(--fs-small); line-height: 1.45; color: var(--text-secondary); }
+
+/* Undervalued players (ui/dataHubParts.ts) */
+.dh-group { padding: 10px 14px 6px; font-size: var(--fs-micro); font-weight: 600; color: var(--text-secondary); border-bottom: 1px solid var(--border-subtle); }
+.dh-man-wide { grid-template-columns: 50px minmax(0, 1fr) auto minmax(62px, auto); }
+.dh-side > .dh-pick { flex: none; }

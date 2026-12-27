@@ -491,6 +491,21 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { when: '!found', title: 'Belum ada nama untuk {cari}', body: 'Aku sudah berkeliling, tetapi belum menemukan pemain yang cocok dengan permintaanmu. Mungkin kriterianya perlu dilonggarkan.' }
     ]
   },
+  trial_report: {
+    sender: 'assistant',
+    lines: [
+      { when: 'good', title: '{pemain} meyakinkan di latihan', body: '{pemain} menyatu dengan cepat dan beberapa kali membuat pemain lain menoleh. Angkanya bagus, dan kesan kami sama. Kalau kamu tertarik, jangan terlalu lama.' },
+      { when: 'good', title: 'Hasil uji coba {pemain}', body: 'Aku tidak berharap banyak ketika {pemain} datang. Sekarang aku berharap dia tinggal. Datanya sudah masuk ke Data Hub.' },
+      { when: 'bad', title: '{pemain} belum cukup', body: '{pemain} berlatih dengan sopan dan tekun, tetapi permainannya tidak menolong siapa pun. Nama besarnya mungkin dari masa yang sudah lewat.' },
+      { when: 'bad', title: 'Uji coba {pemain} selesai', body: 'Beberapa kali {pemain} terlihat menjanjikan, lalu hilang di game berikutnya. Aku tidak akan menyarankannya, kecuali kita benar-benar butuh orang.' },
+      { title: 'Uji coba {pemain} selesai', body: '{pemain} menjalani semua sesi tanpa masalah. Tidak menonjol, tidak juga mengecewakan. Angkanya ada di Data Hub kalau kamu ingin membandingkannya.' },
+      { title: 'Catatan tentang {pemain}', body: 'Sekarang kita punya data tentang {pemain}. Dia pemain yang bisa mengisi tempat, dan harganya tidak ada. Keputusannya kuserahkan kepadamu.' }
+    ]
+  },
+  trial_lost: {
+    sender: 'assistant',
+    lines: [{ title: '{pemain} tidak datang lagi', body: 'Uji coba {pemain} berhenti di tengah jalan. {klub} lebih cepat menyodorkan kontrak.' }]
+  },
   shortlist_news: {
     sender: 'scout',
     lines: [
