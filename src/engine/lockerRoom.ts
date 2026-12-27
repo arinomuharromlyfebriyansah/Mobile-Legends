@@ -114,13 +114,25 @@ export function adjustChemistry(delta: number): void {
  * Rule 03 Sec 3: Burnout / Wrist Strain check when entering/finishing match at a stamina his body cannot take (engine/fitness.ts).
  */
 export function checkBurnoutAfterMatch(starters: (Player | null)[]): void {
+  checkBurnout(starters, 1);
+}
+
+/** A training day strains a body far less than a series, but an exhausted squad cannot train on for ever. */
+const TRAINING_STRAIN = 0.08;
+
+export function checkBurnoutAfterTraining(squad: (Player | null)[]): void {
+  checkBurnout(squad, TRAINING_STRAIN);
+}
+
+function checkBurnout(starters: (Player | null)[], strain: number): void {
+  const training = strain < 1;
   starters.forEach((p) => {
     if (!p || (p.burnoutDays ?? 0) > 0) return;
     const stam = p.stamina ?? 92;
     const fatigue = 100 - stam;
     const chance = burnoutChance(p, stam);
     if (chance > 0) {
-      const risk = chance * staffBurnoutRiskMult();
+      const risk = chance * strain * staffBurnoutRiskMult();
       const { days } = DURABILITY[durabilityLevel(p)];
       if (STATE.rng() < risk) {
         p.burnoutDays = days;
@@ -137,12 +149,13 @@ export function checkBurnoutAfterMatch(starters: (Player | null)[]): void {
           facts: {
             othersTired: starters.filter((x) => x && x !== p && (x.stamina ?? 92) < 40).length,
             mainstay: p.rating >= 84,
-            fragile: durabilityLevel(p) === 'FRAGILE'
+            fragile: durabilityLevel(p) === 'FRAGILE',
+            training
           },
           slots: { pemain: p.baseName },
           chips: [`${p.role}`, `Stamina ${stam}%`, `Performa turun ${days} hari`, 'Bantu dengan Rest & Recovery'],
           titleEn: `Medical: ${p.baseName} Suffered Burnout / Wrist Strain`,
-          bodyEn: `${p.baseName} (${p.role}) played under extreme fatigue (Stamina ${stam}% / Fatigue ${fatigue}%). Performance drops for the next ${days} days. Schedule Rest & Recovery or rotate in a bench player!`
+          bodyEn: `${p.baseName} (${p.role}) ${training ? 'trained' : 'played'} under extreme fatigue (Stamina ${stam}% / Fatigue ${fatigue}%). Performance drops for the next ${days} days. Schedule Rest & Recovery or rotate in a bench player!`
         });
       }
     }

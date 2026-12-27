@@ -34,7 +34,7 @@ import { applyAttrGrowth } from './ovr';
 import { developSquadSession, postDevelopmentReport } from './development';
 import { scoutTick } from './scouting';
 import { tickTrials } from './trials';
-import { adjustChemistry, tickDailyBurnoutRecovery, trainingChemDelta, tryHeroPoolExpansion } from './lockerRoom';
+import { adjustChemistry, checkBurnoutAfterTraining, tickDailyBurnoutRecovery, trainingChemDelta, tryHeroPoolExpansion } from './lockerRoom';
 import { addVideoWork, oppScoutTick } from './oppScout';
 import { staffNotesTick } from './staffNotes';
 import { staffDailyTick, staffMoraleBaseShift, staffRecoveryBonus } from './staff';
@@ -131,6 +131,18 @@ export function applyTrainTemplate(tplId: TrainTemplateId, weekOnly = false): vo
   requestRender();
 }
 
+/** Stamina one session costs (or gives) this player: the first substitute trains a little less, extra work costs more. */
+export function sessionStamina(p: Player, idx: number, sessId: TrainSessionId): number {
+  let d = TRAIN_SESSIONS[sessId].stam;
+  if (idx === 5 && d < 0) d = Math.round(d * 0.75);
+  if (p.indivFocus === 'MECH') d -= 2;
+  else if (p.indivFocus === 'RECOVERY') d += 5;
+  return d;
+}
+
+/** Stamina that comes back in one night, with the physio and the recovery room. */
+export const nightRecovery = (idx: number): number => (idx >= 5 ? 8 : 5) + staffRecoveryBonus();
+
 export function applyTrainingSlot(sessId: TrainSessionId, isSubOnly = false): void {
   const s = TRAIN_SESSIONS[sessId];
   if (!s) return;
@@ -140,13 +152,11 @@ export function applyTrainingSlot(sessId: TrainSessionId, isSubOnly = false): vo
     initPlayerDyn(p);
     const isSub = idx === 5;
     if (isSubOnly && !isSub) return;
-    let dStam = s.stam;
+    const dStam = sessionStamina(p, idx, sessId);
     const dSharp = s.sharp;
     let dMor = s.mor;
     let dOvr = s.ovr;
-    if (isSub && dStam < 0) dStam = Math.round(dStam * 0.75);
-    if (p.indivFocus === 'MECH') { dOvr += 0.06; dStam -= 2; }
-    else if (p.indivFocus === 'RECOVERY') { dStam += 5; }
+    if (p.indivFocus === 'MECH') dOvr += 0.06;
     else if (p.indivFocus === 'MENTAL') { dMor += 3; }
     else if (p.indivFocus === 'OBJ' && sessId === 'OBJECTIVE') { dOvr += 0.05; }
     p.stamina = clamp(Math.round((p.stamina ?? 92) + dStam), 20, 100);
@@ -176,7 +186,7 @@ export function overnightRecovery(): void {
     if (!p) return;
     initPlayerDyn(p);
     // Physio & recovery center add to the nightly recovery (staff.ts)
-    p.stamina = clamp(Math.round((p.stamina ?? 92) + (idx >= 5 ? 8 : 5) + staffRecoveryBonus()), 20, 100);
+    p.stamina = clamp(Math.round((p.stamina ?? 92) + nightRecovery(idx)), 20, 100);
     p.fatigue = 100 - p.stamina;
     // Morale & sharpness drift back toward baseline every day (see team.ts); psychologist shifts it
     p.morale = driftMorale(p.morale ?? 74, staffMoraleBaseShift(p.morale ?? 74) + unrestMoraleShift(p));
@@ -207,6 +217,7 @@ export function executeDayTraining(d: number, morningOnly = false): [TrainSessio
   applyTrainingSlot(am);
   if (!morningOnly) {
     applyTrainingSlot(pm);
+    if (TRAIN_SESSIONS[am].stam + TRAIN_SESSIONS[pm].stam < 0) checkBurnoutAfterTraining(STATE.roster);
     overnightRecovery();
     STATE.dayLog[d] = { kind: 'train', txt: '', sess: [am, pm], note: trainingNote(d, am, pm) };
   }

@@ -23,7 +23,9 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
   burnout: {
     sender: 'physio',
     lines: [
-      { title: '{pemain} perlu berhenti sejenak', body: '{pemain} menyelesaikan laga tadi dengan sisa tenaga terakhirnya. Pergelangan tangannya kaku dan reaksinya akan terlambat selama beberapa hari. Dua hari tanpa scrim sudah banyak membantu.' },
+      { when: '!training', title: '{pemain} perlu berhenti sejenak', body: '{pemain} menyelesaikan laga tadi dengan sisa tenaga terakhirnya. Pergelangan tangannya kaku dan reaksinya akan terlambat selama beberapa hari. Dua hari tanpa scrim sudah banyak membantu.' },
+      { when: 'training', title: '{pemain} tumbang saat latihan', body: '{pemain} menghentikan sesi terakhir karena pergelangan tangannya kaku. Tenaganya sudah habis sebelum latihan dimulai. Kurangi sesi berat beberapa hari ke depan, supaya yang lain tidak menyusul.' },
+      { when: 'training', title: 'Beban latihan terlalu berat untuk {pemain}', body: 'Aku meminta {pemain} berhenti berlatih sore ini. Ini bukan karena laga, melainkan karena beban latihan yang menumpuk. Satu hari istirahat penuh lebih berguna baginya daripada satu sesi tambahan.' },
       { title: 'Hasil pemeriksaan {pemain}', body: 'Pemeriksaan {pemain} sudah selesai. Tidak ada cedera berat, tetapi tubuhnya meminta jeda. Bila tetap dimainkan, aku tidak bisa menjanjikan kondisi yang sama pada akhir pekan.' },
       { title: 'Tangan {pemain} kelelahan', body: '{pemain} mengaku baik-baik saja. Tangannya mengatakan hal lain. Kurangi jam latihannya pekan ini, lalu kita lihat lagi.' },
       { when: 'again>=1', title: '{pemain} kelelahan lagi', body: 'Ini kali kedua dalam waktu dekat untuk {pemain}. Pekan lalu masih bisa dianggap kebetulan. Sekarang tidurnya ikut terganggu. Aku membutuhkan keputusan Coach hari ini.' },

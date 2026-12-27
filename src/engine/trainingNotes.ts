@@ -61,22 +61,17 @@ export function trainingNote(day: number, am: TrainSessionId, pm: TrainSessionId
   return line ? fillSlots(line.item, slots) : '';
 }
 
-function level(n: number, strong: number, medium: number): string {
-  const size = Math.abs(n) >= strong ? 3 : Math.abs(n) >= medium ? 2 : 1;
-  return (n > 0 ? '+' : '−').repeat(size);
-}
-
-/** What a session changes, strongest effects as three signs. Derived from the session data. */
-export function trainingEffects(id: TrainSessionId): string[] {
+/** What a session changes: one to three steps up or down. Derived from the session data. */
+export function trainingEffects(id: TrainSessionId): { name: string; steps: number }[] {
   const s = TRAIN_SESSIONS[id];
-  const out: string[] = [];
+  const out: { name: string; steps: number }[] = [];
   const add = (name: string, n: number, strong: number, medium: number): void => {
-    if (n) out.push(`${name} ${level(n, strong, medium)}`);
+    if (n) out.push({ name, steps: Math.sign(n) * (Math.abs(n) >= strong ? 3 : Math.abs(n) >= medium ? 2 : 1) });
   };
   add(L('Ketajaman', 'Sharpness'), s.sharp, 9, 4);
   add(L('Perkembangan', 'Development'), s.ovr >= 0.03 ? s.ovr : 0, 0.1, 0.04);
   const fam = Object.values(s.fam);
-  if (fam.length === 4) add(L('Pemahaman taktik', 'Tactical familiarity'), fam[0], 7, 4);
+  if (fam.length === 4) add(L('Semua fase', 'All phases'), fam[0], 7, 4);
   else {
     add(L('Fase awal', 'Early game'), s.fam.early ?? 0, 7, 4);
     add(L('Fase tengah', 'Mid game'), s.fam.mid ?? 0, 7, 4);

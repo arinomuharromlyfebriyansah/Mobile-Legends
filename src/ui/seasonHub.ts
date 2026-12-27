@@ -60,7 +60,6 @@ import {
   DAY_SHORT_ID,
   GAMEPLAN_OPTS,
   optLabel,
-  TRAIN_LIST,
   TRAIN_SESSIONS,
   TRAIN_TEMPLATES
 } from '../data/tactics';
@@ -73,10 +72,8 @@ import {
   getRoundForDay,
   getUserMatchOnDay,
   getWeekOfDay,
-  playedToday,
-  setDayTraining
+  playedToday
 } from '../engine/calendar';
-import { trainingEffects } from '../engine/trainingNotes';
 import { navigateToHubTab, openClubInfo } from '../engine/clubInfoEngine';
 import {
   calcCurrentMonthlyWageBillJt, payroll,
@@ -128,6 +125,8 @@ import { laneLeads } from '../engine/oppInsights';
 import { powerRead } from '../engine/oppScout';
 import { reportLine } from './staffNotesView';
 import { icon, stripEmoji } from './icons';
+import { forecast } from '../engine/trainingLoad';
+import { dayLoadPanel, initTrainingPicker, trainingSlot } from './trainingPicker';
 import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal, refreshProfile } from './modals';
 import { renderFMShell } from './sidebar';
 
@@ -173,6 +172,7 @@ export function initOverviewBindings(): void {
   if (typeof window !== 'undefined') {
   }
 
+  initTrainingPicker();
   registerActions({
     'dash-prematch': () => {
       if (!heldToday()) openTodayMatch();
@@ -354,14 +354,6 @@ export function initOverviewBindings(): void {
     document.addEventListener('change', (ev) => {
       const el = ev.target as HTMLSelectElement | null;
       if (!el) return;
-      if (el.dataset?.calDay !== undefined && el.dataset?.calSlot !== undefined) {
-        const d = Number(el.dataset.calDay);
-        const slot = Number(el.dataset.calSlot) as 0 | 1;
-        if (!Number.isNaN(d) && (slot === 0 || slot === 1)) {
-          setDayTraining(d, slot, el.value as TrainSessionId);
-        }
-        return;
-      }
       if (!el.dataset?.scoutFilter) return;
       setScoutFilter(el.dataset.scoutFilter, el.value);
     });
@@ -489,6 +481,8 @@ export function renderCalendarTab(): string {
   };
   const wTitle = `${formatDate(n, startDay)} – ${formatDate(n, startDay + 6)} ${dateParts(n, startDay + 6).year}, ${phaseNames[phase]}`;
 
+  const loads = betweenSeasons() || seasonOver() ? new Map() : forecast(startDay + 6);
+
   const calendarTile = renderTile({
     title: L('Kalender Latihan Mingguan', 'Weekly Training Calendar'),
     iconName: 'calendar',
@@ -583,47 +577,25 @@ export function renderCalendarTab(): string {
                       ? `<div class="sess-chip cal-match-chip">MATCHDAY</div>`
                       : `
                 <div class="cal-slot-field">
-                  <label class="cal-slot-lbl" for="calAm_${d}">AM</label>
-                  <select id="calAm_${d}" name="cal_am_${d}" data-cal-day="${d}" data-cal-slot="0" aria-label="${dName} AM">
-                    ${TRAIN_LIST.map((s) => `<option value="${s.id}" ${am === s.id ? 'selected' : ''}>${stripEmoji(L(s.idName, s.enName))}</option>`).join('')}
-                  </select>
+                  <span class="cal-slot-lbl">AM</span>
+                  ${trainingSlot(d, 0, am)}
                 </div>
                 ${
                   um
                     ? '<div class="sess-chip cal-match-chip">PM: MATCHDAY</div>'
                     : `
                   <div class="cal-slot-field">
-                    <label class="cal-slot-lbl" for="calPm_${d}">PM</label>
-                    <select id="calPm_${d}" name="cal_pm_${d}" data-cal-day="${d}" data-cal-slot="1" aria-label="${dName} PM">
-                      ${TRAIN_LIST.map((s) => `<option value="${s.id}" ${pm === s.id ? 'selected' : ''}>${stripEmoji(L(s.idName, s.enName))}</option>`).join('')}
-                    </select>
+                    <span class="cal-slot-lbl">PM</span>
+                  ${trainingSlot(d, 1, pm)}
                   </div>
                 `
                 }
               `
               }
+              ${isPast || off ? '' : dayLoadPanel(loads.get(d))}
             </div>
           `;
         }).join('')}
-      </div>
-    `
-  });
-
-  const guideTile = renderTile({
-    title: L('Isi setiap sesi latihan', 'What each session does'),
-    iconName: 'fileText',
-    size: 'full',
-    body: `
-      <div class="train-guide-grid">
-        ${TRAIN_LIST.map(
-          (s) => `
-          <div class="train-guide-item">
-            <div class="train-guide-name">${stripEmoji(L(s.idName, s.enName))}</div>
-            ${getLang() === 'id' ? `<div class="train-guide-desc">${s.idDesc}</div>` : ''}
-            <div class="train-guide-fx num">${trainingEffects(s.id).map((e) => `<span class="tag">${e}</span>`).join('')}</div>
-          </div>
-        `
-        ).join('')}
       </div>
     `
   });
@@ -656,7 +628,6 @@ export function renderCalendarTab(): string {
       ${renderSeasonTimeline()}
       ${calendarTile}
       ${diaryTile}
-      ${guideTile}
     </div>
   `;
 }

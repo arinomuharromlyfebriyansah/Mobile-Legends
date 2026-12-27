@@ -363,3 +363,10 @@ src/
 - `GameResultRecord` keeps `goldU`, `goldO`, `goldFlow` and `goldMarks` of live games. Old saves and quick games have none: the chart is left out.
 - **Break**: report (summary, reasons, notes), players with hero against their opponent, talk. **Result**: a card per game picks the report on the right, which also has the players.
 - SVG stretches with the tile; letters stand outside the stretched part. No inline styles.
+
+## 43. Training Window and Load (added Dec 2026, owner request)
+
+- A slot in the calendar is a button (`ui/trainingPicker.ts`) that opens every session with its effects. There is no list of sessions below the calendar any more. Colours say what a session is for: orange players, blue plan, violet opponent, green recovery; the name and icon say it too.
+- `engine/trainingLoad.ts` forecasts each day from today: load, stamina of the first five in the evening, and whose body reaches its limit (`DURABILITY`). It uses `sessionStamina` and `nightRecovery` from `calendar.ts`, the same functions the day itself uses. Change stamina rules there only, never in the forecast.
+- Training itself can now cause burnout (`checkBurnoutAfterTraining`, `TRAINING_STRAIN` 0.08 of the match risk) for anybody of the squad at his limit. Balanced programmes never get there; "Scrim padat" costs about ten burnouts a season, nearly all of them in matches.
+- Check: `npx tsx scripts/training-load-check.mts`.
