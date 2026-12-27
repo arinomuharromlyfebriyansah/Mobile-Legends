@@ -21,7 +21,7 @@ import type {
 import { exPlayerEdge } from './exPlayers';
 import { I18N, L, t } from '../core/i18n';
 import { clamp } from '../core/rng';
-import { requestRender, setLiveTimer, STATE, stopLiveTimer } from '../core/state';
+import { requestRender, resetLiveBeat, scheduleLiveBeat, STATE, stopLiveTimer } from '../core/state';
 import { fillEmptyLanes, tidyLineup } from './lineup';
 import {
   getHeroById,
@@ -408,6 +408,23 @@ function syncTurretStates(live: LiveGameState): void {
   }
 }
 
+/** Whether the next 15 seconds bring a fight, and where: in the lane one of the two sides plays for, later around the middle. */
+function drawBrawl(m: ActiveMatchState, live: LiveGameState, phase: GamePhase): LiveGameState['brawl'] {
+  const rng = STATE.rng;
+  if (rng() >= (phase === 'early' ? 0.2 : phase === 'mid' ? 0.24 : 0.3)) return null;
+  const ours = rng() < 0.5;
+  const role = ours ? STATE.focusRole : m.enemyPlan.focusRole;
+  const lead = clamp((live.goldU - live.goldO) / 14000, -0.14, 0.14);
+  const at = live.pitState ? (live.pitState.type === 'LORD' ? [0.66, 0.64] : [0.34, 0.36]) : phase === 'late' ? [0.5 + lead, 0.5 - lead] : (ours ? LANE_BASE_POS_U : LANE_BASE_POS_O)[role];
+  // With seven turrets gone the fights are about the base
+  const siege = Math.max(live.turretsU, live.turretsO) >= 7 && !live.pitState ? (live.turretsU > live.turretsO ? [0.77, 0.23] : [0.23, 0.77]) : at;
+  const near = (v: number): number => +clamp(v + (rng() - 0.5) * 0.12, 0.15, 0.85).toFixed(3);
+  return { x: near(siege[0]), y: near(siege[1]), role };
+}
+
+/** Who walks to the coming fight: the lane it is in with jungler and roamer, then the mid laner too, in the end everybody. */
+const joinsBrawl = (role: Role, lane: Role, phase: GamePhase): boolean => phase === 'late' || role === lane || role === 'JGL' || role === 'ROAM' || (role === 'MID' && phase === 'mid');
+
 function updateMinimapPositions(m: ActiveMatchState, live: LiveGameState, phase: GamePhase): void {
   const rng = STATE.rng;
   const pitTarget: [number, number] | null = live.pitState
@@ -431,6 +448,9 @@ function updateMinimapPositions(m: ActiveMatchState, live: LiveGameState, phase:
     } else if (pitTarget && (role !== 'GOLD' || phase !== 'early' || live.pitState?.type === 'LORD')) {
       tx = pitTarget[0] - 0.05 + (rng() - 0.5) * 0.09;
       ty = pitTarget[1] + 0.05 + (rng() - 0.5) * 0.09;
+    } else if (live.brawl && joinsBrawl(role, live.brawl.role, phase)) {
+      tx = live.brawl.x - 0.05 + (rng() - 0.5) * 0.08;
+      ty = live.brawl.y + 0.05 + (rng() - 0.5) * 0.08;
     } else if (phase === 'mid') {
       if (role === 'MID' || role === 'ROAM' || role === 'JGL') {
         const focusAnchor = LANE_BASE_POS_U[STATE.focusRole];
@@ -468,6 +488,9 @@ function updateMinimapPositions(m: ActiveMatchState, live: LiveGameState, phase:
     } else if (pitTarget && (role !== 'GOLD' || phase !== 'early' || live.pitState?.type === 'LORD')) {
       tx = pitTarget[0] + 0.05 + (rng() - 0.5) * 0.09;
       ty = pitTarget[1] - 0.05 + (rng() - 0.5) * 0.09;
+    } else if (live.brawl && joinsBrawl(role, live.brawl.role, phase)) {
+      tx = live.brawl.x + 0.05 + (rng() - 0.5) * 0.08;
+      ty = live.brawl.y - 0.05 + (rng() - 0.5) * 0.08;
     } else if (phase === 'mid') {
       if (role === 'MID' || role === 'ROAM' || role === 'JGL') {
         const focusAnchor = LANE_BASE_POS_O[m.enemyPlan.focusRole];
@@ -662,15 +685,27 @@ export function beginLiveGame(): void {
     facts: { underdog: power < m.opp.power - 1.5, favorite: power > m.opp.power + 2 },
     chips: [`Game ${m.gameNum}`, mapMechanic.nameId, stripIcon(optLabel('early', STATE.plan.early))]
   });
+  resetLiveBeat();
   requestRender();
   startLiveTimer();
 }
 
+/** Milliseconds for 15 seconds of the game: at 1x a game of a quarter of an hour takes about three minutes. */
+const BEAT_MS: Record<1 | 2 | 4 | 8, number> = { 1: 3000, 2: 1500, 4: 750, 8: 375 };
+/** How long a fallen base stays on screen, at every speed. */
+const ENDING_MS = 2200;
+
 export function startLiveTimer(): void {
   stopLiveTimer();
   if (!STATE.match || STATE.match.phase !== 'LIVE' || STATE.livePaused) return;
-  const ms = STATE.liveSpeed === 4 ? 120 : STATE.liveSpeed === 2 ? 260 : 520;
-  setLiveTimer(setInterval(() => tickLiveGame(), ms));
+  const live = STATE.match.live;
+  const over = Boolean(live && (live.baseHpU <= 0 || live.baseHpO <= 0));
+  scheduleLiveBeat(over ? ENDING_MS : (BEAT_MS[STATE.liveSpeed] ?? BEAT_MS[2]), () => {
+    stopLiveTimer();
+    resetLiveBeat();
+    tickLiveGame(true);
+    startLiveTimer();
+  });
 }
 
 export function toggleLivePause(): void {
@@ -682,7 +717,7 @@ export function toggleLivePause(): void {
   requestRender();
 }
 
-export function setLiveSpeed(spd: 1 | 2 | 4): void {
+export function setLiveSpeed(spd: 1 | 2 | 4 | 8): void {
   STATE.liveSpeed = spd;
   if (!STATE.livePaused) startLiveTimer();
   requestRender();
@@ -1158,13 +1193,18 @@ function resolvePitTick(m: ActiveMatchState, info: LiveEdgeInfo): void {
   live.pitState = null;
 }
 
-export function tickLiveGame(): void {
+/** One step of 15 seconds. With `watched` the fall of a base stays on screen for one more step. */
+export function tickLiveGame(watched = false): void {
   const m = STATE.match;
   if (!m || m.phase !== 'LIVE' || !m.live || m.live.done) {
     stopLiveTimer();
     return;
   }
   const live = m.live;
+  if (live.baseHpO <= 0 || live.baseHpU <= 0) {
+    finishLiveGame(live.baseHpO <= 0 ? 'U' : 'O');
+    return;
+  }
   const rng = STATE.rng;
   live.sec += 15;
   if (live.shoutCd > 0) live.shoutCd = Math.max(0, live.shoutCd - 15);
@@ -1288,8 +1328,9 @@ export function tickLiveGame(): void {
   }
   // Priority 3: Skirmishes, Ganks, Picks, Split Push & Late Base Fights
   else {
-    const actionChance = phase === 'early' ? 0.20 : phase === 'mid' ? 0.24 : 0.30;
-    if (rng() < actionChance) {
+    // Drawn one step ahead, so that the players are there when it starts
+    const spot = live.brawl !== undefined ? live.brawl : drawBrawl(m, live, phase);
+    if (spot) {
       // Individual moments (outplay / misplay by a named player) swing single fights — liveMoments.ts
       const moment = rollFightMoment(m, rng);
       const winProb = 1 / (1 + Math.exp(-(info.edge + (moment?.shift ?? 0)) / LIVE_CAL.fightTemp));
@@ -1329,10 +1370,9 @@ export function tickLiveGame(): void {
           live.markers.push({ sec: live.sec, icon: '🏰', team: 'U' });
           turretFell = true;
         }
-        const fPos = LANE_BASE_POS_U[STATE.focusRole];
         live.lastFlash = {
-          x: clamp(fPos[0] + (rng() - 0.5) * 0.12, 0.15, 0.85),
-          y: clamp(fPos[1] + (rng() - 0.5) * 0.12, 0.15, 0.85),
+          x: spot.x,
+          y: spot.y,
           color: '#00e5ff',
           label: k >= 3 ? `💥 ${k}K` : '⚔️',
           sec: live.sec
@@ -1372,10 +1412,9 @@ export function tickLiveGame(): void {
           live.markers.push({ sec: live.sec, icon: '🏰', team: 'O' });
           turretFell = true;
         }
-        const ePos = LANE_BASE_POS_O[m.enemyPlan.focusRole];
         live.lastFlash = {
-          x: clamp(ePos[0] + (rng() - 0.5) * 0.12, 0.15, 0.85),
-          y: clamp(ePos[1] + (rng() - 0.5) * 0.12, 0.15, 0.85),
+          x: spot.x,
+          y: spot.y,
           color: '#f43f5e',
           label: k >= 3 ? `💥 ${k}K` : '⚠️',
           sec: live.sec
@@ -1406,10 +1445,11 @@ export function tickLiveGame(): void {
 
   // Update 2D minimap positions, turret states & gold graph history
   syncTurretStates(live);
+  live.brawl = drawBrawl(m, live, getCurrentPhase(live.sec + 15));
   updateMinimapPositions(m, live, phase);
   live.goldHistory.push({ sec: live.sec, diff: live.goldU - live.goldO });
 
-  if (live.baseHpO <= 0 || live.baseHpU <= 0) {
+  if (!watched && (live.baseHpO <= 0 || live.baseHpU <= 0)) {
     finishLiveGame(live.baseHpO <= 0 ? 'U' : 'O');
     return;
   }

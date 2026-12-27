@@ -1802,6 +1802,8 @@ export interface LiveGameState {
   turretStatesU: boolean[];
   turretStatesO: boolean[];
   lastFlash: MinimapFlash | null;
+  /** Where the next 15 seconds bring a fight, if they do. The players walk there first. Optional for old saves. */
+  brawl?: { x: number; y: number; role: Role } | null;
   draftAdvantage: number;
   draftSummary: string;
   mapMechanic: AnnualMapMechanic;
@@ -2019,7 +2021,7 @@ export interface GameState {
   dayLog: Record<number, DayLogEntry>;
   scout: number;
   match: ActiveMatchState | null;
-  liveSpeed: 1 | 2 | 4;
+  liveSpeed: 1 | 2 | 4 | 8;
   livePaused: boolean;
   autoPause: boolean;
   /** Save format of the day counter: 2 = real dates (engine/seasonCalendar.ts). */

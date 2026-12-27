@@ -1,5 +1,5 @@
-import type { ActiveMatchState, GoldPoint } from '../../types';
-import { stripEmoji } from '../icons';
+import type { GoldPoint } from '../../types';
+import { L } from '../../core/i18n';
 
 // 9 User (Blue Side, bottom-left) Turrets: Top(outer,inner,base), Mid(outer,inner,base), Bot(outer,inner,base)
 const USER_TURRET_COORDS: [number, number][] = [
@@ -33,286 +33,307 @@ function cssToken(name: string, fallback: string): string {
   return val || fallback;
 }
 
-export function drawLandOfDawnMinimap(canvas: HTMLCanvasElement, m: ActiveMatchState): void {
-  const live = m.live;
-  if (!live) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+export type Side = 'U' | 'O';
 
-  const size = canvas.width || 310;
+/** One player on the map. `fade` goes from 1 (alive) to 0 (gone, waiting at the base). */
+export interface MapActor {
+  side: Side;
+  x: number;
+  y: number;
+  code: string;
+  dead: boolean;
+  fade: number;
+}
+
+/** Everything that moves, at one moment. Drawn again on every frame by `ui/liveStage.ts`. */
+export interface MapScene {
+  /** Game clock in seconds, with fractions. */
+  now: number;
+  actors: MapActor[];
+  shots: { x: number; y: number; side: Side }[];
+  /** Where the waves meet in the EXP, MID and GOLD lane, 0 = our base, 1 = theirs. */
+  fronts: number[];
+  turrets: Record<Side, boolean[]>;
+  hp: Record<Side, number>;
+  short: Record<Side, string>;
+  pit: { type: 'TURTLE' | 'LORD'; label: string; busy: boolean } | null;
+  lord: { x: number; y: number; side: Side } | null;
+  flash: { x: number; y: number; tone: 'U' | 'O' | 'N'; label: string; age: number } | null;
+}
+
+interface Palette {
+  canvas: string;
+  sidebar: string;
+  surface: string;
+  text: string;
+  sec: string;
+  muted: string;
+  info: string;
+  loss: string;
+  warn: string;
+  warnText: string;
+}
+
+let palette: Palette | null = null;
+let terrain: HTMLCanvasElement | null = null;
+
+/** Ground, river and lanes never change, so they are drawn once per size. */
+function ground(size: number, c: Palette): HTMLCanvasElement {
+  if (terrain && terrain.width === size) return terrain;
+  terrain = document.createElement('canvas');
+  terrain.width = terrain.height = size;
+  const ctx = terrain.getContext('2d')!;
   const p = (v: number): number => v * size;
-  /** Smallest lettering that stays readable at the size the map is shown. */
-  const least = size * 0.029;
-
-  const colCanvas = cssToken('--bg-canvas', 'rgb(9, 10, 12)');
-  const colSidebar = cssToken('--bg-sidebar', 'rgb(14, 16, 20)');
-  const colSurface = cssToken('--bg-surface', 'rgb(20, 23, 29)');
-  const colText = cssToken('--text-primary', 'rgb(243, 244, 246)');
-  const colSec = cssToken('--text-secondary', 'rgb(176, 183, 195)');
-  const colMuted = cssToken('--text-muted', 'rgb(142, 152, 168)');
-  const colInfo = cssToken('--status-info', 'rgb(56, 189, 248)');
-  const colLoss = cssToken('--status-loss', 'rgb(245, 91, 91)');
-  const colWarn = cssToken('--status-warn', 'rgb(245, 158, 11)');
-  const colWarnText = cssToken('--status-warn-text', 'rgb(252, 211, 77)');
-
-  ctx.clearRect(0, 0, size, size);
-
-  // 1. Matte Charcoal Tactical Terrain (zero neon)
-  ctx.fillStyle = colCanvas;
+  ctx.fillStyle = c.canvas;
   ctx.fillRect(0, 0, size, size);
-
-  // Subtle Jungle Quadrants
-  ctx.fillStyle = colSidebar;
-  const quads: [number, number, number, number][] = [
-    [0.19, 0.20, 0.23, 0.23],
-    [0.58, 0.20, 0.23, 0.23],
-    [0.19, 0.57, 0.23, 0.23],
-    [0.58, 0.57, 0.23, 0.23]
-  ];
-  quads.forEach(([x, y, w, h]) => {
-    ctx.fillRect(p(x), p(y), p(w), p(h));
-  });
-
-  // 2. Diagonal River (muted tactical slate-blue)
-  ctx.save();
+  ctx.fillStyle = c.sidebar;
+  [[0.19, 0.2], [0.58, 0.2], [0.19, 0.57], [0.58, 0.57]].forEach(([x, y]) => ctx.fillRect(p(x), p(y), p(0.23), p(0.23)));
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const path = (pts: number[][]): void => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(p(x), p(y)) : ctx.moveTo(p(x), p(y))));
+    ctx.stroke();
+  };
   ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
   ctx.lineWidth = size * 0.082;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(p(0.18), p(0.18));
-  ctx.lineTo(p(0.82), p(0.82));
-  ctx.stroke();
-  ctx.restore();
-
-  // 3. Three Lanes (Top/EXP, Mid, Bot/Gold)
-  ctx.save();
+  path([[0.18, 0.18], [0.82, 0.82]]);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
   ctx.lineWidth = size * 0.044;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(p(0.11), p(0.89));
-  ctx.lineTo(p(0.11), p(0.11));
-  ctx.lineTo(p(0.89), p(0.11));
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(p(0.11), p(0.89));
-  ctx.lineTo(p(0.89), p(0.89));
-  ctx.lineTo(p(0.89), p(0.11));
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(p(0.11), p(0.89));
-  ctx.lineTo(p(0.89), p(0.11));
-  ctx.stroke();
-  ctx.restore();
-
-  // Lane Labels
-  ctx.fillStyle = colMuted;
-  ctx.font = `700 ${Math.max(least, Math.round(size * 0.03))}px Inter, sans-serif`;
+  LANES.forEach(path);
+  ctx.fillStyle = c.muted;
+  ctx.font = `700 ${Math.round(size * 0.03)}px Inter, sans-serif`;
   ctx.textAlign = 'center';
   ctx.fillText('EXP', p(0.18), p(0.065));
   ctx.fillText('GOLD', p(0.82), p(0.955));
+  return terrain;
+}
 
-  // 4. Turtle Pit (0.34, 0.36) & Lord Pit (0.66, 0.64) — crisp vector monograms (zero emoji)
-  const drawPit = (x: number, y: number, code: string, isActive: boolean, label?: string) => {
-    const cx = p(x);
-    const cy = p(y);
-    ctx.beginPath();
-    ctx.arc(cx, cy, size * (isActive ? 0.064 : 0.044), 0, Math.PI * 2);
-    ctx.fillStyle = isActive ? 'rgba(245, 158, 11, 0.18)' : colSurface;
-    ctx.fill();
-    ctx.strokeStyle = isActive ? colWarn : 'rgba(255, 255, 255, 0.18)';
-    ctx.lineWidth = isActive ? 2 : 1;
-    ctx.stroke();
+/** EXP, MID and GOLD lane from our base to theirs. */
+const LANES = [
+  [[0.11, 0.89], [0.11, 0.11], [0.89, 0.11]],
+  [[0.11, 0.89], [0.89, 0.11]],
+  [[0.11, 0.89], [0.89, 0.89], [0.89, 0.11]]
+];
 
-    ctx.fillStyle = isActive ? colWarnText : colSec;
-    ctx.font = `800 ${Math.max(least, Math.round(size * 0.032))}px Consolas, monospace`;
+/** The point at part `s` of a lane. Both halves of a side lane are equally long. */
+export function lanePoint(lane: number, s: number): [number, number] {
+  const pts = LANES[lane];
+  const t = Math.max(0, Math.min(1, s)) * (pts.length - 1);
+  const i = Math.min(pts.length - 2, Math.floor(t));
+  const f = t - i;
+  return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f];
+}
+
+/** A wave leaves both bases every 30 seconds, needs 45 for a whole lane and dies where it meets the other one. */
+const WAVE_EVERY = 30;
+const WAVE_LANE = 45;
+const WAVE_FIGHT = 9;
+
+export function drawMap(canvas: HTMLCanvasElement, scene: MapScene): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const c = (palette ??= {
+    canvas: cssToken('--bg-canvas', 'rgb(9, 10, 12)'),
+    sidebar: cssToken('--bg-sidebar', 'rgb(14, 16, 20)'),
+    surface: cssToken('--bg-surface', 'rgb(20, 23, 29)'),
+    text: cssToken('--text-primary', 'rgb(243, 244, 246)'),
+    sec: cssToken('--text-secondary', 'rgb(176, 183, 195)'),
+    muted: cssToken('--text-muted', 'rgb(142, 152, 168)'),
+    info: cssToken('--status-info', 'rgb(56, 189, 248)'),
+    loss: cssToken('--status-loss', 'rgb(245, 91, 91)'),
+    warn: cssToken('--status-warn', 'rgb(245, 158, 11)'),
+    warnText: cssToken('--status-warn-text', 'rgb(252, 211, 77)')
+  });
+  const size = canvas.width;
+  const p = (v: number): number => v * size;
+  const px = size / 640;
+  const tone = (s: Side | 'N'): string => (s === 'U' ? c.info : s === 'O' ? c.loss : c.warn);
+  const text = (str: string, x: number, y: number, part: number, color: string, weight = 700): void => {
+    ctx.fillStyle = color;
+    ctx.font = `${weight} ${Math.round(size * Math.max(part, 0.029))}px Inter, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(code, cx, cy + 0.5);
-    if (label) {
-      ctx.font = `700 ${Math.max(least, Math.round(size * 0.026))}px Inter, sans-serif`;
-      ctx.fillStyle = colWarn;
-      ctx.fillText(label, cx, cy - size * 0.078);
-    }
+    ctx.fillText(str, x, y);
+  };
+  const ring = (x: number, y: number, r: number, color: string, w: number): void => {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w * px;
+    ctx.stroke();
   };
 
-  const turtleActive = live.pitState?.type === 'TURTLE';
-  const lordActive = live.pitState?.type === 'LORD';
-  drawPit(
-    0.34,
-    0.36,
-    'T',
-    turtleActive,
-    turtleActive ? (live.pitState?.status === 'UPCOMING' ? 'SOON' : live.pitState?.status) : undefined
-  );
-  drawPit(
-    0.66,
-    0.64,
-    'L',
-    lordActive,
-    lordActive ? (live.pitState?.status === 'UPCOMING' ? 'SOON' : live.pitState?.status) : undefined
-  );
+  ctx.globalAlpha = 1;
+  ctx.drawImage(ground(size, c), 0, 0);
 
-  // 5. Turrets (9 User Blue + 9 Opp Red)
-  const drawTurret = (x: number, y: number, alive: boolean, color: string) => {
+  // Pits
+  const pit = (x: number, y: number, code: string, on: MapScene['pit']): void => {
+    ctx.beginPath();
+    ctx.arc(p(x), p(y), size * (on ? 0.064 : 0.044), 0, Math.PI * 2);
+    ctx.fillStyle = on ? 'rgba(245, 158, 11, 0.18)' : c.surface;
+    ctx.fill();
+    ctx.strokeStyle = on ? c.warn : 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = (on ? 2 : 1) * px;
+    ctx.stroke();
+    text(code, p(x), p(y), 0.032, on ? c.warnText : c.sec, 800);
+    if (on?.label) text(on.label, p(x), p(y) - size * 0.085, 0.03, c.warnText);
+  };
+  pit(0.34, 0.36, 'T', scene.pit?.type === 'TURTLE' ? scene.pit : null);
+  pit(0.66, 0.64, 'L', scene.pit?.type === 'LORD' ? scene.pit : null);
+
+  // Waves
+  for (let k = Math.floor(scene.now / WAVE_EVERY); k >= 0 && scene.now - k * WAVE_EVERY < WAVE_LANE + WAVE_FIGHT; k--) {
+    const age = scene.now - k * WAVE_EVERY;
+    scene.fronts.forEach((front, lane) => {
+      (['U', 'O'] as Side[]).forEach((side) => {
+        const goal = (side === 'U' ? front : 1 - front) - 0.018;
+        const over = age - goal * WAVE_LANE;
+        if (over > WAVE_FIGHT) return;
+        ctx.globalAlpha = 0.75 * Math.min(1, age / 3) * (over > 0 ? 1 - over / WAVE_FIGHT : 1);
+        ctx.fillStyle = tone(side);
+        for (let i = 0; i < 3; i++) {
+          const s = Math.min(goal, age / WAVE_LANE) - i * 0.016;
+          if (s <= 0.02) continue;
+          const [x, y] = lanePoint(lane, side === 'U' ? s : 1 - s);
+          ctx.beginPath();
+          ctx.arc(p(x), p(y), size * 0.0065, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    });
+  }
+  ctx.globalAlpha = 1;
+
+  // Turrets
+  const turret = ([x, y]: [number, number], alive: boolean, color: string): void => {
+    const r = size * 0.017;
     const cx = p(x);
     const cy = p(y);
-    const r = size * 0.017;
     if (alive) {
       ctx.fillStyle = color;
-      ctx.strokeStyle = colCanvas;
-      ctx.lineWidth = 1.5;
       ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      ctx.strokeStyle = c.canvas;
+      ctx.lineWidth = 1.5 * px;
       ctx.strokeRect(cx - r, cy - r, r * 2, r * 2);
-    } else {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(cx - r * 0.8, cy - r * 0.8);
-      ctx.lineTo(cx + r * 0.8, cy + r * 0.8);
-      ctx.moveTo(cx + r * 0.8, cy - r * 0.8);
-      ctx.lineTo(cx - r * 0.8, cy + r * 0.8);
-      ctx.stroke();
+      return;
     }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = 1.2 * px;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.8, cy - r * 0.8);
+    ctx.lineTo(cx + r * 0.8, cy + r * 0.8);
+    ctx.moveTo(cx + r * 0.8, cy - r * 0.8);
+    ctx.lineTo(cx - r * 0.8, cy + r * 0.8);
+    ctx.stroke();
   };
+  USER_TURRET_COORDS.forEach((at, i) => turret(at, scene.turrets.U[i] ?? true, c.info));
+  OPP_TURRET_COORDS.forEach((at, i) => turret(at, scene.turrets.O[i] ?? true, c.loss));
 
-  USER_TURRET_COORDS.forEach(([x, y], i) => {
-    drawTurret(x, y, live.turretStatesU?.[i] ?? true, colInfo);
-  });
-  OPP_TURRET_COORDS.forEach(([x, y], i) => {
-    drawTurret(x, y, live.turretStatesO?.[i] ?? true, colLoss);
-  });
-
-  // 6. Base Crystals + HP Ring
-  const drawBase = (x: number, y: number, hp: number, color: string, short: string) => {
-    const cx = p(x);
-    const cy = p(y);
+  // Bases
+  (['U', 'O'] as Side[]).forEach((side) => {
+    const cx = p(side === 'U' ? 0.11 : 0.89);
+    const cy = p(side === 'U' ? 0.89 : 0.11);
     const rad = size * 0.062;
     ctx.beginPath();
     ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.fillStyle = colSidebar;
+    ctx.fillStyle = c.sidebar;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
+    ring(cx, cy, rad, 'rgba(255,255,255,0.12)', 3);
     ctx.beginPath();
-    ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.max(0, hp)) / 100);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
+    ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.max(0, scene.hp[side])) / 100);
+    ctx.strokeStyle = tone(side);
+    ctx.lineWidth = 3 * px;
     ctx.stroke();
+    text(scene.short[side].slice(0, 4), cx, cy - size * 0.013, 0.029, c.text, 800);
+    text(`${Math.round(scene.hp[side])}%`, cx, cy + size * 0.023, 0.029, tone(side));
+  });
 
-    ctx.fillStyle = colText;
-    ctx.font = `800 ${Math.max(least, Math.round(size * 0.029))}px Inter, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(short.slice(0, 4), cx, cy - size * 0.012);
-    ctx.fillStyle = color;
-    ctx.font = `700 ${Math.max(least, Math.round(size * 0.025))}px Consolas, monospace`;
-    ctx.fillText(`${hp}%`, cx, cy + size * 0.022);
-  };
-
-  drawBase(0.11, 0.89, live.baseHpU, colInfo, m.uTeam.short);
-  drawBase(0.89, 0.11, live.baseHpO, colLoss, m.opp.short);
-
-  // 7. Lord March Marker on Mid Lane (vector diamond)
-  if (live.lordMarch) {
-    const lm = live.lordMarch;
-    const lx = lm.team === 'U' ? (lm.ticksLeft === 2 ? 0.64 : 0.78) : lm.ticksLeft === 2 ? 0.36 : 0.22;
-    const ly = 1 - lx;
-    const cx = p(lx);
-    const cy = p(ly);
-    const r = size * 0.048;
+  if (scene.lord) {
+    const cx = p(scene.lord.x);
+    const cy = p(scene.lord.y);
+    const r = size * 0.05;
     ctx.beginPath();
     ctx.moveTo(cx, cy - r);
     ctx.lineTo(cx + r, cy);
     ctx.lineTo(cx, cy + r);
     ctx.lineTo(cx - r, cy);
     ctx.closePath();
-    ctx.fillStyle = lm.team === 'U' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(239, 68, 68, 0.25)';
+    ctx.fillStyle = c.surface;
     ctx.fill();
-    ctx.strokeStyle = colWarn;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = tone(scene.lord.side);
+    ctx.lineWidth = 2.4 * px;
     ctx.stroke();
-    ctx.fillStyle = colWarnText;
-    ctx.font = `800 ${Math.max(least, Math.round(size * 0.028))}px Consolas, monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('LRD', cx, cy + 0.5);
+    text('L', cx, cy, 0.034, c.warnText, 800);
   }
 
-  // 8. 10 Moving Hero Dots
-  const drawHeroDot = (
-    x: number,
-    y: number,
-    heroName: string,
-    alive: boolean,
-    fill: string,
-    ring: string
-  ) => {
-    const cx = p(x);
-    const cy = p(y);
-    const r = size * 0.034;
-    ctx.save();
-    if (!alive) ctx.globalAlpha = 0.32;
+  // Players: the fallen lie under the others
+  [...scene.actors].sort((a, b) => Number(b.dead) - Number(a.dead)).forEach((a) => {
+    if (a.fade <= 0) return;
+    const cx = p(a.x);
+    const cy = p(a.y);
+    ctx.globalAlpha = a.dead ? a.fade * 0.6 : a.fade;
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = fill;
+    ctx.arc(cx, cy, size * 0.032, 0, Math.PI * 2);
+    ctx.fillStyle = a.dead ? c.surface : tone(a.side);
     ctx.fill();
-    ctx.strokeStyle = ring;
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = a.dead ? tone(a.side) : c.text;
+    ctx.lineWidth = 1.6 * px;
     ctx.stroke();
-
-    ctx.fillStyle = colCanvas;
-    ctx.font = `800 ${Math.max(least, Math.round(size * 0.026))}px Inter, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const abbr = heroName.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'H';
-    ctx.fillText(alive ? abbr : 'X', cx, cy + 0.5);
-    ctx.restore();
-  };
-
-  (live.heroPosO || []).forEach((hp) => {
-    drawHeroDot(hp.x, hp.y, hp.heroName, hp.alive, colLoss, colText);
+    text(a.dead ? 'X' : a.code, cx, cy + 0.5, 0.027, a.dead ? tone(a.side) : c.canvas, 800);
   });
-  (live.heroPosU || []).forEach((hp) => {
-    drawHeroDot(hp.x, hp.y, hp.heroName, hp.alive, colInfo, colText);
-  });
-
-  // 9. Teamfight / Objective Flash (clean broadcast callout)
-  if (live.lastFlash && live.sec - live.lastFlash.sec <= 30) {
-    const fx = p(live.lastFlash.x);
-    const fy = p(live.lastFlash.y);
-    const cleanLabel = stripEmoji(live.lastFlash.label) || 'FIGHT';
-    const rawCol = (live.lastFlash.color || '').toLowerCase();
-    const flashCol = rawCol.includes('00e5ff') ? colInfo : rawCol.includes('f43f5e') ? colLoss : colWarn;
-
-    ctx.save();
+  ctx.globalAlpha = 1;
+  scene.shots.forEach((s) => {
     ctx.beginPath();
-    ctx.arc(fx, fy, size * 0.08, 0, Math.PI * 2);
-    ctx.strokeStyle = flashCol;
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.85;
-    ctx.stroke();
+    ctx.arc(p(s.x), p(s.y), size * 0.006, 0, Math.PI * 2);
+    ctx.fillStyle = s.side === 'U' ? c.info : c.loss;
+    ctx.fill();
+    ring(p(s.x), p(s.y), size * 0.006, c.text, 0.8);
+  });
 
+  // What just happened: a ring that opens and a label that leaves again
+  const fl = scene.flash;
+  if (fl && fl.age < FLASH_SECONDS) {
+    const t = fl.age / FLASH_SECONDS;
+    ctx.globalAlpha = 1 - t;
+    ring(p(fl.x), p(fl.y), size * (0.05 + 0.07 * Math.sqrt(t)), tone(fl.tone), 2);
+    ctx.globalAlpha = t < 0.7 ? 1 : (1 - t) / 0.3;
+    ctx.font = `700 ${Math.round(size * 0.03)}px Inter, sans-serif`;
+    const w = ctx.measureText(fl.label).width + size * 0.04;
+    const h = size * 0.056;
+    const left = Math.max(4, Math.min(size - w - 4, p(fl.x) - w / 2));
+    // Above the fight, or below it at the upper edge
+    const top = p(fl.y) < size * 0.24 ? p(fl.y) + size * 0.15 : p(fl.y) - size * 0.2;
+    ctx.fillStyle = c.surface;
+    ctx.fillRect(left, top, w, h);
+    ctx.strokeStyle = tone(fl.tone);
+    ctx.lineWidth = 1.2 * px;
+    ctx.strokeRect(left, top, w, h);
+    text(fl.label, left + w / 2, top + h / 2, 0.03, c.text);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = colSurface;
-    const pillW = size * 0.22;
-    const pillH = size * 0.06;
-    const px = Math.max(4, Math.min(size - pillW - 4, fx - pillW / 2));
-    const py = Math.max(4, fy - size * 0.125);
-    ctx.fillRect(px, py, pillW, pillH);
-    ctx.strokeStyle = flashCol;
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(px, py, pillW, pillH);
-    ctx.fillStyle = colText;
-    ctx.font = `700 ${Math.max(least, Math.round(size * 0.028))}px Consolas, monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(cleanLabel.slice(0, 8), px + pillW / 2, py + pillH / 2);
-    ctx.restore();
   }
+}
+
+/** Seconds of the game a label stays on the map. */
+const FLASH_SECONDS = 13;
+
+/** Short words for the label of an event. */
+export function flashLabel(raw: string): string {
+  const clean = raw.replace(/[^\p{L}\p{N} ]/gu, '').trim().toUpperCase();
+  const kills = /^(\d)K$/.exec(clean);
+  if (kills) return `${kills[1]} kill`;
+  const words: Record<string, string> = {
+    TURTLE: 'Turtle',
+    LORD: 'Lord',
+    'OPP LORD': L('Lord direbut lawan', 'They take Lord'),
+    OPP: L('Direbut lawan', 'Taken by them'),
+    STEAL: L('Dicuri', 'Stolen'),
+    TRADE: L('Tukar turret', 'Trade'),
+    DANCE: 'Dance',
+    SIEGE: L('Serbu base', 'Siege'),
+    BASE: L('Base diserang', 'Base hit')
+  };
+  return words[clean] ?? (clean ? clean.charAt(0) + clean.slice(1).toLowerCase() : 'War');
 }
 
 export function renderGoldDiffChart(goldHistory: GoldPoint[], uShort: string, oShort: string, W = 320): string {

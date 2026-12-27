@@ -28,6 +28,7 @@ import { renderTile, renderTileEmpty } from './components/tile';
 import { renderHeroDraftView } from './draftView';
 import { guessFor, opponentReport } from '../engine/oppReport';
 import { registerActions } from './events';
+import { goldLead, liveNow, secondsTo, timelineEnd } from './liveStage';
 import { icon, stripEmoji } from './icons';
 import { clubName, paneCls, paneOf, paneTabs, seriesTitle, startPanes } from './matchLayout';
 import { lineup, plan, renderPreMatch, resetPanels, talk, type Panel } from './prematchView';
@@ -67,7 +68,7 @@ export function initMatchBindings(): void {
     },
     'match-speed': (el) => {
       const speed = Number(el.dataset.speed);
-      if (speed === 1 || speed === 2 || speed === 4) {
+      if (speed === 1 || speed === 2 || speed === 4 || speed === 8) {
         setLiveSpeed(speed);
       }
     },
@@ -96,9 +97,6 @@ export function initMatchBindings(): void {
     }
   });
 }
-
-/** Kill score at the previous render, to animate only the side that just scored. */
-let lastKills = { key: '', u: 0, o: 0 };
 
 const gold = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${(Math.abs(v) / 1000).toFixed(1)}k`;
 
@@ -137,8 +135,8 @@ function liveRatingClass(rating: number): string {
 }
 
 function renderLiveTimelineSvg(live: LiveGameState, maxClock: number): string {
-  const progPct = clamp((live.sec / maxClock) * 100, 0, 100);
-  const div5Pct = clamp((300 / maxClock) * 100, 0, 100);
+  const progPct = clamp((liveNow(live) / maxClock) * 100, 0, 100);
+  const div6Pct = clamp((360 / maxClock) * 100, 0, 100);
   const div12Pct = clamp((720 / maxClock) * 100, 0, 100);
   const markers = live.markers.slice(-14);
 
@@ -146,10 +144,10 @@ function renderLiveTimelineSvg(live: LiveGameState, maxClock: number): string {
     <div class="live-timeline-wrap" aria-label="${L('Linimasa Pertandingan', 'Match Timeline')}">
       <svg class="live-timeline-svg" width="100%" height="20" role="img" aria-label="${L(`Waktu pertandingan ${fmtClock(live.sec)}`, `Match time ${fmtClock(live.sec)}`)}">
         <rect class="tl-bg" x="0" y="0" width="100%" height="20" rx="4" />
-        <rect class="tl-prog" x="0" y="0" width="${progPct.toFixed(2)}%" height="20" />
-        <line class="tl-div" x1="${div5Pct.toFixed(2)}%" y1="0" x2="${div5Pct.toFixed(2)}%" y2="20" />
+        <rect class="tl-prog" data-live="progress" x="0" y="0" width="${progPct.toFixed(2)}%" height="20" />
+        <line class="tl-div" x1="${div6Pct.toFixed(2)}%" y1="0" x2="${div6Pct.toFixed(2)}%" y2="20" />
         <line class="tl-div" x1="${div12Pct.toFixed(2)}%" y1="0" x2="${div12Pct.toFixed(2)}%" y2="20" />
-        <line class="tl-playhead" x1="${progPct.toFixed(2)}%" y1="0" x2="${progPct.toFixed(2)}%" y2="20" />
+        <line class="tl-playhead" data-live="playhead" x1="${progPct.toFixed(2)}%" y1="0" x2="${progPct.toFixed(2)}%" y2="20" />
         ${markers
           .map((mk) => {
             const xPct = clamp((mk.sec / maxClock) * 100, 3, 97).toFixed(2);
@@ -214,7 +212,7 @@ function nextObjective(m: ActiveMatchState, live: LiveGameState): string {
     const name = ps.type === 'LORD' ? 'Lord' : 'Turtle';
     const what =
       ps.status === 'UPCOMING'
-        ? L(`muncul ${ps.spawnSec - live.sec} detik lagi`, `spawns in ${ps.spawnSec - live.sec}s`)
+        ? L(`muncul ${secondsTo(live, ps.spawnSec)} detik lagi`, `spawns in ${secondsTo(live, ps.spawnSec)}s`)
         : ps.status === 'DANCE1'
           ? L('sedang diperebutkan', 'is contested')
           : ps.status === 'DANCE2'
@@ -235,9 +233,9 @@ function nextObjective(m: ActiveMatchState, live: LiveGameState): string {
 function controls(m: ActiveMatchState): string {
   return `
     <div class="live-controls" role="toolbar" aria-label="${L('Kontrol pertandingan', 'Match controls')}">
-      <button type="button" class="btn-sm lv-pause ${STATE.livePaused ? 'speed-btn active' : ''}" aria-pressed="${STATE.livePaused}" data-action="match-toggle-pause">${STATE.livePaused ? `${icon('play', 13)} ${L('Lanjut', 'Resume')}` : `${icon('pause', 13)} ${L('Jeda', 'Pause')}`}</button>
+      <button type="button" class="btn-sm lv-pause ${STATE.livePaused ? 'speed-btn active' : ''}" aria-pressed="${STATE.livePaused}" data-action="match-toggle-pause" aria-label="${STATE.livePaused ? L('Lanjut', 'Resume') : L('Jeda', 'Pause')}">${icon(STATE.livePaused ? 'play' : 'pause', 13)} <span class="lv-lbl">${STATE.livePaused ? L('Lanjut', 'Resume') : L('Jeda', 'Pause')}</span></button>
       <div class="live-speed-group" role="group" aria-label="${L('Kecepatan', 'Speed')}">
-        ${([1, 2, 4] as const).map((sp) => `<button type="button" class="btn-sm speed-btn num ${STATE.liveSpeed === sp ? 'active' : ''}" aria-pressed="${STATE.liveSpeed === sp}" data-action="match-speed" data-speed="${sp}">${sp}x</button>`).join('')}
+        ${([1, 2, 4, 8] as const).map((sp) => `<button type="button" class="btn-sm speed-btn num ${STATE.liveSpeed === sp ? 'active' : ''}" aria-pressed="${STATE.liveSpeed === sp}" data-action="match-speed" data-speed="${sp}">${sp}x</button>`).join('')}
       </div>
       <button type="button" class="btn-sm ${STATE.autoPause ? 'speed-btn active' : ''}" aria-pressed="${STATE.autoPause}" data-action="match-toggle-autopause" title="${L('Berhenti sendiri menjelang Turtle, Lord, dan fase akhir', 'Stops by itself before Turtle, Lord and the late game')}">${icon(STATE.autoPause ? 'bell' : 'bellOff', 13)} <span class="lv-lbl">${L('Jeda otomatis', 'Auto-pause')}</span></button>
       <button type="button" class="btn-sm" data-action="match-timeout" title="${m.timeoutUsed ? L('Timeout sudah dipakai di seri ini', 'The timeout of this series is used') : L('Sekali per seri: morale +6, stamina +4, tunggu teriakan berkurang 60 detik', 'Once per series: morale +6, stamina +4, shouts ready 60s sooner')}" ${m.timeoutUsed ? 'disabled' : ''}>${icon('clock', 13)} ${m.timeoutUsed ? `Timeout<span class="lv-lbl">${L(' terpakai', ' used')}</span>` : 'Timeout'}</button>
@@ -246,18 +244,14 @@ function controls(m: ActiveMatchState): string {
 }
 
 function liveTop(m: ActiveMatchState, live: LiveGameState): string {
-  const killsKey = `${m.gameNum}`;
-  const popU = lastKills.key === killsKey && live.killsU > lastKills.u;
-  const popO = lastKills.key === killsKey && live.killsO > lastKills.o;
-  lastKills = { key: killsKey, u: live.killsU, o: live.killsO };
-  const diff = live.goldU - live.goldO;
+  const lead = goldLead(m, live.goldU, live.goldO);
   const facts = (who: 'u' | 'o'): string => {
     const u = who === 'u';
     const hp = u ? live.baseHpU : live.baseHpO;
     const f = (label: string, v: string | number): string => `<span>${label} <b>${v}</b></span>`;
     return `
       <div class="lv-facts lv-facts-${who} num">
-        ${f('Gold', `${((u ? live.goldU : live.goldO) / 1000).toFixed(1)}k`)}
+        <span>Gold <b data-live="gold${u ? 'U' : 'O'}">${((u ? live.goldU : live.goldO) / 1000).toFixed(1)}k</b></span>
         ${f('Turret', u ? live.turretsU : live.turretsO)}
         ${f('Turtle', u ? live.turtlesU : live.turtlesO)}
         ${f('Lord', u ? live.lordsU : live.lordsO)}
@@ -275,14 +269,14 @@ function liveTop(m: ActiveMatchState, live: LiveGameState): string {
       <div class="pm-board lv-board">
         <div>${teamPlate({ teamId: 'USER', nameHtml: clubName(m.uTeam.name), side: 'u', series: { won: m.uScore, needed: m.winsNeeded } })}</div>
         <div class="lv-score num" aria-label="${L('Skor kill', 'Kill score')}">
-          <b class="tU ${popU ? 'score-pop' : ''}">${live.killsU}</b><span class="lv-clock">${fmtClock(live.sec)}</span><b class="tO ${popO ? 'score-pop' : ''}">${live.killsO}</b>
+          <b class="tU"><i data-k="u${live.killsU}">${live.killsU}</i></b><span class="lv-clock" data-live="clock">${fmtClock(Math.floor(liveNow(live)))}</span><b class="tO"><i data-k="o${live.killsO}">${live.killsO}</i></b>
         </div>
         <div>${teamPlate({ teamId: m.opp.id, nameHtml: clubName(m.opp.name), side: 'o', series: { won: m.oScore, needed: m.winsNeeded } })}</div>
         ${facts('u')}
-        <div class="lv-lead num ${Math.abs(diff) < 100 ? 'txt-sec' : diff > 0 ? 'tU' : 'tO'}">${Math.abs(diff) < 100 ? L('Gold imbang', 'Gold level') : `${diff > 0 ? m.uTeam.short : m.opp.short} ${gold(Math.abs(diff))}`}</div>
+        <div class="lv-lead num" data-live="lead"><span class="${lead.tone}">${lead.text}</span></div>
         ${facts('o')}
       </div>
-      ${renderLiveTimelineSvg(live, Math.max(1260, live.sec + 60))}`
+      ${renderLiveTimelineSvg(live, timelineEnd(live))}`
   });
 }
 
@@ -297,10 +291,10 @@ function players(m: ActiveMatchState, live: LiveGameState): string {
         <li class="lv-player">
           ${roleTag(p.role)}
           <span class="lv-man">${heroImage(p.heroName ?? '', 30)}<span><b>${p.name}</b><small class="${p.isSig ? 'txt-warn' : ''}" ${p.isSig ? `title="${L('Hero andalan', 'Signature hero')}"` : ''}>${p.heroName || '–'}</small></span></span>
-          <span class="num">${p.k}/${p.d}/${p.a}</span>
+          <span class="num"><i data-k="${p.k}/${p.d}/${p.a}">${p.k}/${p.d}/${p.a}</i></span>
           <b class="num ${liveRatingClass(p.rating)}">${p.rating.toFixed(1)}</b>
           <b class="num txt-sec">${o ? o.rating.toFixed(1) : '–'}</b>
-          <span class="num">${o ? `${o.k}/${o.d}/${o.a}` : '–'}</span>
+          <span class="num">${o ? `<i data-k="${o.k}/${o.d}/${o.a}">${o.k}/${o.d}/${o.a}</i>` : '–'}</span>
           <span class="lv-man lv-man-o"><span><b>${o?.name ?? '–'}</b><small>${o?.heroName || '–'}</small></span>${heroImage(o?.heroName ?? '', 30)}</span>
         </li>`;
         })
@@ -310,19 +304,35 @@ function players(m: ActiveMatchState, live: LiveGameState): string {
 
 function feed(live: LiveGameState): string {
   if (!live.feed.length) return renderTileEmpty(L('Menunggu aksi pertama.', 'Waiting for the first action.'));
+  // Numbered from the oldest, so that a line keeps its name when a new one arrives above it
+  const seen: Record<number, number> = {};
+  const names = [...live.feed].reverse().map((ev) => `${ev.sec}-${(seen[ev.sec] = (seen[ev.sec] ?? 0) + 1)}`).reverse();
   return live.feed
-    .map((ev) => `<div class="ev ${ev.team} ${ev.big ? 'big' : ''}"><span class="ev-t">${fmtClock(ev.sec)}</span>${stripEmoji(ev.text)}${ev.chips?.length ? `<span class="ev-chips num">${ev.chips.map((c) => `<span>${c}</span>`).join('')}</span>` : ''}</div>`)
+    .map((ev, i) => `<div data-k="${names[i]}" class="ev ${ev.team} ${ev.big ? 'big' : ''}"><span class="ev-t">${fmtClock(ev.sec)}</span>${stripEmoji(ev.text)}${ev.chips?.length ? `<span class="ev-chips num">${ev.chips.map((c) => `<span>${c}</span>`).join('')}</span>` : ''}</div>`)
     .join('');
 }
 
+/** Why a shout is possible now, or when the next one is. */
+function shoutWait(live: LiveGameState): string {
+  const left = Math.ceil(live.shoutCd - (liveNow(live) - live.sec));
+  return live.shoutsLeft <= 0 ? L('Jatah teriakan di game ini sudah habis.', 'No shouts left in this game.') : left > 0 ? L(`Bisa berteriak lagi ${left} detik lagi.`, `Next shout in ${left}s.`) : L('Pengaruhnya langsung terasa, tetapi hanya sebentar.', 'Works at once, but not for long.');
+}
+
+const shoutLine = (live: LiveGameState): string => `${shoutWait(live)} ${live.shoutsLeft > 0 ? L(`Sisa ${live.shoutsLeft}.`, `${live.shoutsLeft} left.`) : ''}`;
+
+/** Texts that count seconds while the game runs, by their `data-live` name. */
+export function liveLines(): Record<string, string> {
+  const m = STATE.match;
+  return m?.live ? { next: nextObjective(m, m.live), wait: shoutLine(m.live) } : {};
+}
+
 function shouts(live: LiveGameState): Panel {
-  const wait = live.shoutsLeft <= 0 ? L('Jatah teriakan di game ini sudah habis.', 'No shouts left in this game.') : live.shoutCd > 0 ? L(`Bisa berteriak lagi ${live.shoutCd} detik lagi.`, `Next shout in ${live.shoutCd}s.`) : L('Pengaruhnya langsung terasa, tetapi hanya sebentar.', 'Works at once, but not for long.');
   return {
     title: L('Teriakan pelatih', 'Touchline shouts'),
     iconName: 'megaphone',
     action: '',
     body: `
-      <p class="pm-note num">${wait} ${live.shoutsLeft > 0 ? L(`Sisa ${live.shoutsLeft}.`, `${live.shoutsLeft} left.`) : ''}</p>
+      <p class="pm-note num" data-live="wait">${shoutLine(live)}</p>
       <div class="pm-choices">
         ${SHOUTS.map((sh) => {
           const on = live.activeShout?.id === sh.id && live.sec <= live.activeShout.untilSec;
@@ -373,8 +383,8 @@ function renderLiveMatch(m: ActiveMatchState): string {
           iconName: 'map',
           size: 'full',
           cls: `pm-col lv-map ${at('MAP')}`,
-          action: `<span class="lv-next">${nextObjective(m, live)}</span>`,
-          body: `<canvas id="liveMinimapCanvas" class="minimap-canvas" width="640" height="640" role="img" aria-label="${L('Peta pertandingan', 'Map of the game')}"></canvas>`
+          action: `<span class="lv-next" data-live="next">${nextObjective(m, live)}</span>`,
+          body: `<canvas id="liveMinimapCanvas" data-live="map" class="minimap-canvas" width="640" height="640" role="img" aria-label="${L('Peta pertandingan', 'Map of the game')}"></canvas>`
         })}
         <div class="lv-middle">
           ${renderTile({ title: L('Pemain', 'Players'), iconName: 'users', size: 'full', cls: `pm-col lv-stats ${at('STATS')}`, body: players(m, live) })}

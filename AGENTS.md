@@ -344,3 +344,13 @@ src/
 - AI clubs buy prospects for their potential (`interestedClub`) and take a few of the best known free agents per window (`takeFreeAgent`).
 - Balance with GEEK's 1.2 M: untouched squad about 8th, best looking free agents about 6th, data with good staff about 5th and sometimes top four.
 - Check: `npx tsx scripts/moneyball-check.mts`.
+
+## 41. A Live Game That Runs (added Dec 2026, owner request)
+
+- The engine still decides in steps of 15 seconds (`tickLiveGame`). Everything between two steps is `ui/liveStage.ts`: clock second by second, gold, waves, players, map, drawn on every frame. It only shows things. Never put a rule of the game there, and never let it write to `STATE`.
+- **Clock**: `liveFraction()` in `core/state.ts` says how much of the running step has passed; a pause or another speed keeps it. A step lasts 3 s, 1.5 s, 0.75 s and 0.375 s at 1x, 2x, 4x and 8x (`BEAT_MS`).
+- **Fights are drawn one step ahead** (`live.brawl`), so the players walk there first and the fight starts when they arrive. The chance per phase is the one the balance was tuned with.
+- **Rendering**: during a live game `render()` patches the page with `ui/morph.ts` instead of replacing it. `data-k` names an element (a new name animates with `is-new`), `data-live` marks what the stage writes itself. Texts that count seconds go through `liveLines()`.
+- A fallen base stays on screen for a moment (`ENDING_MS`), only when somebody watches; scripts and "Langsung ke hasil" finish at once.
+- Reduced motion: players jump from place to place, the clock still runs.
+- Check in the browser: the clock never moves more than one second per frame at 1x, players never jump, buttons survive a step, the page does not scroll from 1000px.

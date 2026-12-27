@@ -49,7 +49,7 @@ const blankState = (): GameState => ({
   dayLog: {},
   scout: 0,
   match: null,
-  liveSpeed: 1,
+  liveSpeed: 2,
   livePaused: false,
   autoPause: true,
   calendarVersion: 2,
@@ -132,7 +132,7 @@ export function resetState(): void {
 }
 
 let rendererFn: () => void = () => {};
-let liveTimerId: ReturnType<typeof setInterval> | null = null;
+let liveTimerId: ReturnType<typeof setTimeout> | null = null;
 let transferCandidates: Player[] = [];
 let cachedSaveSlots: SaveSlotMeta[] = [];
 
@@ -152,15 +152,33 @@ export function requestRender(): void {
   rendererFn();
 }
 
-export function setLiveTimer(id: ReturnType<typeof setInterval> | null): void {
-  liveTimerId = id;
+/** How far the running 15 seconds of a live game are, so that the clock can show every second and a pause loses nothing. */
+const beat = { from: 0, at: null as number | null, ms: 1 };
+
+/** Part of the running 15 seconds that has passed, 0 to 1. */
+export function liveFraction(): number {
+  return beat.at === null ? beat.from : Math.min(1, beat.from + (performance.now() - beat.at) / beat.ms);
+}
+
+export function resetLiveBeat(): void {
+  beat.from = 0;
+  if (beat.at !== null) beat.at = performance.now();
+}
+
+/** Runs `step` when the rest of the running 15 seconds is over. */
+export function scheduleLiveBeat(ms: number, step: () => void): void {
+  beat.ms = ms;
+  beat.at = performance.now();
+  liveTimerId = setTimeout(step, (1 - beat.from) * ms);
 }
 
 export function stopLiveTimer(): void {
   if (liveTimerId !== null) {
-    clearInterval(liveTimerId);
+    clearTimeout(liveTimerId);
     liveTimerId = null;
   }
+  beat.from = liveFraction();
+  beat.at = null;
 }
 
 export function getTransferCandidates(): Player[] {

@@ -3,9 +3,10 @@ import { autoSaveCareer, autoSaveMatch } from '../core/persistence';
 import { STATE, stopLiveTimer } from '../core/state';
 import { drawWheel } from '../engine/draft';
 import { renderJobMarketScreen } from './boardView';
-import { drawLandOfDawnMinimap } from './components/minimap2d';
-import { renderMatch } from './matchView';
+import { startLiveStage } from './liveStage';
+import { liveLines, renderMatch } from './matchView';
 import { closeDrawer } from './modals';
+import { morph } from './morph';
 import { renderSummary } from './postseason';
 import { renderSeason } from './seasonHub';
 import { renderDraft, renderSetup } from './setupDraft';
@@ -66,12 +67,14 @@ function readFocus(): string | null {
 export function render(): void {
   const root = typeof document !== 'undefined' ? document.getElementById('app') : null;
   const view = viewKey();
-  const marks = root && view === lastView ? readScroll(root) : [];
-  const focusSel = root ? readFocus() : null;
+  // A running game changes a few numbers at a time: the page stays and only those change
+  const same = view === lastView && STATE.screen === 'MATCH' && STATE.match?.phase === 'LIVE';
+  const marks = root && view === lastView && !same ? readScroll(root) : [];
+  const focusSel = root && !same ? readFocus() : null;
   const viewChanged = lastView !== '' && view !== lastView;
   lastView = view;
 
-  renderScreen();
+  renderScreen(same);
   autoSaveMatch();
 
   if (!root) return;
@@ -88,11 +91,14 @@ export function render(): void {
   }
 }
 
-function renderScreen(): void {
+function renderScreen(same: boolean): void {
   if (typeof document !== 'undefined') document.documentElement.lang = getLang();
   applyClubThemeAccent();
   const topBar = document.getElementById('topBar');
-  if (topBar) topBar.innerHTML = renderTopBar();
+  if (topBar) {
+    if (same) morph(topBar, renderTopBar());
+    else topBar.innerHTML = renderTopBar();
+  }
 
   const app = document.getElementById('app');
   if (!app) return;
@@ -102,11 +108,9 @@ function renderScreen(): void {
     drawWheel(STATE.wheelSlices, STATE.wheelAngle);
   } else if (STATE.screen === 'SEASON') app.innerHTML = renderSeason();
   else if (STATE.screen === 'MATCH') {
-    app.innerHTML = renderMatch();
-    if (STATE.match?.phase === 'LIVE') {
-      const cvs = document.getElementById('liveMinimapCanvas') as HTMLCanvasElement | null;
-      if (cvs) drawLandOfDawnMinimap(cvs, STATE.match);
-    }
+    if (same) morph(app, renderMatch());
+    else app.innerHTML = renderMatch();
+    if (STATE.match?.phase === 'LIVE') startLiveStage(liveLines);
   } else if (STATE.screen === 'SUMMARY') app.innerHTML = renderSummary();
   else if (STATE.screen === 'JOB_MARKET') app.innerHTML = renderJobMarketScreen();
 }

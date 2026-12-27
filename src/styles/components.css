@@ -5872,6 +5872,12 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .lv-score b { font-size: 38px; line-height: 1; }
 .lv-score b:first-child { text-align: right; }
 .lv-clock { min-width: 74px; padding: 3px 9px; font-size: 20px; font-weight: 700; text-align: center; background: var(--bg-canvas); border-radius: var(--radius-sm); align-self: center; }
+.lv-score i, .lv-player i { display: inline-block; font-style: normal; }
+.lv-score i.is-new { animation: score-pop 420ms ease-out; }
+.lv-player i.is-new { animation: fresh 900ms ease-out; }
+.lv-feed .ev.is-new { animation: ev-in 260ms ease-out; }
+@keyframes fresh { 0% { color: var(--status-warn-text); } 100% { color: inherit; } }
+@keyframes ev-in { 0% { opacity: 0; transform: translateY(-8px); } 100% { opacity: 1; transform: none; } }
 .lv-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; font-size: var(--fs-small); color: var(--text-secondary); }
 .lv-facts b { color: var(--text-primary); }
 .lv-facts-o { flex-direction: row-reverse; }
@@ -5940,6 +5946,8 @@ button.dr-slot.active { background: var(--accent-club-soft); outline: 1px solid 
 .se-game p { margin: 6px 0 0; font-size: var(--fs-small); line-height: 1.4; color: var(--text-secondary); }
 
 @media (min-width: 1000px) {
+  .lv-map .tile-body { container-type: size; }
+  .lv-map .minimap-canvas { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); max-width: none; max-height: none; }
   .pm-cols:last-child { margin-bottom: 12px; }
 }
 @media (min-width: 1000px) and (max-height: 760px) {
