@@ -435,6 +435,16 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { when: 'winStreak>=5', title: '{menangBeruntun} kemenangan dan satu kekhawatiran', body: 'Aku tidak ingin merusak suasana, tetapi tidak ada yang mencatat saat evaluasi kemarin. Mereka pikir tidak ada yang perlu diperbaiki. Lawan berikutnya pasti berpikir sebaliknya.' }
     ]
   },
+  opponent_week: {
+    sender: 'analyst',
+    lines: [
+      { title: 'Laporan lawan pekan ini', body: 'Laporan tentang {lawan} sudah bisa dibaca di Data Hub. Catatan awal untuk lawan sesudahnya juga sudah mulai kususun.' },
+      { title: 'Lawan pekan ini: {lawan}', body: 'Aku sudah menonton laga terakhir {lawan}. Kebiasaan draft dan rencana main mereka kutulis di Data Hub, supaya latihan pekan ini bisa disesuaikan.' },
+      { when: 'two', title: 'Dua laga pekan ini', body: 'Pekan ini kita bertemu {lawan}, lalu {lawanLain}. Kedua laporannya ada di Data Hub. Waktuku terbatas, jadi beri tahu aku lawan mana yang harus didahulukan.' },
+      { when: 'two', title: '{lawan} dan {lawanLain}', body: 'Dua lawan dalam satu pekan. Aku mengerjakan {lawan} lebih dulu karena mereka datang lebih awal. Urutannya bisa kamu ubah di Data Hub.' },
+      { when: 'none', title: 'Mulai mempelajari {lawan}', body: 'Pekan ini tidak ada laga, jadi aku memakai waktunya untuk mempelajari {lawan}. Laporan awalnya ada di Data Hub dan akan bertambah lengkap mendekati hari laga.' }
+    ]
+  },
   opponent_preview: {
     sender: 'analyst',
     lines: [

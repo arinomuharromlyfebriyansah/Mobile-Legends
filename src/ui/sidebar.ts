@@ -217,7 +217,7 @@ export function renderFMShell(mainContent: string): string {
         { id: 'CALENDAR', ic: 'calendar', idLbl: 'Kalender', enLbl: 'Calendar' },
         { id: 'LEAGUE', ic: 'trophy', idLbl: 'Kompetisi', enLbl: 'Competitions' },
         { id: 'KNOCKOUT', ic: 'swords', idLbl: 'Playoff & Internasional', enLbl: 'Playoffs & International', liveDot: Boolean(todayMatch?.knockout) },
-        { id: 'ANALYSIS', ic: 'activity', idLbl: 'Analisis Tim', enLbl: 'Team Analysis' },
+        { id: 'ANALYSIS', ic: 'activity', idLbl: 'Data Hub', enLbl: 'Data Hub' },
         { id: 'COACHES', ic: 'briefcase', idLbl: 'Bursa Pelatih', enLbl: 'Coach Carousel' }
       ]
     },

@@ -42,6 +42,7 @@ for (let i = 0; i < N; i++) { const u = STATE.teams.find((t: any) => t.isUser), 
   let k = 0; while (STATE.match?.live && !STATE.match.live.done && k++ < 300) L.tickLiveGame(); if (STATE.match?.phase === 'LIVE') L.finishLiveGame?.(); STATE.match = null; }
 const mine = STATE.seasonStats.teams.USER, rest = Object.entries(STATE.seasonStats.teams).filter(([id]) => id !== 'USER').map(([, t]) => t) as any[];
 ok(mine?.g === N, `live games booked: ${mine?.g}/${N}`);
+{ const l = STATE.gameLog.games.slice(-N); const heroes = l.flatMap((x: any) => [[...x.picks.flat(), ...x.bans.flat()]]); ok(l.length === N && heroes.every((h: string[]) => h.length === 20 && h.every(Boolean) && new Set(h).size === 20) && l.every((x: any) => x.teams[0] === 'USER' && x.plans.flat().every(Boolean)), `live games logged with the whole draft: ${JSON.stringify(l[0])}`); }
 const ratio = (l: any[]): number => sum(l, (t) => t.a) / Math.max(1, sum(l, (t) => t.k)); console.log(`live assists per kill: us ${ratio([mine]).toFixed(2)}, them ${ratio(rest).toFixed(2)}; kills a game ${(mine.k / mine.g).toFixed(1)} v ${(mine.d / mine.g).toFixed(1)}`);
 ok(Math.abs(ratio([mine]) - ratio(rest)) < 0.25, 'both sides earn assists the same way in live games');
 console.log(errors ? `${errors} errors` : 'PASS');

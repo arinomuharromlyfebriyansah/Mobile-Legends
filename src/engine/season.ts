@@ -98,6 +98,7 @@ import {
   addSharpness,
   buildSchedule,
   calcUserTeamStats,
+  getEnemyPlan,
   initPlayerDyn,
   MORALE_LOSS,
   MORALE_WIN,
@@ -114,6 +115,8 @@ import { settleAddOns, processPayments } from './payments';
 import { advanceOffSeasonDay, closeWindow, initOffSeasonWindow, openFirstWindow } from './transferEngine';
 import { startSeasonStaff } from './staff';
 import { sendLetter } from './inboxVoice';
+import { judgeReport } from './oppReport';
+import { dropScout } from './oppScout';
 import { nerfedSignature } from './pressRoom';
 import { resetNarrative } from './narrative';
 import { leagueHeadlines, onUserSeriesResult, settleMediaSeason } from './media';
@@ -337,6 +340,9 @@ export function launchSeason(startDay = STATE.config.gameType === 'CAREER_S18' ?
   STATE.training = {};
   STATE.dayLog = {};
   STATE.scout = 0;
+  STATE.oppPrep = {};
+  STATE.oppWork = {};
+  STATE.oppPriority = null;
   STATE.fam = { early: 45, mid: 45, late: 45, obj: 45 };
   STATE.match = null;
   STATE.summary = null;
@@ -727,7 +733,7 @@ function applyQuickSimLoad(gCount: number, userWon: boolean): void {
   checkBurnoutAfterMatch(STATE.roster.slice(0, 5));
   adjustChemistry(userWon ? 2 : 1);
   evaluatePlayingTimePromises();
-  STATE.scout = Math.max(0, Math.round(STATE.scout * 0.25));
+  dropScout();
 }
 
 /** Simulate today's series. The day goes on afterwards, except in a silent run of many days. */
@@ -745,6 +751,7 @@ export function quickSimMatchToday(silent = false): void {
   const teamMap = Object.fromEntries(STATE.teams.map((x) => [x.id, x]));
   const a = teamMap[um.pair[0]];
   const b = teamMap[um.pair[1]];
+  judgeReport(um.opp, getEnemyPlan(um.opp), 'REGULAR');
   const res = simulateSeries(a, b, 3, 'REGULAR');
   const userWon = res.winner.isUser;
   const gCount = res.games.length;

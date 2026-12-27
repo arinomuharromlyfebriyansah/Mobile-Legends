@@ -71,11 +71,13 @@ import {
   startingLiveRating
 } from './playerPerformance';
 import { validateSwapImportQuota } from './ovr';
+import { logGame } from './gameLog';
+import { dropScout } from './oppScout';
 import { judgeReport } from './oppReport';
 import { staffMatchPrepBonus } from './staff';
 import { getInstruction, instructionEdge, instructionsFor, targetEdge, teamInstructions, userInstructions } from './playerInstructions';
 import { recordMatchLog } from './matchAnalysis';
-import { liveLines, pickAssists, recordSeasonGame } from './seasonStats';
+import { liveLines, pickAssists, recordSeasonGame, type BoxSide } from './seasonStats';
 import { applyMomentToStats, momentText, rollFightMoment, rollObjectiveSteal } from './liveMoments';
 
 /**
@@ -157,7 +159,7 @@ export function startMatchExperience(opts: StartMatchOptions): void {
   STATE.roster.forEach((p) => initPlayerDyn(p));
   // AI coach may counter the user's habitual stance (engine/aiWorld.ts)
   const aiRead = aiMatchStance(opts.opp);
-  const ep = getEnemyPlan(aiRead.countered ? { ...opts.opp, style: aiRead.style } : opts.opp, 1);
+  const ep = getEnemyPlan(aiRead.countered ? { ...opts.opp, style: aiRead.style } : opts.opp, 1, opts.context);
   STATE.match = {
     context: opts.context,
     label: opts.label,
@@ -192,7 +194,7 @@ export function startMatchExperience(opts: StartMatchOptions): void {
     timeoutActiveForGame: false,
     oppStanceDelta: aiRead.countered ? aiRead.delta : 0
   };
-  judgeReport(STATE.match);
+  judgeReport(opts.opp, ep, opts.context);
   prepareTalkLines(STATE.match);
   STATE.screen = 'MATCH';
   requestRender();
@@ -1694,13 +1696,12 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     players: live.pStats.map((ps, i) => ({ id: STATE.roster[i]?.id ?? ps.name, name: ps.name, role: ps.role, rating: ps.rating }))
   });
   if (m.context === 'REGULAR') {
-    recordSeasonGame(
-      [
-        { teamId: 'USER', kills: live.killsU, deaths: live.killsO, turtles: live.turtlesU, lords: live.lordsU, towers: live.turretsU, lines: liveLines(live.pStats, STATE.roster.slice(0, 5), 'USER') },
-        { teamId: m.opp.id, kills: live.killsO, deaths: live.killsU, turtles: live.turtlesO, lords: live.lordsO, towers: live.turretsO, lines: liveLines(live.oppPStats, getMatchStarters(m.opp), m.opp.id) }
-      ],
-      userWon ? 0 : 1
-    );
+    const liveSides: [BoxSide, BoxSide] = [
+      { teamId: 'USER', kills: live.killsU, deaths: live.killsO, turtles: live.turtlesU, lords: live.lordsU, towers: live.turretsU, lines: liveLines(live.pStats, STATE.roster.slice(0, 5), 'USER') },
+      { teamId: m.opp.id, kills: live.killsO, deaths: live.killsU, turtles: live.turtlesO, lords: live.lordsO, towers: live.turretsO, lines: liveLines(live.oppPStats, getMatchStarters(m.opp), m.opp.id) }
+    ];
+    recordSeasonGame(liveSides, userWon ? 0 : 1);
+    logGame(liveSides, userWon ? 0 : 1, m.gameNum, mins, [{ stance: STATE.stance, ...STATE.plan }, { ...m.enemyPlan }], [m.heroDraft?.userBans ?? [], m.heroDraft?.oppBans ?? []]);
   }
   m.games.push(gRec);
   m.lastGame = gRec;
@@ -1756,7 +1757,7 @@ export function finishMatchSeries(): void {
     games: m.games
   };
 
-  STATE.scout = Math.max(0, Math.round(STATE.scout * 0.25));
+  dropScout();
   adjustChemistry(uWon ? 2 : 1);
   if (m.context !== 'PRESEASON') {
     evaluatePlayingTimePromises();

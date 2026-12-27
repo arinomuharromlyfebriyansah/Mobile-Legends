@@ -3,6 +3,7 @@ import { ROLES } from '../data/rosters';
 import type { ActiveMatchState, GamePlan, Role, TacticalStyle } from '../types';
 import { STATE } from '../core/state';
 import { guessFor, opponentReport } from './oppReport';
+import { laneRead } from './oppScout';
 import { calcUserTeamStats, getTacticalMatchup } from './team';
 
 type PhaseKey = 'early' | 'mid' | 'late';
@@ -19,7 +20,7 @@ export function counterOption(cat: PhaseKey, enemyOpt: string): string | null {
 
 /**
  * Staff suggestion for Game 1. Only uses what the player can already see:
- * the opponent's stance and lane ratings, plus what our analyst
+ * the opponent's stance and our estimate of his lanes, plus what our analyst
  * expects of their Early–Late plan as long as he is at least fairly sure (engine/oppReport.ts).
  */
 export function getStaffAdvice(m: ActiveMatchState): AdviceChange[] {
@@ -35,10 +36,9 @@ export function getStaffAdvice(m: ActiveMatchState): AdviceChange[] {
     out.push({ kind: 'stance', from: STATE.stance, to: best, vs: ep.stance });
   }
 
-  const theirs = m.opp.roleRatings;
-  if (theirs) {
+  if (m.opp.roleRatings) {
     const mine = calcUserTeamStats().roleRatings;
-    const lead = (r: Role): number => (mine[r] ?? 0) - (theirs[r] ?? m.opp.power);
+    const lead = (r: Role): number => (mine[r] ?? 0) - laneRead(m.opp, r);
     const lane = ROLES.reduce((a, b) => (lead(b) > lead(a) ? b : a));
     if (lane !== STATE.focusRole && lead(lane) > lead(STATE.focusRole)) {
       out.push({ kind: 'focus', from: STATE.focusRole, to: lane, lead: lead(lane) });

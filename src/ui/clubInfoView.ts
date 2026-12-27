@@ -19,11 +19,19 @@ import { clubEmblem } from './components/emblem';
 import { formStrip, ratingValue, roleTag, statBar, type StatBarTone } from './components/primitives';
 import { renderSubTabs } from './components/tabs';
 import { renderTile, renderTileEmpty } from './components/tile';
+import { knownSignatures } from '../engine/oppScout';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
 import { openPlayerProfileModal, openWorldPlayerModal } from './modals';
 
 let clubInfoBindingsReady = false;
+
+/** His favourites as far as our staff know them. */
+function signatureCell(p: Player): string {
+  const s = knownSignatures(p);
+  const more = s.hidden ? `<span class="txt-muted">${L(`${s.hidden} belum terbaca`, `${s.hidden} unknown`)}</span>` : '';
+  return [s.heroes.slice(0, 3).join(', '), more].filter(Boolean).join(', ') || '–';
+}
 
 export function initClubInfoBindings(): void {
   if (clubInfoBindingsReady) return;
@@ -218,7 +226,7 @@ function renderSquadTab(d: ClubDossier): string {
                       <td class="dt-num">${p.age ?? 20}</td>
                       <td class="dt-num">${scoutOvrCell(p)}</td>
                       <td class="dt-num txt-sec">${scoutPaCell(p)}</td>
-                      <td class="txt-sec club-sig-cell">${(p.signatureHeroes || []).slice(0, 3).join(', ') || '–'}</td>
+                      <td class="txt-sec club-sig-cell">${signatureCell(p)}</td>
                       <td class="dt-num txt-sec">${p.contract ? `${fmtIDR(p.contract.wageMonthlyIDR)}/m · ${p.contract.seasonsLeft}S` : '–'}</td>
                     </tr>
                   `;
@@ -275,7 +283,7 @@ function renderSquadTab(d: ClubDossier): string {
                       <td class="dt-num">${p.age ?? 18}</td>
                       <td class="dt-num">${scoutOvrCell(p)}</td>
                       <td class="dt-num txt-info">${scoutPaCell(p)}</td>
-                      <td class="txt-sec club-sig-cell">${(p.signatureHeroes || []).slice(0, 3).join(', ') || '–'}</td>
+                      <td class="txt-sec club-sig-cell">${signatureCell(p)}</td>
                     </tr>
                   `
                     )

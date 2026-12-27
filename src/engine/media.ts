@@ -1,6 +1,8 @@
 import type { MediaState, Player, PressConference, PressQuestion, Role, Team } from '../types';
 import { L, t } from '../core/i18n';
 import { clamp } from '../core/rng';
+import { ROLES } from '../data/rosters';
+import { laneRead } from './oppScout';
 import { requestRender, STATE } from '../core/state';
 import { ensureAiClubs } from './aiClubs';
 import { adjustBoardConfidence, getDerbyInfo } from './boardEngine';
@@ -299,8 +301,7 @@ function sendMoodLetter(facts: Facts, slots: Slots): void {
 
 /** The analyst's short read on tomorrow's opponent. */
 function sendOpponentPreview(opp: Team): void {
-  if (!opp.roleRatings) return;
-  const lane = (Object.entries(opp.roleRatings) as [Role, number][]).sort((a, b) => a[1] - b[1])[0][0];
+  const lane = [...ROLES].sort((a, b) => laneRead(opp, a) - laneRead(opp, b))[0];
   const sorted = [...STATE.teams].sort((a, b) => b.wins - a.wins || b.gameW - b.gameL - (a.gameW - a.gameL));
   const rank = sorted.findIndex((x) => x.id === opp.id) + 1;
   const settled = STATE.calDay >= 21;
@@ -311,7 +312,7 @@ function sendOpponentPreview(opp: Team): void {
     facts: { prevLost: meeting === 'lost', prevWon: meeting === 'won', oppStreak: opp.streak, oppBottom: settled && rank >= 8, oppTop: settled && rank === 1 },
     slots: { lawan: opp.name, gaya: style, lane, oppBeruntun: numberWord(opp.streak) },
     reportOppId: opp.id,
-    chips: [`Posisi ${rank}`, `Menang ${opp.wins}, kalah ${opp.losses}`, `Lane terlemah: ${lane}`],
+    chips: [`Posisi ${rank}`, `Menang ${opp.wins}, kalah ${opp.losses}`, `Lane yang diincar: ${lane}`],
     titleEn: `Next opponent: ${opp.name}`,
     bodyEn: `${opp.name} play ${style}. Their weakest lane is ${lane}.`
   });

@@ -4,6 +4,7 @@ import { STATE } from '../core/state';
 import { ROLES } from '../data/rosters';
 import { getEffectiveMetaTier, getHeroByName, getHeroMetaScore, HEROES } from '../data/heroes';
 import { shownSeason } from './seasonFlow';
+import { logGame, resetGameLog, simulatedBans, type LoggedPlan } from './gameLog';
 import { deathWeight, killWeight, pickWeighted } from './playerPerformance';
 
 /**
@@ -52,6 +53,7 @@ export function resetSeasonStats(season: number): void {
       if (alive.has(id)) (kept[id] ??= []).push(toLine(old.season, p, old.userClubId ?? STATE.config.franchiseId));
     });
   }
+  resetGameLog(season);
   STATE.statsArchive = kept;
   STATE.seasonStats = { season, userClubId: STATE.config.franchiseId, players: {}, teams: {} };
 }
@@ -131,7 +133,7 @@ export interface SimSide {
  * Same rules as the live engine for kills, deaths and assists. Uses its own random numbers,
  * so it never changes a result.
  */
-export function recordSimulatedGame(sides: [SimSide, SimSide], winner: 0 | 1, gameNum: number): void {
+export function recordSimulatedGame(sides: [SimSide, SimSide], winner: 0 | 1, gameNum: number, mins: number, plans: [LoggedPlan, LoggedPlan]): void {
   const rng = hashSeed(`BOX-${STATE.seed}-${STATE.seasonNum}-${STATE.calDay}-${sides[0].team.id}-${sides[1].team.id}-${gameNum}`);
   const picked = new Set<string>();
   const lines = sides.map((s) =>
@@ -173,6 +175,7 @@ export function recordSimulatedGame(sides: [SimSide, SimSide], winner: 0 | 1, ga
     lines: lines[x]
   }));
   recordSeasonGame([box[0], box[1]], winner);
+  logGame([box[0], box[1]], winner, gameNum, mins, plans, simulatedBans(sides.map((s) => s.starters) as [(Player | null)[], (Player | null)[]], picked, rng));
 }
 
 /** Each teammate may help with a kill, good teamfighters more often: about two assists per kill on average. */

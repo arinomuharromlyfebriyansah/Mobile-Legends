@@ -34,7 +34,7 @@ const TAB_SEARCH_ITEMS: { tab: HubTab; ic: IconName; idLbl: string; enLbl: strin
   { tab: 'KNOCKOUT', ic: 'swords', idLbl: 'Playoff & Internasional', enLbl: 'Playoffs & International', kw: 'bracket grand final msc m series dunia' },
   { tab: 'SCOUTING', ic: 'search', idLbl: 'Scouting & Bursa', enLbl: 'Scouting & Pool', kw: 'scout transfer market player pool' },
   { tab: 'MEDIA', ic: 'megaphone', idLbl: 'Media & Fans', enLbl: 'Media & Fans', kw: 'pers press konferensi fans berita headline' },
-  { tab: 'ANALYSIS', ic: 'activity', idLbl: 'Analisis Tim', enLbl: 'Team Analysis', kw: 'analisis statistik faktor form insight report' },
+  { tab: 'ANALYSIS', ic: 'activity', idLbl: 'Data Hub', enLbl: 'Data Hub', kw: 'data hub lawan draft scouting analisis statistik faktor form insight report' },
   { tab: 'STAFF', ic: 'graduationCap', idLbl: 'Staf & Fasilitas', enLbl: 'Staff & Facilities', kw: 'staff coach analyst physio psychologist facility upgrade' },
   { tab: 'FINANCES', ic: 'wallet', idLbl: 'Keuangan & Kontrak', enLbl: 'Finances & Contracts', kw: 'budget gaji wage contract uang' },
   { tab: 'BOARD', ic: 'building', idLbl: 'Board & Karir', enLbl: 'Board & Career', kw: 'manajemen confidence target objektif' },

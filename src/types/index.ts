@@ -847,6 +847,30 @@ export interface StaffNewcomer {
   real: boolean;
 }
 
+/** One finished regular season game. Every pair is [first club, second club]; heroes stand in lane order. */
+export interface GameLogEntry {
+  day: number;
+  g: number;
+  teams: [string, string];
+  winner: 0 | 1;
+  mins: number;
+  kills: [number, number];
+  turtles: [number, number];
+  lords: [number, number];
+  players: [string[], string[]];
+  picks: [string[], string[]];
+  bans: [string[], string[]];
+  stance: [TacticalStyle, TacticalStyle];
+  /** Early, mid, late and lord. */
+  plans: [string[], string[]];
+}
+export interface GameLog {
+  season: number;
+  games: GameLogEntry[];
+  /** The last games of every club in the season before, for the first weeks. */
+  before: GameLogEntry[];
+}
+
 /** One proposal from the weekly staff meeting (engine/staffNotes.ts). */
 export interface StaffNote {
   kind: 'PROMOTE' | 'REST' | 'FIT' | 'TALK';
@@ -967,6 +991,8 @@ export interface InboxMessage {
   staffNotesId?: string;
   /** Next opponent whose report stands under the letter. */
   reportOppId?: string;
+  /** The letter opens the Data Hub. */
+  dataHub?: boolean;
   /** Leads to our staff. */
   staffPage?: boolean;
   /** Player of another club on offer. */
@@ -1966,6 +1992,14 @@ export interface GameState {
   scoutAssignments: ScoutAssignment[];
   clubStaff: ClubStaffState | null;
   staffNotes?: StaffNotes[];
+  /** Every regular season game: draft, plans and objectives (engine/gameLog.ts). */
+  gameLog?: GameLog;
+  /** Video work on opponents after the next one, 0-100 per series. The next opponent's is `scout`. */
+  oppPrep?: Record<string, number>;
+  /** Days of analyst work put into each coming series (engine/oppScout.ts). */
+  oppWork?: Record<string, number>;
+  /** The series the analyst puts first; null for the next one. */
+  oppPriority?: string | null;
   /** How often our analyst read the opponent right this season (engine/oppReport.ts). */
   analystLog?: { season: number; name: string; right: number; total: number; last: string };
   staffCareer: StaffCareerState | null;

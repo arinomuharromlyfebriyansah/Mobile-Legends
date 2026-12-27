@@ -40,15 +40,15 @@ function recentRow(e: MatchLogEntry): string {
 
 export function renderAnalysisTab(): string {
   if (STATE.config.gameType !== 'CAREER_S18') {
-    return `<section class="page-panel">${renderTileEmpty(L('Analisis tim tersedia di Mode Career.', 'Team analysis is available in Career Mode.'))}</section>`;
+    return `<div>${renderTileEmpty(L('Analisis tim tersedia di Mode Career.', 'Team analysis is available in Career Mode.'))}</div>`;
   }
   const a = analyzeSeason();
   const log = seasonLog();
   if (!a.games) {
-    return `<section class="page-panel">${renderTileEmpty(
+    return `<div>${renderTileEmpty(
       L('Belum ada pertandingan musim ini.', 'No matches played this season yet.'),
       L('Setiap game (live maupun quick sim) dianalisis otomatis oleh staf.', 'Every game (live or quick sim) is analysed automatically by the staff.')
-    )}</section>`;
+    )}</div>`;
   }
   const insights = buildInsights(a);
 
@@ -139,13 +139,8 @@ export function renderAnalysisTab(): string {
   });
 
   return `
-    <section class="page-panel staff-page">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">${L('Analisis Tim', 'Team Analysis')}</h1>
-          <div class="page-subtitle">${L(`Musim S${STATE.seasonNum} · dianalisis staf dari setiap game live & quick sim.`, `Season S${STATE.seasonNum} · analysed by the staff from every live & quick-sim game.`)}</div>
-        </div>
-      </div>
+    <div>
+      <p class="page-subtitle">${L(`Musim S${STATE.seasonNum}, dirangkum staf dari setiap game kita.`, `Season S${STATE.seasonNum}, put together by the staff from every game of ours.`)}</p>
       <div class="tile-grid">
         ${summary}
         ${insightTile}
@@ -154,6 +149,6 @@ export function renderAnalysisTab(): string {
         ${playerTile}
         ${recentTile}
       </div>
-    </section>
+    </div>
   `;
 }

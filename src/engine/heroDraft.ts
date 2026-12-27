@@ -18,6 +18,7 @@ import type {
 import { L } from '../core/i18n';
 import { clamp, hashSeed } from '../core/rng';
 import { requestRender, STATE } from '../core/state';
+import { knownSignatures } from './oppScout';
 import { getClubRosterFromWorld } from '../data/activeDatabase';
 import {
   generateSeasonalPatch,
@@ -654,7 +655,8 @@ function aiPickOrBanHero(m: ActiveMatchState, draft: HeroDraftState, side: 'U' |
   if (!avail.length) return HEROES[0].id;
 
   const userPlayers = getUserDraftPlayers();
-  const oppPlayers = getOppDraftPlayers(m);
+  // Our own staff only draft against what they know
+  const oppPlayers = side === 'U' ? knownOppPlayers(m) : getOppDraftPlayers(m);
   const myPlayers = side === 'U' ? userPlayers : oppPlayers;
   const enemyPlayers = side === 'U' ? oppPlayers : userPlayers;
   const myPicks = side === 'U' ? draft.userPicks : draft.oppPicks;
@@ -994,13 +996,25 @@ export interface HeroDraftHint {
   score: number;
 }
 
+/** Their five as our staff know them: favourites nobody has seen are left out of the hints. */
+export function knownOppPlayers(m: ActiveMatchState): DraftPlayerInfo[] {
+  const all = getOppDraftPlayers(m);
+  if (STATE.config.gameType !== 'CAREER_S18' || m.context === 'INTL') return all;
+  const five = getClubRosterFromWorld(STATE.worldPlayers, m.opp.id).slice(0, 5);
+  return all.map((x, i) => {
+    if (!five[i]) return x;
+    const known = new Set(knownSignatures(five[i]).heroes.map((n) => getHeroByName(n)?.id));
+    return { ...x, sigIds: x.sigIds.filter((id) => known.has(id)) };
+  });
+}
+
 export function getHeroDraftHints(m: ActiveMatchState, draft: HeroDraftState): Record<string, HeroDraftHint> {
   const step = getCurrentDraftStep(draft);
   if (!step || step.side !== 'U') return {};
   const patch = ensureSeasonalPatch();
   const used = getUsedHeroIds(draft);
   const userPlayers = getUserDraftPlayers();
-  const oppPlayers = getOppDraftPlayers(m);
+  const oppPlayers = knownOppPlayers(m);
   const openRoles = getOpenRoles(draft.userPicks);
   const hints: Record<string, HeroDraftHint> = {};
 

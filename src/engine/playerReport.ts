@@ -8,6 +8,7 @@ import { ageBase, annualGrowth, environmentParts, findMentor, formFactor, gapFac
 import { familiarPts, signaturePts, unfamiliarPts } from './heroDraft';
 import { getInstruction, instructionFit, instructionsFor, userInstructions, type InstructionDef } from './playerInstructions';
 import { DURABILITY, durabilityLevel } from './fitness';
+import { knownSignatures } from './oppScout';
 import { PRESSURE } from './pressure';
 import { futureLevel } from './playerFuture';
 import { ensurePersonality } from './playerChat';
@@ -78,6 +79,8 @@ export interface HeroUse {
 
 export interface DraftUse {
   signatures: HeroUse[];
+  /** Favourites our staff have not seen yet. */
+  unknown: number;
   /** Draft points for one of his signature heroes. */
   signaturePts: number;
   /** Draft points for any other hero of his lane; negative when his pool is too small. */
@@ -87,7 +90,8 @@ export interface DraftUse {
 export function draftUse(p: Player): DraftUse {
   const hpl = Math.round(knownAttrs(p).heroPool);
   return {
-    signatures: (p.signatureHeroes ?? []).map((name) => {
+    unknown: knownSignatures(p).hidden,
+    signatures: knownSignatures(p).heroes.map((name) => {
       const h = getHeroByName(name);
       return { name, meta: h ? getEffectiveMetaTier(h, STATE.currentPatch) : null };
     }),

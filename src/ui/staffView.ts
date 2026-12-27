@@ -56,6 +56,7 @@ import { attributeSheet, attrTone as tone, postFits, staffFlag, stageLine } from
 import { renderSubTabs } from './components/tabs';
 import { renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
+import { initDataHubBindings } from './dataHubView';
 import { analystRecord, initStaffNotesBindings } from './staffNotesView';
 import { bidLink, closeBid, initStaffBidBindings, openBid, renderBidCard } from './staffBidView';
 import { icon } from './icons';
@@ -157,6 +158,7 @@ export function initStaffBindings(): void {
   ready = true;
   initStaffBidBindings();
   initStaffNotesBindings();
+  initDataHubBindings();
   registerActions({
     'sf-tab': (el) => {
       tab = el.dataset.tabId === 'MARKET' ? 'MARKET' : 'TEAM';

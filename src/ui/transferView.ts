@@ -218,6 +218,7 @@ export function renderLetterActions(m: InboxMessage): string {
   if (m.staffBidId) return renderBidLetter(m.staffBidId);
   if (m.staffNotesId) return renderStaffNotes(m.staffNotesId);
   if (m.reportOppId) return renderOppReport(m.reportOppId);
+  if (m.dataHub) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="dh-open">${L('Buka Data Hub', 'Open the Data Hub')}</button></div>`;
   if (m.staffPage) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-home">${L('Lihat staf', 'See the staff')}</button></div>`;
   if (m.staffContracts) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-contracts">${L('Lihat kontrak staf', 'See staff contracts')}</button></div>`;
   if (m.staffRole) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-applicants" data-role="${m.staffRole}">${L('Lihat pelamar', 'See the applicants')}</button></div>`;

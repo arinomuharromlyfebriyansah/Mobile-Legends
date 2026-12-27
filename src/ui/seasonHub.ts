@@ -58,7 +58,7 @@ import {
 } from '../engine/scouting';
 import { scoutKnowledgeCell, scoutOvrCell, scoutPaCell } from './components/scoutDisplay';
 import { renderStaffTab } from './staffView';
-import { renderAnalysisTab } from './analysisView';
+import { renderDataHub } from './dataHubView';
 import { renderMediaTab } from './mediaView';
 import { renderTacticsTab } from './tacticsView';
 import {
@@ -130,6 +130,8 @@ import { renderSubTabs } from './components/tabs';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { onGlobalKeydown, onOutsideClick, registerActions } from './events';
 import { handleFinanceTableSort, openRenewContractModal, renderFinancesTab } from './financesView';
+import { laneLeads } from '../engine/oppInsights';
+import { powerRead } from '../engine/oppScout';
 import { reportLine } from './staffNotesView';
 import { icon, stripEmoji } from './icons';
 import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlayerModal, refreshProfile } from './modals';
@@ -583,7 +585,7 @@ export function renderCalendarTab(): string {
                   <div class="cal-opp-short">vs ${um.opp.short}</div>
                   <div class="cal-opp-meta">
                     <button type="button" class="link-btn cal-opp-link" data-action="dash-open-club" data-club="${um.opp.id}">${um.opp.name}</button>
-                    <span class="txt-muted num">(${um.opp.power})</span>
+                    <span class="txt-muted num">(± ${powerRead(um.opp)})</span>
                   </div>
                 </div>
               `
@@ -2124,9 +2126,7 @@ function renderOverviewDashboard(
 
   if (targetOpp) {
     const derby = getDerbyInfo(STATE.config.franchiseId, targetOpp.id);
-    const weakestRole = targetOpp.roleRatings
-      ? Object.entries(targetOpp.roleRatings).sort((a, b) => a[1] - b[1])[0]
-      : ['EXP', targetOpp.power];
+    const target = laneLeads(targetOpp)[0];
     const tac = getTacticalMatchup(STATE.stance, targetOpp.style);
     const matchDateStr = todayMatch
       ? `${todayMatch.label} (Bo${todayMatch.bestOf}), ${fmtDay(STATE.calDay, true)}`
@@ -2146,7 +2146,7 @@ function renderOverviewDashboard(
         </div>
         <div class="nm-tags">
           ${derby ? `<span class="tag red">${L(derby.nameId, derby.nameEn)}</span>` : todayMatch ? `<span class="tag gold">MATCHDAY</span>` : `<span class="tag">${t('styles')[targetOpp.style].name}</span>`}
-          <span class="tag cyan num">Power ${targetOpp.power}</span>
+          <span class="tag cyan">Power <span class="num">± ${powerRead(targetOpp)}</span></span>
         </div>
       </div>
 
@@ -2155,8 +2155,8 @@ function renderOverviewDashboard(
           <div class="nm-section-lbl">${L('Susunan lawan', 'Opponent Lineup')}</div>
           <div class="nm-lineup">${(targetOpp.rosterNames || []).join(' · ') || L('Data roster belum tersedia', 'Roster data unavailable')}</div>
           <div class="nm-intel-row">
-            <span class="kv-lbl">${L('Lane Terlemah', 'Weak Lane')}</span>
-            <span class="txt-loss num">${weakestRole[0]} (${weakestRole[1]})</span>
+            <span class="kv-lbl">${L('Lane yang layak diincar', 'Lane to go for')}</span>
+            <span class="${target.lead >= 1 ? 'txt-win' : 'txt-sec'}">${target.role}${target.lead < 1 ? `, ${L('tetapi tidak ada yang jelas lemah', 'but none is clearly weak')}` : ''}</span>
           </div>
           <div class="nm-intel-row">
             <span class="kv-lbl">${L('Gaya main', 'Tactical Matchup')}</span>
@@ -2204,8 +2204,8 @@ function renderOverviewDashboard(
             : ''
         }
       </div>
-      <button type="button" class="tile-link-btn" data-action="dash-open-club" data-club="${targetOpp.id}" data-subtab="TACTICS">
-        ${icon('eye', 13)} ${L('Profil lawan', 'Opponent Dossier')}
+      <button type="button" class="tile-link-btn" data-action="dh-open" data-opp="${targetOpp.id}">
+        ${icon('eye', 13)} ${L('Laporan lawan', 'Opponent report')}
       </button>
     `;
   } else {
@@ -2597,7 +2597,7 @@ export function renderSeason(): string {
     ${STATE.hubTab === 'SCOUTING' ? `${!registrationOpen() && !STATE.offSeason ? `<div class="match-callout callout-warn mb-10"><span class="txt-bold">${icon('lock', 13)} ${L('Bursa transfer ditutup.', 'The transfer window is closed.')}</span> <span class="txt-sec">${L('Transfer dan peminjaman dibuka lagi setelah musim berakhir. Selama musim, pemain hanya bisa naik dan turun antara tim MPL dan MDL.', 'Transfers and loans reopen after the season. During the season players can only move between your MPL and MDL teams.')}</span></div>` : ''}${renderScoutingTab()}` : ''}
     ${STATE.hubTab === 'FINANCES' ? renderFinancesTab() : ''}
     ${STATE.hubTab === 'STAFF' ? renderStaffTab() : ''}
-    ${STATE.hubTab === 'ANALYSIS' ? renderAnalysisTab() : ''}
+    ${STATE.hubTab === 'ANALYSIS' ? renderDataHub() : ''}
     ${STATE.hubTab === 'MEDIA' ? renderMediaTab() : ''}
     ${STATE.hubTab === 'BOARD' ? renderBoardTab() : ''}
     ${STATE.hubTab === 'SAVES' ? renderSavesTab() : ''}

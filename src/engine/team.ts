@@ -29,6 +29,8 @@ import { calcRoleOvr, generatePlayerAttrs, generatePlayerBio } from './ovr';
 import { exPlayerEdge, exPlayersOf } from './exPlayers';
 import { instructionEdge, targetEdge, teamInstructions } from './playerInstructions';
 import { recordMatchLog } from './matchAnalysis';
+import type { LoggedPlan } from './gameLog';
+import { upcomingFixture } from './oppScout';
 import { recordSimulatedGame } from './seasonStats';
 
 /**
@@ -198,36 +200,54 @@ export function evalPhaseMatchup(cat: PlanCategory, myId: string, enId: string):
   return { bonus: 0, note: L('Seimbang', 'Even') };
 }
 
-/** One series against this opponent: the same from the day before until its first game. */
-export function seriesKey(opp: Team): string {
+/**
+ * One series against this opponent: the same from the day the season is drawn up until its first game, so that a report
+ * written two weeks ahead is about the plan they will really use. A cup game is a series of its own.
+ */
+export function seriesKey(opp: Team, context: MatchContext | undefined = STATE.match?.opp.id === opp.id ? STATE.match.context : undefined): string {
   const us = STATE.teams.find((x) => x.isUser);
-  return `${STATE.seasonNum || 18}_${opp.id}_${us ? us.wins + us.losses : 0}_${STATE.playoffs?.round ?? '-'}_${STATE.intl?.round ?? '-'}`;
+  const played = us ? us.wins + us.losses : 0;
+  const knockout = Boolean(STATE.playoffs || STATE.intl);
+  const nth = context === 'PRESEASON' ? 'CUP' : knockout ? played : (upcomingFixture(opp.id)?.nth ?? played);
+  return `${STATE.seasonNum || 18}_${opp.id}_${nth}_${STATE.playoffs?.round ?? '-'}_${STATE.intl?.round ?? '-'}`;
 }
 /** How often a coach leaves the textbook of his style in one phase, so that his plan has to be read and not looked up. */
 const OWN_IDEA = 0.35;
 
-export function getEnemyPlan(opp: Team, gameNum = 1): EnemyPlan {
-  const st: TacticalStyle = opp.style || 'BALANCED';
-  const presets: Record<TacticalStyle, Omit<EnemyPlan, 'focusRole' | 'gameNum'>> = {
-    AGGRO: { stance: 'AGGRO', early: 'INVADE', mid: 'GROUP', late: 'PICK', turtle: 'CONTEST', lord: 'BURST' },
-    OBJ: { stance: 'OBJ', early: 'GANK', mid: 'TEMPO', late: 'FRONT', turtle: 'DANCE', lord: 'DANCE' },
-    SCALE: { stance: 'SCALE', early: 'FREEZE', mid: 'SPLIT', late: 'HIGHGROUND', turtle: 'TRADE', lord: 'SPLIT' },
-    BALANCED: { stance: 'BALANCED', early: 'PLATES', mid: 'PICK', late: 'FRONT', turtle: 'DANCE', lord: 'CONTEST_TF' }
-  };
-  const base = presets[st];
+export function getEnemyPlan(opp: Team, gameNum = 1, context?: MatchContext): EnemyPlan {
   let focusRole: Role = 'GOLD';
   if (opp.roleRatings) {
     const entries = Object.entries(opp.roleRatings) as [Role, number][];
     const top = entries.sort((a, b) => b[1] - a[1])[0];
     if (top) focusRole = top[0];
   }
-  const plan: EnemyPlan = { ...base, focusRole, gameNum };
+  return { ...planFor(opp.style || 'BALANCED', seriesKey(opp, context)), focusRole, gameNum };
+}
+
+/** The textbook plan of each style. */
+export const STYLE_PLANS: Record<TacticalStyle, Omit<EnemyPlan, 'focusRole' | 'gameNum'>> = {
+  AGGRO: { stance: 'AGGRO', early: 'INVADE', mid: 'GROUP', late: 'PICK', turtle: 'CONTEST', lord: 'BURST' },
+  OBJ: { stance: 'OBJ', early: 'GANK', mid: 'TEMPO', late: 'FRONT', turtle: 'DANCE', lord: 'DANCE' },
+  SCALE: { stance: 'SCALE', early: 'FREEZE', mid: 'SPLIT', late: 'HIGHGROUND', turtle: 'TRADE', lord: 'SPLIT' },
+  BALANCED: { stance: 'BALANCED', early: 'PLATES', mid: 'PICK', late: 'FRONT', turtle: 'DANCE', lord: 'CONTEST_TF' }
+};
+
+/** The plan of a coach for one series: his style, with an idea of his own now and then. */
+export function planFor(style: TacticalStyle, key: string): Omit<EnemyPlan, 'focusRole' | 'gameNum'> {
+  const plan = { ...STYLE_PLANS[style] };
   if (STATE.config.gameType === 'CAREER_S18')
     (['early', 'mid', 'late', 'turtle', 'lord'] as const).forEach((cat) => {
-      const rng = hashSeed(`PLAN_${seriesKey(opp)}_${cat}_${STATE.seed || 'X'}`);
+      const rng = hashSeed(`PLAN_${key}_${cat}_${STATE.seed || 'X'}`);
       if (rng() < OWN_IDEA) plan[cat] = GAMEPLAN_OPTS[cat][Math.floor(rng() * GAMEPLAN_OPTS[cat].length)].id;
     });
   return plan;
+}
+
+/** What a side played in a simulated game, for the record. */
+function loggedPlan(tm: Team, foe: Team, stance: TacticalStyle, gameNum: number): LoggedPlan {
+  if (tm.isUser) return { stance, ...STATE.plan };
+  if (foe.isUser) return { ...getEnemyPlan(tm, gameNum), stance };
+  return { ...planFor(tm.style || 'BALANCED', `${STATE.seasonNum || 18}_${tm.id}_${foe.id}_${STATE.calDay}`), stance };
 }
 
 export function adaptEnemyPlan(m: ActiveMatchState, lastGame: GameResultRecord | null): void {
@@ -500,7 +520,10 @@ export function simulateSeries(
     // Same level as the live engine (about 18 against 11)
     const winKills = 12 + Math.floor(rng() * 13);
     const loseKills = Math.max(1, winKills - 3 - Math.floor(rng() * 8));
-    const mins = 12 + Math.floor(rng() * 11);
+    // Teams that are strong early win quickly, teams that scale need time
+    const wp = (aWins ? perfA : perfB).phase;
+    const tempo = clamp((wp.late - wp.early) * 0.5 + { AGGRO: -1.5, OBJ: -0.5, BALANCED: 0, SCALE: 1.5 }[stanceOf(winTeam)], -4, 4);
+    const mins = Math.round(clamp(12 + Math.floor(rng() * 11) + tempo, 11, 25));
     const moments = getLang() === 'id'
       ? [`Retribution Lord steal krusial menit ${mins - 2}!`, `Wipeout 5-0 di pit Lord!`, `Split push straight push ke Base!`, `Snowball bersih sejak Turtle pertama!`]
       : [`Clutch Retribution Lord steal at ${mins - 2}m!`, `Clean 5-0 wipeout at Lord pit!`, `Unstoppable straight push to Base!`, `Relentless snowball from first Turtle!`];
@@ -558,7 +581,9 @@ export function simulateSeries(
           { team: teamB, starters: startersB, slots: perfB.slots, ratings: ratingsB, kills: aWins ? loseKills : winKills, objMacro: perfB.objMacro }
         ],
         aWins ? 0 : 1,
-        g
+        g,
+        mins,
+        [loggedPlan(teamA, teamB, stanceOf(teamA), g), loggedPlan(teamB, teamA, stanceOf(teamB), g)]
       );
     }
     if (userOpp && factors) {

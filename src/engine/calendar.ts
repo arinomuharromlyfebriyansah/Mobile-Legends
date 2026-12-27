@@ -34,6 +34,7 @@ import { applyAttrGrowth } from './ovr';
 import { developSquadSession, postDevelopmentReport } from './development';
 import { scoutTick } from './scouting';
 import { adjustChemistry, tickDailyBurnoutRecovery, trainingChemDelta, tryHeroPoolExpansion } from './lockerRoom';
+import { addVideoWork, oppScoutTick } from './oppScout';
 import { staffNotesTick } from './staffNotes';
 import { staffDailyTick, staffMoraleBaseShift, staffRecoveryBonus } from './staff';
 import { mediaDailyTick, onUpcomingBigMatch } from './media';
@@ -166,7 +167,7 @@ export function applyTrainingSlot(sessId: TrainSessionId, isSubOnly = false): vo
   (Object.entries(s.fam) as [keyof Familiarity, number][]).forEach(([k, v]) => {
     STATE.fam[k] = clamp(Math.round(STATE.fam[k] + v), 10, 100);
   });
-  if (s.scout) STATE.scout = clamp(Math.round(STATE.scout + s.scout), 0, 100);
+  if (s.scout) addVideoWork(s.scout);
 }
 
 export function overnightRecovery(): void {
@@ -184,6 +185,7 @@ export function overnightRecovery(): void {
   scoutTick(1);
   staffDailyTick(1);
   staffNotesTick();
+  oppScoutTick();
   // Media: expire unanswered press conferences; pre-match press the day before a derby
   mediaDailyTick();
   if (STATE.screen === 'SEASON' && STATE.config.gameType === 'CAREER_S18') {

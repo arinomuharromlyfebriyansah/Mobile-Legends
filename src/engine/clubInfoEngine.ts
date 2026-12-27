@@ -1,4 +1,6 @@
 import { getClubHeadCoach } from './coachCarousel';
+import { knownSignatures } from './oppScout';
+import { estOvr } from './scouting';
 import { pendingScreen } from './seasonFlow';
 import type {
   ClubH2HRecord,
@@ -541,12 +543,12 @@ function computeMustBans(starters: Player[]): ClubMustBanHero[] {
   const seen = new Set<string>();
 
   starters.forEach((p) => {
-    (p.signatureHeroes || []).forEach((hName, idx) => {
+    knownSignatures(p).heroes.forEach((hName, idx) => {
       const h = getHeroByName(hName);
       if (!h || seen.has(h.id)) return;
       seen.add(h.id);
       const tier = getEffectiveMetaTier(h, patch);
-      const score = p.rating * 0.8 + getHeroMetaScore(tier) * 5 + (idx === 0 ? 4 : 0);
+      const score = estOvr(p) * 0.8 + getHeroMetaScore(tier) * 5 + (idx === 0 ? 4 : 0);
       candidates.push({
         heroId: h.id,
         heroName: h.name,
@@ -569,7 +571,7 @@ function buildLaneStrengths(starters: Player[], fallbackRoleRatings?: Record<Rol
       role,
       playerName: p ? p.baseName : `${fallbackShort} ${role}`,
       playerId: p ? p.id : null,
-      ovr: p ? p.rating : Math.round(fallbackRoleRatings?.[role] ?? 78),
+      ovr: p ? estOvr(p) : Math.round(fallbackRoleRatings?.[role] ?? 78),
       tag: 'NORMAL'
     };
   });

@@ -10,6 +10,7 @@ import { checkImportQuota, natFlag, validateSwapImportQuota } from '../engine/ov
 import { getMatchStarters } from '../engine/playerPerformance';
 import { guessFor, opponentReport, type Sure } from '../engine/oppReport';
 import { estOvr } from '../engine/scouting';
+import { laneRead, powerRead } from '../engine/oppScout';
 import { guessLine, sureText } from './staffNotesView';
 import { calcUserTeamStats, effRating, evalPhaseMatchup, getTacticalMatchup, moraleBadge } from '../engine/team';
 import { talkQuote } from '../engine/teamTalk';
@@ -91,7 +92,7 @@ function matchTile(m: ActiveMatchState, power: number): string {
         <div>${teamPlate({ teamId: m.opp.id, nameHtml: `<button type="button" class="link-btn match-opp-link" data-action="match-open-club" data-club="${m.opp.id}" data-subtab="TACTICS">${club(m.opp.name)}</button>`, side: 'o' })}</div>
         <div class="pm-under num">${t('power')} ${ratingValue(power)} · ${styles[STATE.stance].name}</div>
         <div class="pm-under"><span class="tag ${tac.bonus > 0 ? 'green' : tac.bonus < 0 ? 'red' : ''}">${stripEmoji(tac.note)}</span></div>
-        <div class="pm-under pm-under-o num">${t('power')} ${ratingValue(m.opp.power)} · ${styles[m.enemyPlan.stance].name}</div>
+        <div class="pm-under pm-under-o num">${t('power')} ± ${ratingValue(powerRead(m.opp))} · ${styles[m.enemyPlan.stance].name}</div>
       </div>`
   });
 }
@@ -109,7 +110,7 @@ export function lineup(m: ActiveMatchState, between = false): Panel {
     const p = STATE.roster[i];
     const opp = their[i];
     const a = Math.round(mine[role] ?? 0);
-    const b = Math.round(m.opp.roleRatings?.[role] ?? (opp ? estOvr(opp) : m.opp.power));
+    const b = Math.round(laneRead(m.opp, role));
     const name = opp?.baseName ?? m.opp.rosterNames?.[i]?.split(':')[1] ?? '–';
     const stam = p?.stamina ?? 92;
     const mood = moraleBadge(p?.morale ?? 74);
@@ -184,9 +185,8 @@ function planLines(m: ActiveMatchState, advice: AdviceChange[], blind = false): 
   const ep = m.enemyPlan;
   const styles = t('styles');
   const mine = calcUserTeamStats().roleRatings;
-  const lanes = m.opp.roleRatings;
-  const lead = (r: Role): number => (mine[r] ?? 0) - (lanes?.[r] ?? m.opp.power);
-  const gap = (r: Role): string => (lanes ? (lead(r) >= 0 ? L(`Lane ini unggul ${lead(r).toFixed(1)} poin`, `We lead this lane by ${lead(r).toFixed(1)}`) : L(`Lane ini tertinggal ${Math.abs(lead(r)).toFixed(1)} poin`, `We trail in this lane by ${Math.abs(lead(r)).toFixed(1)}`)) : '');
+  const lead = (r: Role): number => (mine[r] ?? 0) - laneRead(m.opp, r);
+  const gap = (r: Role): string => (Math.abs(lead(r)) < 1 ? L('Menurut perkiraan, lane ini seimbang', 'Our estimate has this lane even') : lead(r) > 0 ? L(`Perkiraan: unggul sekitar ${Math.round(lead(r))} poin`, `Our estimate: ahead by about ${Math.round(lead(r))}`) : L(`Perkiraan: tertinggal sekitar ${Math.round(-lead(r))} poin`, `Our estimate: behind by about ${Math.round(-lead(r))}`));
   const out: PlanLine[] = [];
   const report = blind ? null : opponentReport(m.opp);
   const line = (key: PlanRow, label: string, current: string, options: Choice[], foe: string, bonus: number | null, foeId?: string, guess?: Sure): void => {

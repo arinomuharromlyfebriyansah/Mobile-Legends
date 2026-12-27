@@ -389,8 +389,9 @@ function matchColumns(s: Seen): string {
       `${
         draft.signatures.length
           ? `<ul class="pf-heroes">${draft.signatures.map((h) => `<li>${heroImage(h.name, 32)}<span>${h.name}</span>${h.meta ? `<span class="pf-meta ${h.meta === 'S' ? 'txt-win' : 'txt-muted'}" title="${L(`Tier ${h.meta} di patch ini`, `Tier ${h.meta} this patch`)}">${h.meta}</span>` : ''}</li>`).join('')}</ul>`
-          : `<p class="pf-note">${L('Belum punya hero andalan. Latihan hero pool bisa menambahnya.', 'No signature hero yet. Hero pool training can add one.')}</p>`
+          : draft.unknown ? '' : `<p class="pf-note">${L('Belum punya hero andalan. Latihan hero pool bisa menambahnya.', 'No signature hero yet. Hero pool training can add one.')}</p>`
       }
+      ${draft.unknown ? `<p class="pf-note">${L(`${draft.unknown} hero andalan belum terbaca. Pantau pemainnya, atau tunggu laporan lengkap tentang klubnya.`, `${draft.unknown} favourites are unknown. Scout him, or wait for the full report on his club.`)}</p>` : ''}
       <div class="kv-list">
         ${row(L('Nilai draft andalan / lain', 'Draft value, his / other'), `<span class="num"><span class="txt-win">${signed(draft.signaturePts)}</span> / <span class="${tone(draft.otherPts)}">${signed(draft.otherPts)}</span></span>`)}
       </div>`
