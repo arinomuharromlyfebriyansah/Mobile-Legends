@@ -1,12 +1,11 @@
 import { LIST_SIZE } from '../engine/mplList';
-import { alsoKnownAs, traitText } from '../engine/playerAbout';
+import { traitText } from '../engine/playerAbout';
 import { renderRegisterTab } from './registerView';
 import type {
   ClubInfoSubTab,
   Familiarity,
   GamePhase,
   InboxCategory,
-  ScoutPool,
   IndivFocusId,
   MdlPlayerStat,
   MdlTeamStanding,
@@ -18,6 +17,7 @@ import type {
   TrainSessionId,
   TrainTemplateId
 } from '../types';
+import { initScoutingBindings, renderScoutingTab, setScoutFilter } from './scoutingView';
 import { renderSeasonStats } from './seasonStatsView';
 import { squadCount } from '../engine/lineup';
 import { knockoutOn, nextKnockoutDay } from '../engine/knockout';
@@ -31,7 +31,7 @@ import { contractLeft } from './contractView';
 import { heldToday } from './continueFlow';
 import { futureTag, promisesOn } from './futureView';
 import { futureLevel, levelLabel, talkBlocked, wantsOut } from '../engine/playerFuture';
-import { dealButton, renderLetterActions, renderScoutingTalks, renderWindowTile } from './transferView';
+import { renderLetterActions, renderWindowTile } from './transferView';
 import { renderCoachesTab } from './coachCarouselView';
 import { renderChatTab } from './playerChatView';
 import { getLang, L, t } from '../core/i18n';
@@ -45,18 +45,12 @@ import { getHeroById } from '../data/heroes';
 import { ROLES, STYLES_ARR } from '../data/rosters';
 import {
   assignScoutToPlayer,
-  assignScoutToPool,
   cancelScoutAssignment,
   estOvr,
   estPa,
-  freeScoutSlots,
-  getScoutAssignments,
   looksLikeWonderkid,
-  scoutStatusText,
-  scoutView,
-  visibleTrait
 } from '../engine/scouting';
-import { scoutKnowledgeCell, scoutOvrCell, scoutPaCell } from './components/scoutDisplay';
+import { scoutOvrCell, scoutPaCell } from './components/scoutDisplay';
 import { renderStaffTab } from './staffView';
 import { renderDataHub } from './dataHubView';
 import { renderMediaTab } from './mediaView';
@@ -138,14 +132,10 @@ import { closeModal, getSelectedPlayerId, openPlayerProfileModal, openWorldPlaye
 import { renderFMShell } from './sidebar';
 
 type SquadSubTabId = 'STARTERS' | 'SUBS' | 'ACADEMY' | 'CONTRACTS' | 'LISTING';
-type ScoutAgeRange = 'ALL' | 'U19' | '20_23' | '24P';
-type ScoutOvrRange = 'ALL' | '85P' | '80_84' | '75_79' | 'U75';
 type LeagueMainSubTab = 'MPL' | 'SCHEDULE' | 'MDL';
 type MdlSubTabId = 'STANDINGS' | 'PLAYERS' | 'PLAYOFFS';
 
 let squadSubTab: SquadSubTabId = 'STARTERS';
-let scoutAgeRange: ScoutAgeRange = 'ALL';
-let scoutOvrRange: ScoutOvrRange = 'ALL';
 let selectedInboxId: string | null = null;
 let leagueScheduleOnlyUser = false;
 let leagueMainTab: LeagueMainSubTab = 'MPL';
@@ -156,7 +146,6 @@ const tableSorts: Record<string, TableSortState> = {
   squad_subs: { key: 'ovr', dir: 'desc' },
   squad_academy: { key: 'ovr', dir: 'desc' },
   squad_contracts: { key: 'seasons', dir: 'asc' },
-  scouting_pool: { key: 'ovr', dir: 'desc' },
   league_standings: { key: 'rank', dir: 'asc' },
   mdl_standings: { key: 'rank', dir: 'asc' },
   mdl_players: { key: 'rating', dir: 'desc' }
@@ -354,20 +343,10 @@ export function initOverviewBindings(): void {
       if (playerId) assignScoutToPlayer(playerId);
       refreshProfile('[data-action="scout-cancel"]');
     },
-    'scout-assign-pool': (el) => {
-      const pool = el.dataset.pool as ScoutPool | undefined;
-      if (pool) assignScoutToPool(pool);
-    },
     'scout-cancel': (el) => {
       const id = el.dataset.assignId;
       if (id) cancelScoutAssignment(id);
       refreshProfile('[data-action="scout-assign-player"]');
-    },
-    'scout-reset-filters': () => {
-      STATE.scoutFilter = { query: '', tier: 'ALL', role: 'ALL', nat: 'ALL' };
-      scoutAgeRange = 'ALL';
-      scoutOvrRange = 'ALL';
-      requestRender();
     }
   });
 
@@ -384,21 +363,14 @@ export function initOverviewBindings(): void {
         return;
       }
       if (!el.dataset?.scoutFilter) return;
-      const key = el.dataset.scoutFilter;
-      if (key === 'tier') STATE.scoutFilter.tier = el.value as typeof STATE.scoutFilter.tier;
-      else if (key === 'role') STATE.scoutFilter.role = el.value as typeof STATE.scoutFilter.role;
-      else if (key === 'nat') STATE.scoutFilter.nat = el.value as typeof STATE.scoutFilter.nat;
-      else if (key === 'age') scoutAgeRange = el.value as ScoutAgeRange;
-      else if (key === 'ovr') scoutOvrRange = el.value as ScoutOvrRange;
-      requestRender();
+      setScoutFilter(el.dataset.scoutFilter, el.value);
     });
 
     document.addEventListener('input', (ev) => {
       const el = ev.target as HTMLInputElement | null;
       if (!el || el.dataset?.scoutFilter !== 'query') return;
       const pos = el.selectionStart ?? el.value.length;
-      STATE.scoutFilter.query = el.value;
-      requestRender();
+      setScoutFilter('query', el.value);
       const refreshed = document.getElementById('scoutSearchInput') as HTMLInputElement | null;
       if (refreshed) {
         refreshed.focus();
@@ -1136,303 +1108,6 @@ export function renderSquadTab(): string {
 
       ${subTabsHtml}
       ${activeTableHtml}
-    </section>
-  `;
-}
-
-function matchesAgeRange(age: number, range: ScoutAgeRange): boolean {
-  if (range === 'ALL') return true;
-  if (range === 'U19') return age <= 19;
-  if (range === '20_23') return age >= 20 && age <= 23;
-  return age >= 24;
-}
-
-function matchesOvrRange(ovr: number, range: ScoutOvrRange): boolean {
-  if (range === 'ALL') return true;
-  if (range === '85P') return ovr >= 85;
-  if (range === '80_84') return ovr >= 80 && ovr <= 84;
-  if (range === '75_79') return ovr >= 75 && ovr <= 79;
-  return ovr < 75;
-}
-
-function renderScoutButton(p: Player): string {
-  const v = scoutView(p);
-  if (v.known) return '';
-  const active = getScoutAssignments().find((a) => a.kind === 'PLAYER' && a.playerId === p.id);
-  if (active) {
-    return `<button type="button" class="btn-sm dt-act-btn" data-action="scout-cancel" data-assign-id="${active.id}" title="${L('Batalkan tugas scout', 'Cancel scout assignment')}">${icon('x', 11)} ${L('Dipantau', 'Scouting')}</button>`;
-  }
-  const full = freeScoutSlots() <= 0;
-  return `<button type="button" class="btn-sm dt-act-btn" data-action="scout-assign-player" data-player-id="${p.id}" ${full ? `disabled title="${L('Semua scout sedang bertugas', 'All scouts are busy')}"` : `title="${L('Tugaskan scout untuk laporan lengkap', 'Assign a scout for a full report')}"`}>${icon('search', 11)} ${L('Pantau', 'Scout')}</button>`;
-}
-
-function renderScoutAssignmentBar(): string {
-  const list = getScoutAssignments();
-  const poolLabel: Record<ScoutPool, string> = {
-    MDL: L('Kolam MDL / Akademi', 'MDL / Academy pool'),
-    LFT: L('Free Agent & Listed', 'Free agents & listed'),
-    IMPORT: L('Import PH/MY', 'PH/MY imports')
-  };
-  const chips = list
-    .map((a) => {
-      const p = a.playerId ? STATE.worldPlayers.find((x) => x.id === a.playerId) : null;
-      const label = a.kind === 'PLAYER' ? `${p?.baseName ?? '?'} · ${p ? scoutView(p).knowledge : 0}%` : poolLabel[a.pool!];
-      return `<span class="scout-assign-chip">${icon('search', 11)} ${label}<button type="button" class="btn-icon" data-action="scout-cancel" data-assign-id="${a.id}" aria-label="${L('Batalkan', 'Cancel')} ${label}">${icon('x', 11)}</button></span>`;
-    })
-    .join('');
-  const full = freeScoutSlots() <= 0;
-  const pools: ScoutPool[] = ['MDL', 'LFT', 'IMPORT'];
-  const poolBtns = pools
-    .filter((pool) => !list.some((a) => a.kind === 'POOL' && a.pool === pool))
-    .map((pool) => `<button type="button" class="btn-sm" data-action="scout-assign-pool" data-pool="${pool}" ${full ? 'disabled' : ''}>${icon('search', 11)} ${poolLabel[pool]}</button>`)
-    .join('');
-  return `
-    <div class="scout-assign-bar" aria-label="${L('Tugas Scout', 'Scout Assignments')}">
-      <span class="lbl-sm">${scoutStatusText()}</span>
-      ${chips}
-      ${poolBtns}
-      <span class="txt-muted">${L('Nilai miring = perkiraan scout (rentang menyempit seiring pengetahuan).', 'Italic values = scout estimates (ranges narrow as knowledge grows).')}</span>
-    </div>
-  `;
-}
-
-export function renderScoutingTab(): string {
-  const f = STATE.scoutFilter;
-  const world = STATE.worldPlayers;
-  if (!world.length) {
-    return `
-      <section class="page-panel">
-        ${renderTileEmpty(L('Scouting Pool Aktif 2026 tersedia penuh di Mode Career MPL ID S18+.', 'The Active 2026 Scouting Pool is available in Career Mode MPL ID S18+.'))}
-      </section>
-    `;
-  }
-
-  const q = f.query.trim().toLowerCase();
-  const filtered = world.filter((p) => {
-    if (f.tier === 'WONDERKID' && !looksLikeWonderkid(p)) return false;
-    else if (f.tier === 'LISTED' && !p.transferListed && p.tier !== 'LFT') return false;
-    else if (f.tier !== 'ALL' && f.tier !== 'WONDERKID' && f.tier !== 'LISTED' && p.tier !== f.tier) return false;
-    if (f.role !== 'ALL' && p.role !== f.role) return false;
-    if (f.nat !== 'ALL' && (p.nationality ?? 'ID') !== f.nat) return false;
-    if (!matchesAgeRange(p.age ?? 20, scoutAgeRange)) return false;
-    if (!matchesOvrRange(estOvr(p), scoutOvrRange)) return false;
-    if (q && !p.baseName.toLowerCase().includes(q) && !p.orgName.toLowerCase().includes(q) && !visibleTrait(p).toLowerCase().includes(q) && !alsoKnownAs(p).some((n) => n.toLowerCase().includes(q))) return false;
-    return true;
-  });
-
-  const quota = checkImportQuota(STATE.roster);
-  const selectedId = getSelectedPlayerId();
-  const hasFilters =
-    q.length > 0 ||
-    f.tier !== 'ALL' ||
-    f.role !== 'ALL' ||
-    f.nat !== 'ALL' ||
-    scoutAgeRange !== 'ALL' ||
-    scoutOvrRange !== 'ALL';
-
-  const scoutingCols: DataTableColumn<Player>[] = [
-    {
-      key: 'name',
-      label: L('Pemain', 'Player'),
-      sortable: true,
-      defaultSortDir: 'asc',
-      sortValue: (p) => p.baseName,
-      render: (p) => {
-        const flag = looksLikeWonderkid(p)
-          ? '<span class="tag gold">WK</span>'
-          : p.transferListed
-            ? '<span class="tag red">LISTED</span>'
-            : p.isNewgen
-              ? '<span class="tag green">NEWGEN</span>'
-              : '';
-        return `
-          <div class="dt-player-cell">
-            ${natFlag(p.nationality)}
-            ${playerPhoto(p.baseName)}<button type="button" class="link-btn dt-player-name" data-action="scout-open-player" data-player-id="${p.id}">${p.baseName}</button>
-            ${flag}
-          </div>
-        `;
-      }
-    },
-    {
-      key: 'role',
-      label: 'Role',
-      sortable: true,
-      defaultSortDir: 'asc',
-      sortValue: (p) => ROLES.indexOf(p.role as Role),
-      render: (p) => roleTag(p.role)
-    },
-    {
-      key: 'club',
-      label: L('Tier / Klub', 'Tier / Club'),
-      sortable: true,
-      defaultSortDir: 'asc',
-      sortValue: (p) => `${p.tier} ${p.orgName}`,
-      render: (p) => {
-        const clubTarget = p.clubId || (p.orgId && p.orgId !== 'LFT' && p.orgId !== 'IMP' ? p.orgId : null);
-        return `
-          <div class="dt-club-cell">
-            <span class="dt-tier-txt">${p.tier}</span>
-            ${
-              clubTarget
-                ? `<button type="button" class="link-btn" data-action="dash-open-club" data-club="${clubTarget}">${p.orgName}</button>`
-                : `<span class="txt-muted">${p.orgName}</span>`
-            }
-          </div>
-        `;
-      }
-    },
-    {
-      key: 'age',
-      label: L('Usia', 'Age'),
-      numeric: true,
-      sortable: true,
-      defaultSortDir: 'asc',
-      sortValue: (p) => p.age ?? 20,
-      render: (p) => `${p.age ?? 20}`
-    },
-    {
-      key: 'ovr',
-      label: 'OVR',
-      numeric: true,
-      sortable: true,
-      // Fog of war: sort & show what our staff estimates, never the hidden truth
-      sortValue: (p) => estOvr(p),
-      render: (p) => scoutOvrCell(p)
-    },
-    {
-      key: 'pa',
-      label: 'PA',
-      numeric: true,
-      sortable: true,
-      sortValue: (p) => estPa(p),
-      render: (p) => scoutPaCell(p)
-    },
-    {
-      key: 'info',
-      label: 'Info',
-      numeric: true,
-      sortable: true,
-      sortValue: (p) => scoutView(p).knowledge,
-      render: (p) => scoutKnowledgeCell(p)
-    },
-    {
-      key: 'wage',
-      label: L('Gaji / Clause', 'Wage / Clause'),
-      numeric: true,
-      sortable: true,
-      sortValue: (p) => p.contract?.wageMonthlyIDR ?? 0,
-      render: (p) =>
-        `<span class="txt-sec">${p.contract ? `${fmtIDR(p.contract.wageMonthlyIDR)} / ${fmtIDR(p.contract.releaseClauseIDR)}` : '–'}</span>`
-    },
-    {
-      key: 'actions',
-      label: L('Aksi', 'Action'),
-      align: 'right',
-      render: (p) => {
-        const owned = STATE.roster.some((r) => r && r.id === p.id);
-        const emergency = !registrationOpen() && squadCount() < 5 && p.tier === 'LFT';
-        return `
-          <div class="dt-actions">
-            <button type="button" class="btn-icon dt-icon-btn" data-action="scout-open-player" data-player-id="${p.id}" title="${L('Inspeksi Pemain', 'Inspect Player')}" aria-label="${L('Inspeksi', 'Inspect')} ${p.baseName}">${icon('barChart', 13)}</button>
-            ${!owned ? renderScoutButton(p) : ''}
-            ${
-              owned
-                ? `<span class="dt-owned-lbl">${L('Milikmu', 'Owned')}</span>`
-                : emergency
-                  ? `<button type="button" class="btn-sm dt-act-btn" data-action="scout-sign" data-player-id="${p.id}">${L('Rekrut', 'Sign')}</button>`
-                  : dealButton(p)
-            }
-          </div>
-        `;
-      }
-    }
-  ];
-
-  const quotaCls = !quota.ok ? 'quota-pill quota-danger' : 'quota-pill';
-  const safeQuery = f.query.replace(/"/g, '&quot;');
-
-  return `
-    <section class="page-panel">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">${L('Scouting Pool Aktif', 'Active Scouting Pool')}</h1>
-          <div class="page-subtitle num">
-            ${L(`Menampilkan ${Math.min(filtered.length, 100)} dari ${filtered.length} hasil (${world.length} total pemain aktif 2026).`, `Showing ${Math.min(filtered.length, 100)} of ${filtered.length} matches (${world.length} active 2026 players).`)}
-          </div>
-        </div>
-        <div class="${quotaCls}">
-          ${icon('globe', 13)}
-          <span class="num">${L('Impor', 'Imports')}: ${quota.starterForeign}/2 ${L('inti', 'starters')}, ${quota.totalForeign} ${L('di skuad', 'in the squad')}</span>
-        </div>
-      </div>
-
-      <div class="filter-bar" role="search" aria-label="${L('Filter Scouting', 'Scouting Filters')}">
-        <input
-          type="text"
-          id="scoutSearchInput"
-          name="scoutQuery"
-          class="filter-search"
-          data-scout-filter="query"
-          placeholder="${L('Cari IGN, klub, atau trait...', 'Search IGN, club, or trait...')}"
-          aria-label="${L('Cari pemain', 'Search players')}"
-          value="${safeQuery}"
-        />
-        <select name="scoutTier" class="filter-select" data-scout-filter="tier" aria-label="${L('Filter Tier', 'Filter by Tier')}">
-          <option value="ALL" ${f.tier === 'ALL' ? 'selected' : ''}>${L('Semua Tier', 'All Tiers')}</option>
-          <option value="LISTED" ${f.tier === 'LISTED' ? 'selected' : ''}>${L('Bisa Direkrut (LFT/Listed)', 'Signable (LFT/Listed)')}</option>
-          <option value="MPL" ${f.tier === 'MPL' ? 'selected' : ''}>MPL ID</option>
-          <option value="MDL" ${f.tier === 'MDL' ? 'selected' : ''}>MDL / Academy</option>
-          <option value="LFT" ${f.tier === 'LFT' ? 'selected' : ''}>Free Agents (LFT)</option>
-          <option value="IMPORT" ${f.tier === 'IMPORT' ? 'selected' : ''}>Imports (PH/MY)</option>
-          <option value="WONDERKID" ${f.tier === 'WONDERKID' ? 'selected' : ''}>Wonderkids (PA 90+)</option>
-        </select>
-        <select name="scoutRole" class="filter-select" data-scout-filter="role" aria-label="${L('Filter Role', 'Filter by Role')}">
-          <option value="ALL" ${f.role === 'ALL' ? 'selected' : ''}>${L('Semua Role', 'All Roles')}</option>
-          ${ROLES.map((r) => `<option value="${r}" ${f.role === r ? 'selected' : ''}>${r}</option>`).join('')}
-        </select>
-        <select name="scoutNat" class="filter-select" data-scout-filter="nat" aria-label="${L('Filter Negara', 'Filter by Nation')}">
-          <option value="ALL" ${f.nat === 'ALL' ? 'selected' : ''}>${L('Semua Negara', 'All Nations')}</option>
-          <option value="ID" ${f.nat === 'ID' ? 'selected' : ''}>ID</option>
-          <option value="PH" ${f.nat === 'PH' ? 'selected' : ''}>PH</option>
-          <option value="MY" ${f.nat === 'MY' ? 'selected' : ''}>MY</option>
-        </select>
-        <select name="scoutAge" class="filter-select" data-scout-filter="age" aria-label="${L('Filter Rentang Usia', 'Filter by Age Range')}">
-          <option value="ALL" ${scoutAgeRange === 'ALL' ? 'selected' : ''}>${L('Semua Usia', 'All Ages')}</option>
-          <option value="U19" ${scoutAgeRange === 'U19' ? 'selected' : ''}>U-19 (≤19)</option>
-          <option value="20_23" ${scoutAgeRange === '20_23' ? 'selected' : ''}>20–23</option>
-          <option value="24P" ${scoutAgeRange === '24P' ? 'selected' : ''}>24+</option>
-        </select>
-        <select name="scoutOvr" class="filter-select" data-scout-filter="ovr" aria-label="${L('Filter Rentang OVR', 'Filter by OVR Range')}">
-          <option value="ALL" ${scoutOvrRange === 'ALL' ? 'selected' : ''}>${L('Semua OVR', 'All OVR')}</option>
-          <option value="85P" ${scoutOvrRange === '85P' ? 'selected' : ''}>OVR 85+</option>
-          <option value="80_84" ${scoutOvrRange === '80_84' ? 'selected' : ''}>OVR 80–84</option>
-          <option value="75_79" ${scoutOvrRange === '75_79' ? 'selected' : ''}>OVR 75–79</option>
-          <option value="U75" ${scoutOvrRange === 'U75' ? 'selected' : ''}>OVR &lt; 75</option>
-        </select>
-        ${
-          hasFilters
-            ? `<button type="button" class="btn-sm" data-action="scout-reset-filters">${icon('x', 12)} ${L('Reset', 'Reset')}</button>`
-            : ''
-        }
-      </div>
-
-      ${renderScoutingTalks()}
-
-      ${renderScoutAssignmentBar()}
-
-      ${renderDataTable<Player>({
-        tableId: 'scouting_pool',
-        columns: scoutingCols,
-        rows: filtered.slice(0, 100),
-        rowKey: (p) => p.id,
-        sort: tableSorts.scouting_pool,
-        selectedKey: selectedId,
-        maxHeight: 'lg',
-        ariaLabel: L('Tabel Scouting Pemain', 'Player Scouting Table'),
-        emptyText: L('Tidak ada pemain yang cocok dengan filter.', 'No players match your filters.'),
-        emptySub: L('Coba longgarkan filter tier, role, usia, atau rentang OVR.', 'Try relaxing tier, role, age, or OVR filters.')
-      })}
     </section>
   `;
 }
@@ -2594,7 +2269,7 @@ export function renderSeason(): string {
     ${STATE.hubTab === 'SQUAD' ? renderSquadTab() : ''}
     ${STATE.hubTab === 'CHAT' ? renderChatTab() : ''}
     ${STATE.hubTab === 'COACHES' ? renderCoachesTab() : ''}
-    ${STATE.hubTab === 'SCOUTING' ? `${!registrationOpen() && !STATE.offSeason ? `<div class="match-callout callout-warn mb-10"><span class="txt-bold">${icon('lock', 13)} ${L('Bursa transfer ditutup.', 'The transfer window is closed.')}</span> <span class="txt-sec">${L('Transfer dan peminjaman dibuka lagi setelah musim berakhir. Selama musim, pemain hanya bisa naik dan turun antara tim MPL dan MDL.', 'Transfers and loans reopen after the season. During the season players can only move between your MPL and MDL teams.')}</span></div>` : ''}${renderScoutingTab()}` : ''}
+    ${STATE.hubTab === 'SCOUTING' ? renderScoutingTab() : ''}
     ${STATE.hubTab === 'FINANCES' ? renderFinancesTab() : ''}
     ${STATE.hubTab === 'STAFF' ? renderStaffTab() : ''}
     ${STATE.hubTab === 'ANALYSIS' ? renderDataHub() : ''}

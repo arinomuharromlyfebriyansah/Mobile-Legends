@@ -30,7 +30,8 @@ import {
   type GrowthFactor,
   type StrengthToday
 } from '../engine/playerReport';
-import { fmtScoutRange, freeScoutSlots, getScoutAssignments, isOwnPlayer, looksLikeWonderkid, scoutView, visibleTrait, type ScoutView } from '../engine/scouting';
+import { fmtScoutRange, freeScoutSlots, getScoutAssignments, isOwnPlayer, looksLikeWonderkid, scoutView, visibleTrait, worthScouting, type ScoutView } from '../engine/scouting';
+import { starButton } from './scoutingView';
 import { betweenSeasons, registrationOpen } from '../engine/seasonFlow';
 import { playerSeasons } from '../engine/seasonStats';
 import { initPlayerDyn, moraleBadge, offRolePenalty } from '../engine/team';
@@ -543,12 +544,14 @@ function seasonHistory(p: Player): string {
 // ===== FRAME =====
 
 function scoutButton(s: Seen): string {
-  if (s.own || s.view.known) return '';
+  if (s.own || STATE.config.gameType !== 'CAREER_S18') return '';
+  const star = starButton(s.p);
   const job = getScoutAssignments().find((a) => a.kind === 'PLAYER' && a.playerId === s.p.id);
   const busy = freeScoutSlots() <= 0;
-  return job
+  if (!job && !worthScouting(s.p)) return star;
+  return `${star}${job
     ? `<button type="button" class="btn-sm" data-action="scout-cancel" data-assign-id="${job.id}">${L('Batalkan pantauan', 'Stop scouting')}</button>`
-    : `<button type="button" class="btn-sm" data-action="scout-assign-player" data-player-id="${s.p.id}" ${busy ? `disabled title="${L('Semua scout sedang bertugas', 'All scouts are busy')}"` : ''}>${L('Tugaskan scout', 'Assign scout')}</button>`;
+    : `<button type="button" class="btn-sm" data-action="scout-assign-player" data-player-id="${s.p.id}" ${busy ? `disabled title="${L('Semua scout sedang bertugas', 'All scouts are busy')}"` : ''}>${L('Tugaskan scout', 'Assign scout')}</button>`}`;
 }
 
 function actions(s: Seen): string {

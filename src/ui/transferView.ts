@@ -49,6 +49,7 @@ import { bidFeelings, renderFutureLetter, renderPromiseList } from './futureView
 import { roleTag } from './components/primitives';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
+import { renderScoutLetter } from './scoutingView';
 import { renderOppReport, renderStaffNotes } from './staffNotesView';
 import { renderBidLetter } from './staffBidView';
 import { icon, stripEmoji } from './icons';
@@ -218,6 +219,7 @@ export function renderLetterActions(m: InboxMessage): string {
   if (m.staffBidId) return renderBidLetter(m.staffBidId);
   if (m.staffNotesId) return renderStaffNotes(m.staffNotesId);
   if (m.reportOppId) return renderOppReport(m.reportOppId);
+  if (m.scoutIds?.length) return renderScoutLetter(m.scoutIds);
   if (m.dataHub) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="dh-open">${L('Buka Data Hub', 'Open the Data Hub')}</button></div>`;
   if (m.staffPage) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-home">${L('Lihat staf', 'See the staff')}</button></div>`;
   if (m.staffContracts) return `<div class="nm-actions deal-actions"><button type="button" class="btn-primary" data-action="sf-contracts">${L('Lihat kontrak staf', 'See staff contracts')}</button></div>`;

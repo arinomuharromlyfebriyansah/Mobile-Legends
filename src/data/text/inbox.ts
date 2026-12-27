@@ -482,6 +482,24 @@ export const INBOX_TOPICS: Record<string, LetterTopic> = {
       { when: 'verdict=NO', title: 'Tidak untuk {pemain}', body: 'Rekaman terbaiknya memang menarik. Sisanya tidak. Aku menyarankan mencoret {pemain} dari daftar.' }
     ]
   },
+  scout_search: {
+    sender: 'scout',
+    lines: [
+      { when: 'found', title: 'Hasil pencarian: {cari}', body: 'Pencarianku selesai. Dari semua yang kutonton, {pemain} paling menarik perhatianku. Nama lain yang layak dibicarakan ada di bawah.' },
+      { when: 'found', title: 'Daftar pendek untuk {cari}', body: 'Aku kembali dengan beberapa nama. Kalau hanya boleh memilih satu, aku memilih {pemain}. Penilaian lengkap butuh pantauan khusus untuk masing-masing.' },
+      { when: 'found', title: '{pemain} menonjol di antara yang lain', body: 'Untuk pencarian {cari}, {pemain} paling sering membuatku menonton ulang. Aku menyarankan memantaunya lebih lama sebelum mengambil keputusan.' },
+      { when: '!found', title: 'Belum ada nama untuk {cari}', body: 'Aku sudah berkeliling, tetapi belum menemukan pemain yang cocok dengan permintaanmu. Mungkin kriterianya perlu dilonggarkan.' }
+    ]
+  },
+  shortlist_news: {
+    sender: 'scout',
+    lines: [
+      { when: 'what=LISTED', title: '{pemain} dijual klubnya', body: 'Kabar tentang pemain di daftar incaran kita: {pemain} masuk daftar jual. Klub lain juga pasti sudah mendengarnya.' },
+      { when: 'what=FREE', title: '{pemain} tidak punya klub', body: '{pemain} dari daftar incaran kita sekarang bebas dikontrak. Kesempatan seperti ini biasanya tidak bertahan lama.' },
+      { when: 'what=MOVED', title: '{pemain} pindah klub', body: 'Kita terlambat, setidaknya untuk sekarang. {pemain} dari daftar incaran kita bergabung dengan {klub}.' },
+      { when: 'what=EXPIRING', title: 'Kontrak {pemain} hampir habis', body: 'Kontrak {pemain} masuk musim terakhir. Klubnya punya alasan untuk mendengarkan tawaran, dan dia sendiri mulai memikirkan langkah berikutnya.' }
+    ]
+  },
   mdl_spotlight: {
     sender: 'scout',
     lines: [

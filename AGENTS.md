@@ -119,10 +119,14 @@ src/
 
 ## 15. Scouting & Fog of War (added Dec 2026)
 - `src/engine/scouting.ts`: every non-owned player has a knowledge level 0–100 (`STATE.scoutKnowledge`). Own first team and own academy are always 100. Start values come from fame (MPL ~45–80, imports 20–60, LFT 35, MDL 15, newgens 5).
-- Knowledge grows by watching the league (MPL, daily), playing against a club (+12 for its starters), scout assignments (`STATE.scoutAssignments`, 1 slot + 1 per hired scout (staff.ts): one player ≈ full report in ~10 days with an inbox report; or a pool MDL / LFT / IMPORT), each off-season transfer day (= 7 scouting days), and wonderkid alerts (+25).
+- Knowledge grows by watching the league (MPL, daily), playing against a club (+12 for its starters), scouts, each off-season transfer day (= 7 scouting days), and wonderkid alerts (+25). Scouting never takes a player of another club above 94%.
+- **Assignments** (`STATE.scoutAssignments`, one per scout plus one for the manager, whose eye is untrained): watch one player (about 9 days for the best scout, 15 for a poor one, then a letter), or a search with a `ScoutBrief` (place, lane, age, ready or future, 14 to 60 days) that ends with a letter of up to four names. "Menilai pemain" sets speed and accuracy of reports, "Mencari bakat" whom a search turns up and how well potential is judged.
+- **Reports** (`STATE.scoutReports`): the best opinion on a player with the skills of its writer. They decide how narrow the range gets and how far off it may be: with a poor scout the truth lies outside in about a quarter of the reports, with a very good one never. What the league shows (`base`) stays when it is more exact than the report. A better scout can look again; a poorer one never replaces a good report; reports age by season. The grade A to E (`scoutVerdict`) compares estimates with our starter.
+- **Shortlist** (`STATE.shortlist`): a letter when somebody is listed, free, moves or enters his last contract season; with `STATE.scoutAuto` free scouts watch it by themselves (never the manager).
+- Page: `ui/scoutingView.ts`, one screen on computers. Sort before cutting a list.
 - UI must never show hidden truth for non-owned players: use `scoutView` / `scoutOvrCell` / `scoutPaCell` / `scoutRangeValue` (`ui/components/scoutDisplay.ts`), `estOvr` / `estPa` for sorting & filters, `looksLikeWonderkid` for WK tags and `visibleTrait` for trait text. Personality, ambition/loyalty and training attitude show from 60% knowledge; condition (stamina, sharpness, morale) and Eff OVR only for own players.
-- Ranges always contain the true value (width shrinks with knowledge, exact from 95%); the centre is biased per player so estimates can mislead. AI clubs see everything.
-- Check with `npx tsx scripts/scouting-check.mts`.
+- Without a report the range always contains the true value (width shrinks with knowledge); the centre is biased per player so estimates can mislead. AI clubs see everything.
+- Check with `npx tsx scripts/scouting-check.mts` and `npx tsx scripts/scout-report-check.mts`.
 
 ## 16. Staff & Facilities (added Dec 2026)
 - `src/engine/staff.ts` + `src/ui/staffView.ts` (hub tab `STAFF`, sidebar "Staf & Fasilitas"). State: `STATE.clubStaff` for the user's current club (rebuilt when the user changes club).

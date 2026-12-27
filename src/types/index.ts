@@ -953,12 +953,51 @@ export interface ClubStaffState {
 
 /** Scouting (engine/scouting.ts) */
 export type ScoutPool = 'MDL' | 'LFT' | 'IMPORT';
+/** What a scout is asked to look for. */
+export interface ScoutBrief {
+  pool: ScoutPool | 'MPL';
+  role: Role | 'ALL';
+  age: 'ALL' | 'U19' | '20_23' | '24P';
+  /** Ready to play, or a future. */
+  want: 'NOW' | 'FUTURE';
+  days: number;
+}
 export interface ScoutAssignment {
   id: string;
+  /** Watch one player, or search for players. */
   kind: 'PLAYER' | 'POOL';
   playerId?: string;
   pool?: ScoutPool;
   startedDay: number;
+  /** Who does it; null is the manager himself. Missing in older saves until the next day. */
+  by?: string | null;
+  /** 0 to 100 towards the report on one player. */
+  progress?: number;
+  brief?: ScoutBrief;
+  /** Days left of a search, and whom he has watched how often. */
+  left?: number;
+  seen?: Record<string, number>;
+}
+/** The best report we have on a player; its errors depend on who wrote it. */
+export interface ScoutReport {
+  by: string;
+  /** "Menilai pemain" and "Mencari bakat" of the writer, 1 to 20. */
+  skills: [number, number];
+  /** Date (engine/payments.ts today) and season of the report. */
+  day: number;
+  season: number;
+  /** What was known without scouting. */
+  base: number;
+  /** Watched to the end, not only seen during a search. */
+  full: boolean;
+}
+export interface ShortlistEntry {
+  id: string;
+  day: number;
+  /** As it was when we last looked, to notice changes. */
+  club: string;
+  listed: boolean;
+  seasonsLeft: number;
 }
 
 export interface InboxMessage {
@@ -995,6 +1034,8 @@ export interface InboxMessage {
   reportOppId?: string;
   /** The letter opens the Data Hub. */
   dataHub?: boolean;
+  /** Players a scout writes about: each can be opened, shortlisted or approached. */
+  scoutIds?: string[];
   /** Leads to our staff. */
   staffPage?: boolean;
   /** Player of another club on offer. */
@@ -1992,6 +2033,10 @@ export interface GameState {
   /** Fog of war: how well the user's staff knows each non-owned player (0–100). */
   scoutKnowledge: Record<string, number>;
   scoutAssignments: ScoutAssignment[];
+  scoutReports?: Record<string, ScoutReport>;
+  shortlist?: ShortlistEntry[];
+  /** Free scouts watch the shortlist by themselves. */
+  scoutAuto?: boolean;
   clubStaff: ClubStaffState | null;
   staffNotes?: StaffNotes[];
   /** Every regular season game: draft, plans and objectives (engine/gameLog.ts). */

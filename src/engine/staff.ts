@@ -412,7 +412,7 @@ export function staffOf(role: StaffRole): StaffMember[] {
 }
 
 /** Nobody in the post: the manager covers it poorly. */
-const EMPTY_POST = 6;
+export const EMPTY_POST = 6;
 
 /** One of the two skills of a post. Of two scouts the better one counts. */
 export function staffSkill(role: StaffRole, which: 0 | 1): number {
@@ -694,10 +694,10 @@ export function staffScoutSlots(): number {
   return 1 + staffOf('SCOUT').length;
 }
 
-/** Scouting speed: the best scout sets the pace, a second one helps a little, the analyst and the lab speed it up. */
-export function staffScoutingRate(kind: 'PLAYER' | 'POOL'): number {
-  const helper = staffOf('SCOUT').length > 1 ? 0.05 : 0;
-  return clamp((0.6 + (staffSkill('SCOUT', kind === 'PLAYER' ? 0 : 1) / 20) * 0.8 + helper) * (1 + (facilityLevel('ANALYTICS') - 3) * 0.08 + (staffSkill('ANALYST', 1) - 10) * 0.01), 0.5, 1.7);
+/** Scouting speed: of one scout by his skill, or of the department (the best one, a second helps a little). The analyst and the lab speed it up. */
+export function staffScoutingRate(kind: 'PLAYER' | 'POOL', skill?: number): number {
+  const helper = skill === undefined && staffOf('SCOUT').length > 1 ? 0.05 : 0;
+  return clamp((0.6 + ((skill ?? staffSkill('SCOUT', kind === 'PLAYER' ? 0 : 1)) / 20) * 0.8 + helper) * (1 + (facilityLevel('ANALYTICS') - 3) * 0.08 + (staffSkill('ANALYST', 1) - 10) * 0.01), 0.5, 1.7);
 }
 
 /** Opponent preparation added to the match scouting level (never negative). */
