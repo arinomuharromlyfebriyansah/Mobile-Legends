@@ -29,7 +29,7 @@ import { registerActions } from './events';
 import { goldLead, liveNow, secondsTo, timelineEnd } from './liveStage';
 import { icon, stripEmoji } from './icons';
 import { factorScales, gameSummary, goldFlow, playerDuels, ratingBar, reasons, type Sides } from './matchCharts';
-import { clubName, paneCls, paneOf, paneTabs, seriesTitle, startPanes } from './matchLayout';
+import { clubName, headSwitch, paneCls, paneOf, paneTabs, seriesTitle, startPanes } from './matchLayout';
 import { lineup, plan, renderPreMatch, resetPanels, talk, type Panel } from './prematchView';
 
 let matchBindingsReady = false;
@@ -108,13 +108,6 @@ export function renderMatch(): string {
   if (m.phase === 'LIVE') return renderLiveMatch(m);
   if (m.phase === 'INTERMISSION') return renderIntermission(m);
   return renderSeriesEnd(m);
-}
-
-/** Small switch in a tile header between parts that share one place on a computer. */
-function headSwitch(group: string, active: string, label: string, parts: [string, string][]): string {
-  return `<div class="pm-segs mx-switch" role="group" data-tab-group="${group}" aria-label="${label}">${parts
-    .map(([id, name]) => `<button type="button" class="btn-sm pm-seg ${active === id ? 'active' : ''}" data-action="mx-pane" data-tab-id="${id}" aria-pressed="${active === id}">${name}</button>`)
-    .join('')}</div>`;
 }
 
 // ===== The game itself =====

@@ -29,13 +29,20 @@ import {
   HEROES
 } from '../data/heroes';
 import { ROLES } from '../data/rosters';
+import { rivalChoice, staffChoice } from './draftAdvisor';
 
 /** Draft points for a player on one of his signature heroes. */
 export const signaturePts = (heroPool: number): number => 4.5 + (heroPool >= 86 ? 0.8 : 0);
 /** Draft points on any other hero of his lane. */
 export const familiarPts = (heroPool: number): number => (heroPool - 74) * 0.08 + 0.5;
 /** Points lost there when his hero pool is too small. */
-export const unfamiliarPts = (heroPool: number): number => (heroPool < 78 ? clamp(3.5 + (78 - heroPool) * 0.45, 3.5, 8.0) : 0);
+export const unfamiliarPts = (heroPool: number): number => clamp((78 - heroPool) * 0.25, 0, 3);
+
+/**
+ * What the draft is made of. Heroes decide it: meta, counters and synergy weigh more than who holds them
+ * (owner request, Dec 2026).
+ */
+const WEIGHT = { meta: 0.65, mastery: 0.4, counter: 0.68, counterMax: 15, synergy: 0.75, structure: 0.85, plan: 0.95 };
 
 export function ensureSeasonalPatch(): SeasonalPatch {
   if (!STATE.currentPatch || STATE.currentPatch.seasonNum !== (STATE.seasonNum || 18)) {
@@ -153,12 +160,12 @@ export function getCurrentDraftStep(draft: HeroDraftState): DraftStepDef | null 
   return seq[draft.stepIdx];
 }
 
-function getOpenRoles(picks: DraftPickSlot[]): Role[] {
+export function getOpenRoles(picks: DraftPickSlot[]): Role[] {
   const taken = new Set(picks.map((p) => p.role));
   return ROLES.filter((r) => !taken.has(r));
 }
 
-function assignBestRoleForHero(
+export function assignBestRoleForHero(
   hero: HeroDef,
   existingPicks: DraftPickSlot[],
   players: DraftPlayerInfo[]
@@ -204,7 +211,15 @@ function styleToArchetype(style: TacticalStyle): HeroArchetype | null {
 /**
  * Evaluates whether heroA hard-counters heroB (+3.5 to +5.0 swing per authentic MLBB matchup).
  */
+const pairs = new Map<string, { swing: number; reason: string | null }>();
 export function calcPairCounterSwing(heroA: HeroDef, heroB: HeroDef): { swing: number; reason: string | null } {
+  const key = `${heroA.id}|${heroB.id}`;
+  let hit = pairs.get(key);
+  if (!hit) pairs.set(key, (hit = pairCounterSwing(heroA, heroB)));
+  return hit;
+}
+
+function pairCounterSwing(heroA: HeroDef, heroB: HeroDef): { swing: number; reason: string | null } {
   const directHard = heroB.hardCounters.includes(heroA.id) || heroA.counters.includes(heroB.id);
   const tagMatches = heroA.strongAgainstTags.filter((tag) => heroB.tags.includes(tag));
   if (directHard) {
@@ -319,6 +334,8 @@ export function analyzeTeamComposition(
       if (pen < 0) {
         unfamiliarCount++;
         structuralPenalty += pen;
+      }
+      if (pen <= -0.5) {
         warnings.push({
           severity: 'WARN',
           code: 'UNFAMILIAR',
@@ -521,16 +538,9 @@ export function analyzeTeamComposition(
     (curvePeak >= 88 ? 4 : 0);
   const compScore = Math.round(clamp(rawComp, 5, 100));
 
-  let grade: CompGrade = 'C';
-  if (compScore >= 89 && structuralPenalty === 0) grade = 'S';
-  else if (compScore >= 78 && structuralPenalty >= -4) grade = 'A';
-  else if (compScore >= 65 && structuralPenalty >= -9) grade = 'B';
-  else if (compScore >= 50) grade = 'C';
-  else if (compScore >= 34) grade = 'D';
-  else grade = 'F';
-
   return {
-    grade,
+    // The grade needs both line-ups: evaluateHeroDraft sets it
+    grade: 'C',
     compScore,
     physicalCount,
     magicCount,
@@ -552,7 +562,19 @@ export function analyzeTeamComposition(
   };
 }
 
-function scoreHeroForPick(
+/**
+ * S to F for a whole draft: how good the heroes are, how they fit together and to the plan, and how they stand
+ * against the other five. A line-up with a real hole (wrong lanes, no frontline, one kind of damage) never gets past B.
+ */
+export function draftGrade(quality: number, structuralPenalty: number): CompGrade {
+  if (structuralPenalty <= -20) return 'F';
+  if (structuralPenalty <= -10) return 'D';
+  const g: CompGrade = quality >= GRADE.S ? 'S' : quality >= GRADE.A ? 'A' : quality >= GRADE.B ? 'B' : quality >= GRADE.C ? 'C' : 'D';
+  return structuralPenalty <= -5 && (g === 'S' || g === 'A') ? 'B' : g;
+}
+const GRADE = { S: 23, A: 17.5, B: 12, C: 6 };
+
+export function scoreHeroForPick(
   hero: HeroDef,
   myPicks: DraftPickSlot[],
   enemyPicks: DraftPickSlot[],
@@ -621,7 +643,7 @@ function scoreHeroForPick(
   return score;
 }
 
-function scoreHeroForBan(
+export function scoreHeroForBan(
   hero: HeroDef,
   enemyPicks: DraftPickSlot[],
   enemyPlayers: DraftPlayerInfo[],
@@ -677,10 +699,18 @@ function aiPickOrBanHero(m: ActiveMatchState, draft: HeroDraftState, side: 'U' |
   return scored[0].id;
 }
 
-export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): HeroDraftEvaluation {
+/** What somebody knows about the opponent. Without it the game counts with the truth. */
+export interface DraftSight {
+  opp: DraftPlayerInfo[];
+  oppStance: TacticalStyle;
+  /** Our style, if another one is tried. */
+  stance?: TacticalStyle;
+}
+
+export function evaluateHeroDraft(m: ActiveMatchState, draft: Pick<HeroDraftState, 'userPicks' | 'oppPicks'>, sight?: DraftSight): HeroDraftEvaluation {
   const patch = ensureSeasonalPatch();
   const userPlayers = getUserDraftPlayers();
-  const oppPlayers = getOppDraftPlayers(m);
+  const oppPlayers = sight?.opp ?? getOppDraftPlayers(m);
 
   let userMetaScore = 0;
   let oppMetaScore = 0;
@@ -773,8 +803,8 @@ export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): H
   synergyScore = +(userSyn - oppSyn).toFixed(1);
 
   // 4. Full Structural Composition Analysis & Draft-to-Strategy Alignment
-  const userComp = analyzeTeamComposition(draft.userPicks, userPlayers, STATE.stance, STATE.focusRole);
-  const oppComp = analyzeTeamComposition(draft.oppPicks, oppPlayers, m.enemyPlan.stance, m.enemyPlan.focusRole);
+  const userComp = analyzeTeamComposition(draft.userPicks, userPlayers, sight?.stance ?? STATE.stance, STATE.focusRole);
+  const oppComp = analyzeTeamComposition(draft.oppPicks, oppPlayers, sight?.oppStance ?? m.enemyPlan.stance, m.enemyPlan.focusRole);
 
   const structuralDelta = userComp.structuralPenalty - oppComp.structuralPenalty;
   const alignmentDelta = userComp.strategyAlignmentDelta - oppComp.strategyAlignmentDelta;
@@ -789,12 +819,17 @@ export function evaluateHeroDraft(m: ActiveMatchState, draft: HeroDraftState): H
   // Rule 05 Decisive Draft Weighting (~45% of match outcome):
   // Structural flaws & Strategy Mismatch apply at FULL brutal weight; Counters/Mastery/Meta scale strongly!
   const tacticalDiff =
-    (userMetaScore - oppMetaScore) * 0.45 +
-    (userProfScore - oppProfScore) * 0.55 +
-    clamp(counterScore * 0.62, -14, 14) +
-    synergyScore * 0.45 +
-    structuralDelta * 0.85 +
-    alignmentDelta * 0.95;
+    (userMetaScore - oppMetaScore) * WEIGHT.meta +
+    (userProfScore - oppProfScore) * WEIGHT.mastery +
+    clamp(counterScore * WEIGHT.counter, -WEIGHT.counterMax, WEIGHT.counterMax) +
+    synergyScore * WEIGHT.synergy +
+    structuralDelta * WEIGHT.structure +
+    alignmentDelta * WEIGHT.plan;
+
+  const quality = (comp: TeamCompAnalysis, meta: number, mastery: number, syn: number, counters: number): number =>
+    meta * WEIGHT.meta + mastery * WEIGHT.mastery + syn * WEIGHT.synergy + comp.structuralPenalty * WEIGHT.structure + comp.strategyAlignmentDelta * WEIGHT.plan + clamp(counters * WEIGHT.counter, -WEIGHT.counterMax, WEIGHT.counterMax) * 0.6;
+  userComp.grade = draftGrade(quality(userComp, userMetaScore, userProfScore, userSyn, counterScore), userComp.structuralPenalty);
+  oppComp.grade = draftGrade(quality(oppComp, oppMetaScore, oppProfScore, oppSyn, -counterScore), oppComp.structuralPenalty);
 
   const advantage = +clamp(tacticalDiff, -30, 22).toFixed(2);
   const userScore = +(userComp.compScore + Math.max(0, counterScore * 0.4) + userProfScore * 0.4).toFixed(1);
@@ -893,7 +928,7 @@ function advanceAiDraftTurns(m: ActiveMatchState, draft: HeroDraftState): void {
   while (!draft.completed && guard++ < 25) {
     const step = getCurrentDraftStep(draft);
     if (!step || step.side === 'U') break;
-    const choice = aiPickOrBanHero(m, draft, 'O', step.action);
+    const choice = rivalChoice(m, draft) ?? aiPickOrBanHero(m, draft, 'O', step.action);
     applyDraftChoice(m, draft, choice);
   }
 }
@@ -951,7 +986,8 @@ export function delegateDraftToCoach(): void {
   while (!draft.completed && guard++ < 30) {
     const step = getCurrentDraftStep(draft);
     if (!step) break;
-    const choice = aiPickOrBanHero(m, draft, step.side, step.action);
+    // The staff take what they would advise (engine/draftAdvisor.ts)
+    const choice = (step.side === 'U' ? staffChoice(m, draft) : rivalChoice(m, draft)) || aiPickOrBanHero(m, draft, step.side, step.action);
     applyDraftChoice(m, draft, choice);
   }
   requestRender();

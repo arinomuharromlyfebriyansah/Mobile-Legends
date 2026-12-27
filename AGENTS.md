@@ -370,3 +370,14 @@ src/
 - `engine/trainingLoad.ts` forecasts each day from today: load, stamina of the first five in the evening, and whose body reaches its limit (`DURABILITY`). It uses `sessionStamina` and `nightRecovery` from `calendar.ts`, the same functions the day itself uses. Change stamina rules there only, never in the forecast.
 - Training itself can now cause burnout (`checkBurnoutAfterTraining`, `TRAINING_STRAIN` 0.08 of the match risk) for anybody of the squad at his limit. Balanced programmes never get there; "Scrim padat" costs about ten burnouts a season, nearly all of them in matches.
 - Check: `npx tsx scripts/training-load-check.mts`.
+
+## 44. Draft Weights, Grades and Staff Advice (added Dec 2026, owner request)
+
+- **Heroes decide the draft**: `WEIGHT` in `heroDraft.ts` puts meta, counters and synergy before mastery. A small hero pool costs at most 3 points and grows gradually below 78 (`unfamiliarPts`); there is no cliff and no grade it rules out.
+- **Grade** (`draftGrade`): the whole draft, counters included, set in `evaluateHeroDraft` once both line-ups are known. A line-up with a real hole never gets past B. Grades must keep following the win rate.
+- **Advice** (`engine/draftAdvisor.ts`): at every step of ours the staff play the draft to its end for a dozen heroes (`PLAYOUTS` times each, both clubs choosing on) and value the result with `evaluateHeroDraft`. The assistant leans to our side (synergy, plan, needs, pool; attributes drafting and tactical), the analyst to theirs (counters, favourites, meta, risk; his two skills). A weaker member misjudges more (`blur`).
+- They only know scouted favourites (`knownOppPlayers`) and their style from 50% preparation. Never let advice use `getOppDraftPlayers` or the true plan.
+- Advice is cached per step and uses its own seeds: rendering must never touch `STATE.rng`.
+- "Serahkan ke staf" takes the first tip. Rivals think ahead in half of their turns with a shorter look (`rivalChoice`).
+- Reasons state only what the engine counts. Labels on hero cards wrap and are never cut off.
+- Check: `npx tsx scripts/draft-advice-check.mts`.

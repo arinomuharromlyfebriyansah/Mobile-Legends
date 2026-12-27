@@ -26,6 +26,13 @@ export function paneTabs(group: string, ariaLabel: string, tabs: { id: string; l
   return renderSubTabs({ groupId: group, activeId: shown[group], action: 'mx-pane', ariaLabel, tabs });
 }
 
+/** Small switch in a tile header between parts that share one place on a computer. */
+export function headSwitch(group: string, active: string, label: string, parts: [string, string][]): string {
+  return `<div class="pm-segs mx-switch" role="group" data-tab-group="${group}" aria-label="${label}">${parts
+    .map(([id, name]) => `<button type="button" class="btn-sm pm-seg ${active === id ? 'active' : ''}" data-action="mx-pane" data-tab-id="${id}" aria-pressed="${active === id}">${name}</button>`)
+    .join('')}</div>`;
+}
+
 /** Club names without the season the league adds to them. */
 export const clubName = (name: string): string => name.replace(/ \(S\d+\)$/, '');
 export const seriesTitle = (m: ActiveMatchState): string => `${m.label.replace(/ \(Bo\d\)$/, '')} (Bo${m.bestOf})`;

@@ -10,12 +10,14 @@ import {
   getCurrentDraftStep,
   getHeroDraftHints,
   getUsedHeroIds,
+  getUserDraftPlayers,
   selectHeroInDraft,
   setDraftRoleFilter,
   setDraftSearch,
   setDraftStance,
   swapDraftRoles
 } from '../engine/heroDraft';
+import { draftAdvice, poolWarning, STYLE_NAME, type DraftAdvice, type DraftReason } from '../engine/draftAdvisor';
 import { beginLiveGame } from '../engine/liveMatch';
 import { getMatchStarters } from '../engine/playerPerformance';
 import { heroImage } from './components/packImage';
@@ -24,7 +26,7 @@ import { teamPlate } from './components/scoreboard';
 import { renderTile, renderTileEmpty } from './components/tile';
 import { registerActions } from './events';
 import { icon, stripEmoji } from './icons';
-import { clubName, paneCls, paneTabs, seriesTitle, startPanes } from './matchLayout';
+import { clubName, headSwitch, paneCls, paneOf, paneTabs, seriesTitle, startPanes } from './matchLayout';
 
 /**
  * The hero draft on one screen. Whose turn it is and all bans stay on top; both line-ups face each other
@@ -186,32 +188,43 @@ function side(m: ActiveMatchState, draft: Draft, who: 'U' | 'O'): string {
 
 // ===== In the middle =====
 
+/** The short facts below a hero, each on its own label and never cut off. */
+function hintText(raw: string): { kind: string; text: string } {
+  const sig = /^(.+) Sig$/.exec(raw);
+  if (sig) return { kind: 'sig', text: L(`Andalan ${sig[1]}`, `${sig[1]}'s favourite`) };
+  if (raw.startsWith('+')) return { kind: 'combo', text: L(`Kombo ${raw.slice(1)}`, `Combo ${raw.slice(1)}`) };
+  return { kind: raw.startsWith('Counter ') ? 'counter' : 'sig', text: raw };
+}
+
 function pool(m: ActiveMatchState, draft: Draft): string {
   const patch = ensureSeasonalPatch();
   const used = getUsedHeroIds(draft);
   const hints = getHeroDraftHints(m, draft);
   const q = draft.searchQuery.trim().toLowerCase();
+  const place = (id: string): number => {
+    const i = draftAdvice(m, draft)?.tips.findIndex((x) => x.heroId === id) ?? -1;
+    return i < 0 ? 9 : i;
+  };
   const heroes = HEROES.filter((h) => (draft.roleFilter === 'ALL' || h.roles.includes(draft.roleFilter)) && (!q || h.name.toLowerCase().includes(q) || h.roles.some((r) => r.toLowerCase().includes(q)))).sort(
-    (a, b) => Number(used.has(a.id)) - Number(used.has(b.id)) || (hints[b.id]?.score ?? 0) - (hints[a.id]?.score ?? 0)
+    (a, b) => Number(used.has(a.id)) - Number(used.has(b.id)) || place(a.id) - place(b.id) || (hints[b.id]?.score ?? 0) - (hints[a.id]?.score ?? 0)
   );
   const banning = getCurrentDraftStep(draft)?.action === 'BAN';
+  const advice = draftAdvice(m, draft);
+  const users = getUserDraftPlayers();
   const tile = (h: (typeof HEROES)[number]): string => {
     const gone = used.has(h.id);
     const tier = getEffectiveMetaTier(h, patch);
     const change = patch.buffedIds.includes(h.id) ? '+' : patch.nerfedIds.includes(h.id) ? '−' : '';
-    const hint = hints[h.id];
-    const best = !gone && Boolean(hint && hint.score >= 10.5);
-    const dmg = h.damageType === 'PHYSICAL' ? 'PHY' : h.damageType === 'MAGIC' ? 'MAG' : h.damageType === 'TRUE' ? 'TRUE' : 'HYB';
+    const rank = gone ? -1 : (advice?.tips.findIndex((x) => x.heroId === h.id) ?? -1);
     const roles = `${h.primaryRoles.join('/')}${h.flexRoles.length ? ` (${h.flexRoles.join('/')})` : ''}`;
+    const dmg = h.damageType === 'PHYSICAL' ? 'Physical' : h.damageType === 'MAGIC' ? 'Magic' : h.damageType === 'TRUE' ? 'True damage' : 'Hybrid';
+    const unused = gone || banning ? null : poolWarning(h, draft, users);
+    const facts = (hints[h.id]?.badges ?? []).map((x) => hintText(stripEmoji(x)));
     return `
-      <button type="button" class="dr-hero ${best ? 'dr-best' : ''}" data-action="draft-select-hero" data-hero-id="${h.id}" ${gone ? 'disabled' : ''} title="${gone ? L('Sudah di-ban atau dipilih', 'Already banned or picked') : `${h.name}: ${roles}, ${dmg}, CC ${h.ccScore}${h.isFrontline ? ', frontline' : ''}`}">
-        ${heroImage(h.name, 34)}
-        <span class="dr-hero-text">
-          <b>${h.name}</b>
-          <small>${h.primaryRoles.join('/')}, ${dmg}${h.isFrontline ? ', tank' : ''}</small>
-          ${hint?.badges.length ? `<small class="dr-hint">${hint.badges.slice(0, 2).map((b) => stripEmoji(b).replace(/^(.+) Sig$/, L('Andalan $1', "$1's signature"))).join(', ')}</small>` : ''}
-        </span>
-        <span class="tier-badge ${tierClass(tier)}">${tier}${change}</span>
+      <button type="button" class="dr-hero ${rank >= 0 ? 'dr-best' : ''}" data-action="draft-select-hero" data-hero-id="${h.id}" ${gone ? 'disabled' : ''} title="${gone ? L('Sudah di-ban atau dipilih', 'Already banned or picked') : `${h.name}: ${roles}, ${dmg}, CC ${h.ccScore}${h.isFrontline ? ', frontline' : ''}`}">
+        <span class="dr-hero-top">${heroImage(h.name, 34)}<b>${h.name}</b><span class="tier-badge ${tierClass(tier)}">${tier}${change}</span></span>
+        <small>${[...h.primaryRoles, ...h.flexRoles].join(', ')} · ${dmg}${h.isFrontline ? ', tank' : ''}</small>
+        ${gone ? '' : `${rank >= 0 ? `<em class="dr-tag dr-tag-staff">${L(`Saran staf ${rank + 1}`, `Staff pick ${rank + 1}`)}</em>` : ''}${facts.map((x) => `<em class="dr-tag dr-tag-${x.kind}">${x.text}</em>`).join('')}${unused ? `<em class="dr-tag dr-tag-bad">${L(`${unused} belum terbiasa`, `New to ${unused}`)}</em>` : ''}`}
       </button>`;
   };
   return renderTile({
@@ -278,6 +291,39 @@ function result(m: ActiveMatchState, draft: Draft): string {
   });
 }
 
+// ===== What the staff advise =====
+
+const REASON_ICON: Record<DraftReason['kind'], Parameters<typeof icon>[0]> = { META: 'star', POOL: 'users', COUNTER: 'swords', SYNERGY: 'layers', PLAN: 'map', NEED: 'check', DENY: 'shield', RISK: 'alert' };
+
+function advicePanel(m: ActiveMatchState, a: DraftAdvice): string {
+  const patch = ensureSeasonalPatch();
+  const says = (post: string, x: { name: string; text: string }): string => `<p><b>${x.name || post}</b>${x.name ? ` <small>${post}</small>` : ''}<span>${x.text}</span></p>`;
+  const post = { ASSISTANT: L('Asisten', 'Assistant'), ANALYST: L('Analis', 'Analyst') };
+  const tips = a.tips
+    .map((t, i) => {
+      const h = getHeroById(t.heroId)!;
+      const tier = getEffectiveMetaTier(h, patch);
+      const by = t.by.length === 2 ? L('Pilihan keduanya', 'Both agree') : t.by.length ? L(`Pilihan ${post[t.by[0]].toLowerCase()}`, `${post[t.by[0]]}'s choice`) : '';
+      return `
+      <li>
+        <button type="button" class="ad-tip ${i === 0 ? 'ad-first' : ''}" data-action="draft-select-hero" data-hero-id="${t.heroId}">
+          <span class="ad-top">${heroImage(h.name, 30)}<b>${a.action === 'BAN' ? 'Ban ' : ''}${h.name}</b><span class="tier-badge ${tierClass(tier)}">${tier}</span></span>
+          <span class="ad-for">${roleTag(t.role)} ${a.action === 'BAN' ? L(`${m.opp.short}, ${t.player}`, `${m.opp.short}, ${t.player}`) : t.player}${by ? `<em>${by}</em>` : ''}</span>
+          <span class="ad-why">${t.reasons.map((x) => `<span class="${x.good ? 'ad-good' : 'ad-bad'}">${icon(x.good ? REASON_ICON[x.kind] : 'alert', 12)}<span>${x.text}</span></span>`).join('')}</span>
+        </button>
+      </li>`;
+    })
+    .join('');
+  return `
+    <div class="ad">
+      <div class="ad-says">${says(post.ASSISTANT, a.assistant)}${says(post.ANALYST, a.analyst)}</div>
+      <div class="ad-needs"><h3>${L('Kebutuhan susunan', 'What the line-up needs')}</h3>
+      <div class="ad-chips">${a.needs.map((n) => `<span class="${n.done ? 'ad-done' : 'ad-miss'}">${icon(n.done ? 'check' : 'x', 11)} ${n.text}</span>`).join('')}</div></div>
+      <ol class="ad-tips">${tips}</ol>
+      ${a.style ? `<button type="button" class="ad-style" data-action="draft-stance" data-stance="${a.style.id}">${icon('zap', 13)}<span>${L(`Hero kita lebih cocok untuk gaya ${STYLE_NAME[a.style.id][0]}. Klik untuk mengganti.`, `Our heroes suit ${STYLE_NAME[a.style.id][1]} better. Click to change.`)}</span></button>` : ''}
+    </div>`;
+}
+
 // ===== What the draft is worth =====
 
 function analysis(m: ActiveMatchState, draft: Draft): string {
@@ -292,12 +338,15 @@ function analysis(m: ActiveMatchState, draft: Draft): string {
       <span class="dr-phase-bars">${statBar(Math.min(100, a), 'info', `${label} ${m.uTeam.short}`)}${statBar(Math.min(100, b), 'loss', `${label} ${m.opp.short}`)}</span></div>`;
   const row = (label: string, value: string, tone = ''): string => `<div class="kv-row"><span class="kv-lbl">${label}</span><span class="kv-val num ${tone}">${value}</span></div>`;
   const notes = draft.completed ? [] : draftNotes(draft).slice(0, 6);
+  const advice = draftAdvice(m, draft);
+  const tabs = advice ? headSwitch('staff', paneOf('staff'), L('Saran atau analisis', 'Advice or analysis'), [['ADVICE', L('Saran', 'Advice')], ['READ', L('Analisis', 'Analysis')]]) : '';
+  if (advice && paneOf('staff') === 'ADVICE') return renderTile({ title: L('Staf', 'Staff'), iconName: 'message', size: 'full', cls, action: tabs, body: advicePanel(m, advice) });
   return renderTile({
-    title: L('Analisis draft', 'Draft analysis'),
+    title: advice ? 'Draft' : L('Analisis draft', 'Draft analysis'),
     iconName: 'activity',
     size: 'full',
     cls,
-    action: `<span class="num ${ev.advantage >= 0.4 ? 'txt-win' : ev.advantage <= -0.4 ? 'txt-loss' : 'txt-sec'}" title="${L('Selisih kekuatan dari draft', 'Strength won or lost in the draft')}"><b>${signed(ev.advantage)}</b></span>`,
+    action: `${tabs}<span class="num ${ev.advantage >= 0.4 ? 'txt-win' : ev.advantage <= -0.4 ? 'txt-loss' : 'txt-sec'}" title="${L('Selisih kekuatan dari draft', 'Strength won or lost in the draft')}"><b>${signed(ev.advantage)}</b></span>`,
     body: `
       <div class="dr-phases">
         ${phase(L('Awal', 'Early'), u.powerCurve.early, o.powerCurve.early)}
@@ -324,13 +373,14 @@ export function renderHeroDraftView(m: ActiveMatchState): string {
   if (!draft) return '';
   if (!draft.completed) swapFrom = null;
   startPanes('draft', `${STATE.calDay}:${m.gameNum}`, 'HEROES');
+  startPanes('staff', `${STATE.calDay}:${m.gameNum}`, 'ADVICE');
   return `
     <div class="pm dr ${draft.completed ? 'dr-complete' : ''}">
       ${topTile(m, draft)}
       <div class="pm-tabs">${paneTabs('draft', L('Bagian draft', 'Parts of the draft'), [
         { id: 'HEROES', label: draft.completed ? L('Hasil', 'Result') : L('Hero', 'Heroes') },
         { id: 'TEAMS', label: L('Susunan', 'Line-ups'), count: `${draft.userPicks.length}–${draft.oppPicks.length}` },
-        { id: 'READ', label: L('Analisis', 'Analysis') }
+        { id: 'READ', label: draft.completed ? L('Analisis', 'Analysis') : L('Saran', 'Advice') }
       ])}</div>
       <div class="pm-cols dr-cols">
         ${side(m, draft, 'U')}
