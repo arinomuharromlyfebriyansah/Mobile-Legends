@@ -802,6 +802,8 @@ export interface StaffMember {
   daysLeft?: number;
   /** Answered one of our job adverts. */
   applied?: boolean;
+  /** Has no club but is not looking for one either: he can be asked, for more money. */
+  idle?: boolean;
   /** Last season of the contract. */
   until?: number;
   /** Season in which the contract was last signed; it is not reopened in the same one. */

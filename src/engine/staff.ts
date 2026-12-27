@@ -171,10 +171,18 @@ function firstStaff(org: string, taken: Set<string>, stars: number): StaffMember
 }
 
 /** Saves from before the real list: the invented assistants and analysts leave the market and the other clubs. Ours stay. */
+/** Everybody without a club who is not looking for work: with the candidates, all the people we can approach. */
+export function idleStaff(role?: StaffRole): StaffMember[] {
+  const st = ensureClubStaff();
+  return (role ? [role] : STAFF_ROLES).flatMap((r) => free(st, r).filter((x) => x.role === r && lastSeason(x.id) === undefined).map((x) => ({ ...toMember(x, r), idle: true })));
+}
+
 function retireInvented(st: ClubStaffState): void {
   const old = (m: StaffMember): boolean => /^SF_(ASSISTANT|ANALYST)_/.test(m.id);
-  if (st.candidates.some(old)) {
-    st.candidates = st.candidates.filter((m) => !old(m));
+  // Older saves also list head coaches as assistants and analysts, where they are weak
+  const gone = (m: StaffMember): boolean => old(m) || (!m.applied && !m.talk && staffInfo(m.id)?.role === 'HEAD');
+  if (st.candidates.some(gone)) {
+    st.candidates = st.candidates.filter((m) => !gone(m));
     fillMarket(st);
   }
   Object.entries(st.league ?? {}).forEach(([org, list]) => {
@@ -214,11 +222,9 @@ const marketSize = (): number => (STATE.offSeason ? 8 : 6);
 
 /** Fills the market up to its size. At least half of a post can always be persuaded. */
 function fillMarket(st: ClubStaffState): void {
-  // Older saves list head coaches as assistants, where they are weak
-  st.candidates = st.candidates.filter((c) => c.applied || c.talk || staffInfo(c.id)?.role !== 'HEAD');
   const cap = staffAbilityCap();
   STAFF_ROLES.forEach((role) => {
-    const here = (): StaffMember[] => st.candidates.filter((c) => c.role === role && !c.applied);
+    const here = (): StaffMember[] => st.candidates.filter((c) => c.role === role && !c.applied && !c.idle);
     while (here().length < marketSize()) {
       const rng = draw(st);
       const pool = free(st, role);
@@ -438,6 +444,8 @@ export const PERSUADE_REACH = 3;
 const EXTRA_PER_POINT = 0.15;
 const MAX_TRIES = 3;
 const COLD_DAYS = 10;
+/** Whoever is not looking for work wants more for coming. */
+export const IDLE_EXTRA = 1.15;
 /** Whoever was kept against his will asks for more. */
 const HELD_EXTRA = 1.2;
 
@@ -452,7 +460,7 @@ const YEAR_FACTOR: Record<StaffWish, [number, number, number]> = { WAGE: [1, 1, 
 export type StaffMood = 'KEEN' | 'OPEN' | 'DOUBT' | 'NO';
 export function staffMood(c: StaffMember): StaffMood {
   const gap = staffGap(c);
-  return gap > PERSUADE_REACH ? 'NO' : gap > 0 ? 'DOUBT' : c.applied || gap <= -4 ? 'KEEN' : 'OPEN';
+  return gap > PERSUADE_REACH ? 'NO' : gap > 0 ? 'DOUBT' : c.applied || (gap <= -4 && !c.idle) ? 'KEEN' : 'OPEN';
 }
 
 const isMember = (m: StaffMember): boolean => ensureClubStaff().members.some((x) => x.id === m.id);
@@ -460,7 +468,7 @@ const isMember = (m: StaffMember): boolean => ensureClubStaff().members.some((x)
 function wageRange(m: StaffMember, years: number): { full: number; floor: number } {
   const wish = staffWish(m);
   const gap = clamp(staffGap(m), 0, PERSUADE_REACH);
-  const full = staffWageJt(m.ability) * (1 + gap * EXTRA_PER_POINT) * YEAR_FACTOR[wish][clamp(years, 1, 3) - 1] * (m.applied ? 0.95 : 1) * (m.heldBack ? HELD_EXTRA : 1);
+  const full = staffWageJt(m.ability) * (1 + gap * EXTRA_PER_POINT) * YEAR_FACTOR[wish][clamp(years, 1, 3) - 1] * (m.applied ? 0.95 : m.idle ? IDLE_EXTRA : 1) * (m.heldBack ? HELD_EXTRA : 1);
   const r = hashSeed(`STAFFFLOOR_${m.id}_${staffSeason()}`)();
   return { full, floor: full * (wish === 'WAGE' ? 0.93 + r * 0.05 : 0.84 + r * 0.1) };
 }
@@ -490,7 +498,9 @@ export type OfferAnswer = { status: 'YES' | 'COUNTER' | 'WALK' } | { status: 'BL
 export function offerStaff(id: string, offer: StaffOffer, replaceId?: string): OfferAnswer {
   const st = ensureClubStaff();
   const own = st.members.find((x) => x.id === id);
-  const m = own ?? st.candidates.find((x) => x.id === id) ?? employed(st).find((x) => x.id === id);
+  const listed = own ?? st.candidates.find((x) => x.id === id) ?? employed(st).find((x) => x.id === id);
+  const idle = listed ? undefined : idleStaff().find((x) => x.id === id);
+  const m = listed ?? idle;
   const blocked = (reason: string): OfferAnswer => ({ status: 'BLOCKED', reason });
   if (!m) return blocked(L('Dia sudah menerima pekerjaan lain.', 'Already took another job.'));
   const wageJt = Math.round(offer.wageJt);
@@ -504,6 +514,8 @@ export function offerStaff(id: string, offer: StaffOffer, replaceId?: string): O
     const cost = hireCostJt(wageJt, out, m);
     if (ensureClubFinances().transferBudgetJt < cost) return blocked(L(`Anggaran kurang, butuh ${fmtJt(cost)}.`, `Not enough budget, ${fmtJt(cost)} needed.`));
   }
+  // He remembers the talks from now on
+  if (idle) st.candidates.push(Object.assign(idle, { daysLeft: APPLICANT_DAYS }));
   const { full, floor } = wageRange(m, years);
   // What he names himself he also takes, whatever the rounding does
   if (wageJt < floor && wageJt < askingWageJt(m, years)) {
@@ -524,7 +536,7 @@ export function offerStaff(id: string, offer: StaffOffer, replaceId?: string): O
     if (out) letGo(st, out);
     if (m.clubId) leaveClub(st, m);
     st.candidates = st.candidates.filter((x) => x.id !== m.id);
-    st.members.push({ ...m, ...contract, clubId: undefined, daysLeft: undefined, applied: undefined, joinedSeason: STATE.seasonNum || 18 });
+    st.members.push({ ...m, ...contract, clubId: undefined, daysLeft: undefined, applied: undefined, idle: undefined, joinedSeason: STATE.seasonNum || 18 });
     recordFinanceEntry('EXPENSE', wageJt, `Bonus tanda tangan staf: ${m.name}`, `Staff signing bonus: ${m.name}`, true);
   }
   requestRender();

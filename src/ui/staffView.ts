@@ -19,6 +19,8 @@ import {
   facilityLabel,
   facilityUpgradeCostJt,
   hireCostJt,
+  IDLE_EXTRA,
+  idleStaff,
   offerStaff,
   PERSUADE_REACH,
   placeAdvert,
@@ -76,6 +78,8 @@ let asc = false;
 let source: 'FREE' | 'CLUBS' = 'FREE';
 let onlyWilling = true;
 let onlyApplied = false;
+/** Leaves out those who have no club but are not looking for one. */
+let onlyLooking = false;
 let selected = '';
 let replacing = '';
 /** The contract talks are open for the person on show. */
@@ -104,7 +108,10 @@ const startTalk = (): void => {
   reply = '';
 };
 
-const find = (id: string): StaffMember | undefined => ensureClubStaff().candidates.find((c) => c.id === id) ?? rivalStaff().find((c) => c.id === id);
+/** Everybody without a club, those looking for work first. Kept for one rendering, because the filters ask for it often. */
+let unattached: StaffMember[] | null = null;
+const withoutClub = (): StaffMember[] => (unattached ??= [...ensureClubStaff().candidates, ...idleStaff()]);
+const find = (id: string): StaffMember | undefined => ensureClubStaff().candidates.find((c) => c.id === id) ?? idleStaff().find((c) => c.id === id) ?? rivalStaff().find((c) => c.id === id);
 const openMarket = (r: StaffRole | 'ALL'): void => {
   renewing = '';
   tab = 'MARKET';
@@ -198,6 +205,10 @@ export function initStaffBindings(): void {
     },
     'sf-willing': () => {
       onlyWilling = !onlyWilling;
+      requestRender();
+    },
+    'sf-looking': () => {
+      onlyLooking = !onlyLooking;
       requestRender();
     },
     'sf-applied': () => {
@@ -464,7 +475,7 @@ const gain = (c: StaffMember): number => c.ability - weakest(c.role);
 function post(r: StaffRole, cap: number): string {
   const list = staffOf(r);
   const empty = STAFF_MAX[r] - list.length;
-  const better = ensureClubStaff().candidates.filter((c) => c.role === r && c.ability <= cap + PERSUADE_REACH && !c.coldDays && (empty > 0 || gain(c) > 0)).length;
+  const better = withoutClub().filter((c) => c.role === r && c.ability <= cap + PERSUADE_REACH && !c.coldDays && (empty > 0 || gain(c) > 0)).length;
   const ad = advertFor(r);
   const people = list
     .map((m) =>
@@ -566,7 +577,7 @@ function sortValue(c: StaffMember, key: SortKey): number | string {
     case 'mood':
       return c.coldDays ? -1 : c.applied ? 9 : MOODS.indexOf(staffMood(c));
     case 'days':
-      return c.clubId ? seasonsLeft(c) : (c.daysLeft ?? 0);
+      return c.clubId ? seasonsLeft(c) : c.idle ? 999 : (c.daysLeft ?? 0);
     case 'gain':
       return gain(c);
     default:
@@ -577,8 +588,8 @@ function sortValue(c: StaffMember, key: SortKey): number | string {
 /** Everybody who passes the filters. The numbers on the filters come from here too, so they always match the list. */
 function matches(from: typeof source, post: typeof role, willing = onlyWilling): StaffMember[] {
   const q = query.trim().toLowerCase();
-  return (from === 'CLUBS' ? rivalStaff() : ensureClubStaff().candidates).filter(
-    (c) => (post === 'ALL' || c.role === post) && (!willing || staffMood(c) !== 'NO') && (from === 'CLUBS' || !onlyApplied || c.applied) && (!q || `${c.name} ${staffInfo(c.id)?.realName ?? ''} ${c.clubId ? getS18ClubProfile(c.clubId).short : ''}`.toLowerCase().includes(q))
+  return (from === 'CLUBS' ? rivalStaff() : withoutClub()).filter(
+    (c) => (post === 'ALL' || c.role === post) && (!willing || staffMood(c) !== 'NO') && (from === 'CLUBS' || ((!onlyApplied || c.applied) && (!onlyLooking || !c.idle))) && (!q || `${c.name} ${staffInfo(c.id)?.realName ?? ''} ${c.clubId ? getS18ClubProfile(c.clubId).short : ''}`.toLowerCase().includes(q))
   );
 }
 
@@ -648,7 +659,7 @@ function columns(): Column[] {
     { key: 'mood', label: L('Minat', 'Interest'), cls: 'sf-c-int', cell: interest },
     clubs
       ? { key: 'days', label: L('Kontrak', 'Contract'), title: L('sisa kontrak', 'time left on the contract'), cls: 'sf-c-days sf-num', cell: (c) => `<span class="num ${seasonsLeft(c) ? 'txt-sec' : 'txt-win'}">${seasonsLeft(c) ? L(`s.d. S${c.until}`, `to S${c.until}`) : L('Habis', 'Ended')}</span>` }
-      : { key: 'days', label: L('Di bursa', 'Listed'), title: L('sisa hari di bursa', 'days left on the market'), cls: 'sf-c-days sf-num', cell: (c) => `<span class="num ${(c.daysLeft ?? 9) <= 5 ? 'txt-warn' : 'txt-sec'}">${c.daysLeft ?? '–'} ${L('hari', 'days')}</span>` }
+      : { key: 'days', label: L('Cari kerja', 'Looking'), title: L('siapa yang sedang mencari kerja', 'who is looking for work'), cls: 'sf-c-days sf-num', cell: (c) => (c.idle ? `<span class="txt-sec">${L('Tidak', 'No')}</span>` : `<span class="num ${(c.daysLeft ?? 9) <= 5 ? 'txt-warn' : 'txt-win'}">${c.daysLeft ?? '–'} ${L('hari', 'days')}</span>`) }
   ];
 }
 
@@ -771,6 +782,7 @@ function profile(c: StaffMember): string {
           <button type="button" class="btn-icon" data-action="sf-close" aria-label="${L('Tutup profil', 'Close profile')}">${icon('x', 15)}</button>
         </header>
         ${c.clubId && !confirming ? `<p class="sf-at">${L(`Bekerja di <b>${getS18ClubProfile(c.clubId).name}</b>, ${seasonsLeft(c) ? `kontrak s.d. S${c.until}` : 'kontraknya sudah habis'}.`, `Works for <b>${getS18ClubProfile(c.clubId).name}</b>, ${seasonsLeft(c) ? `contract to S${c.until}` : 'the contract is over'}.`)}</p>` : ''}
+        ${c.idle && !confirming ? `<p class="sf-at">${L(`Tanpa klub, tetapi tidak sedang mencari kerja. Bisa ditawari, dengan gaji sekitar ${Math.round((IDLE_EXTRA - 1) * 100)}% di atas pasaran.`, `Without a club but not looking for one. Open to offers at about ${Math.round((IDLE_EXTRA - 1) * 100)}% above the market.`)}</p>` : ''}
         ${info && !confirming ? `<p class="sf-story">${info.real ? `<b>${L('Riwayat', 'Career')}:</b> ${L(...info.story)}` : `<b>${L(...info.trait)}.</b> ${L(...info.story)}`}</p>` : ''}
         ${confirming && !talkProblem(c) ? talks(c) : `${info ? stageLine(c.id) : ''}${attributeSheet(attrsOf(c), c.role, lastGrowth(c.id))}${postFits(attrsOf(c), c.role)}`}
         <h3>${out ? L('Dibanding staf sekarang', 'Against your current staff') : L('Pengaruh untuk tim', 'What the team gains')}</h3>
@@ -825,7 +837,7 @@ function marketPage(): string {
       <section class="sf-list" aria-label="${L('Bursa staf', 'Staff market')}">
         <div class="sf-filters">
           <div class="sf-sources" role="group" aria-label="${L('Asal staf', 'Where to look')}">
-            ${([['FREE', L('Sedang cari kerja', 'Looking for work')], ['CLUBS', L('Staf klub lain', 'Staff of other clubs')]] as const).map(([id, name]) => `<button type="button" class="${source === id ? 'active' : ''}" aria-pressed="${source === id}" data-action="sf-source" data-source="${id}">${name} <span class="num">${matches(id, 'ALL').length}</span></button>`).join('')}
+            ${([['FREE', L('Tanpa klub', 'Without a club')], ['CLUBS', L('Staf klub lain', 'Staff of other clubs')]] as const).map(([id, name]) => `<button type="button" class="${source === id ? 'active' : ''}" aria-pressed="${source === id}" data-action="sf-source" data-source="${id}">${name} <span class="num">${matches(id, 'ALL').length}</span></button>`).join('')}
           </div>
           <div class="sf-filter-more">
             <input type="text" id="staffSearch" class="draft-search-input" placeholder="${source === 'CLUBS' ? L('Cari nama atau klub', 'Search name or club') : L('Cari nama', 'Search name')}" aria-label="${L('Cari nama staf', 'Search staff by name')}" value="${query.replace(/"/g, '&quot;')}" />
@@ -838,6 +850,7 @@ function marketPage(): string {
           </div>
           <div class="sf-filter-more">
             ${source === 'FREE' && (applied || onlyApplied) ? toggle('sf-applied', onlyApplied, L(`Pelamar (${applied})`, `Applicants (${applied})`)) : ''}
+            ${source === 'FREE' ? toggle('sf-looking', onlyLooking, L('Sedang cari kerja', 'Looking for work')) : ''}
             ${toggle('sf-willing', !onlyWilling, `${L('Yang menolak', 'Who declines')}${hidden ? ` (${hidden})` : ''}`)}
           </div>
           <div class="sf-sort-sm">
@@ -856,6 +869,7 @@ export function renderStaffTab(): string {
   if (STATE.config.gameType !== 'CAREER_S18') {
     return `<section class="page-panel">${renderTileEmpty(L('Staf & fasilitas tersedia di Mode Career.', 'Staff & facilities are available in Career Mode.'))}</section>`;
   }
+  unattached = null;
   const st = ensureClubStaff();
   const fin = ensureClubFinances();
   const cap = staffAbilityCap();
@@ -881,7 +895,7 @@ export function renderStaffTab(): string {
         ariaLabel: L('Bagian halaman staf', 'Parts of the staff page'),
         tabs: [
           { id: 'TEAM', label: L('Tim & fasilitas', 'Team & facilities') },
-          { id: 'MARKET', label: L('Bursa staf', 'Staff market'), count: String(st.candidates.length) }
+          { id: 'MARKET', label: L('Bursa staf', 'Staff market') }
         ]
       })}<p class="sf-note ${note ? (note.good ? 'txt-win' : 'txt-warn') : ''}" role="status">${note?.text ?? ''}</p></div>
       ${tab === 'TEAM' ? teamPage(cap, fin.transferBudgetJt) : marketPage()}
