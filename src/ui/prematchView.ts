@@ -12,6 +12,7 @@ import { guessFor, opponentReport, type Sure } from '../engine/oppReport';
 import { estOvr } from '../engine/scouting';
 import { laneRead, powerRead } from '../engine/oppScout';
 import { guessLine, sureText } from './staffNotesView';
+import { playerDuel, playerDuelHead } from './matchCharts';
 import { calcUserTeamStats, effRating, evalPhaseMatchup, getTacticalMatchup, moraleBadge } from '../engine/team';
 import { talkQuote } from '../engine/teamTalk';
 import { playerPhoto } from './components/packImage';
@@ -116,20 +117,26 @@ export function lineup(m: ActiveMatchState, between = false): Panel {
     const mood = moraleBadge(p?.morale ?? 74);
     const moodCls = { green: 'txt-win', cyan: 'txt-info', gold: 'txt-warn', red: 'txt-loss' }[mood.cls] ?? 'txt-sec';
     const can = Boolean(p && subs.length);
-    const last = between ? m.lastGame?.pStats?.find((x) => x.name === p?.baseName) : null;
-    const right = between
-      ? `<span class="pm-last num">${last ? `${last.k}/${last.d}/${last.a}` : '–'}</span><span class="pm-num">${last ? `<b class="${last.rating >= 7.8 ? 'txt-win' : last.rating < 6.4 ? 'txt-loss' : ''}">${last.rating.toFixed(1)}</b>` : '–'}</span>`
-      : `<span class="pm-num">${a ? ratingValue(a) : '–'}</span>
-          <span class="pm-vs">vs</span>
-          <span class="pm-num">${ratingValue(b)}</span>
-          <span class="pm-foe">${name}</span>`;
+    if (between) {
+      const last = m.lastGame?.pStats?.find((x) => x.name === p?.baseName);
+      const bar = `<span class="pd-stam num" title="Stamina ${stam}%, ${mood.txt}">${statBar(stam, 'auto', `Stamina ${p?.baseName ?? ''}`)}${stam}%</span>`;
+      return `
+      <li>
+        <button type="button" class="pm-duel pd ${swapping === i ? 'active' : ''}" data-action="pm-swap" data-slot="${i}" aria-pressed="${swapping === i}" ${can ? '' : 'disabled'} title="${can ? L(`Ganti ${p!.baseName}`, `Replace ${p!.baseName}`) : ''}">
+          ${playerDuel(role, p?.baseName ?? L('Kosong', 'Empty'), last, m.lastGame?.oppPStats?.[i], p ? bar : '')}
+        </button>
+      </li>`;
+    }
     return `
       <li>
-        <button type="button" class="pm-duel ${between ? 'pm-duel-between' : ''} ${swapping === i ? 'active' : ''}" data-action="pm-swap" data-slot="${i}" aria-pressed="${swapping === i}" ${can ? '' : 'disabled'} title="${can ? L(`Ganti ${p!.baseName}`, `Replace ${p!.baseName}`) : ''}">
+        <button type="button" class="pm-duel ${swapping === i ? 'active' : ''}" data-action="pm-swap" data-slot="${i}" aria-pressed="${swapping === i}" ${can ? '' : 'disabled'} title="${can ? L(`Ganti ${p!.baseName}`, `Replace ${p!.baseName}`) : ''}">
           ${roleTag(role)}
           <span class="pm-man">${p ? `${natFlag(p.nationality)}${playerPhoto(p.baseName, 26)}` : ''}<b>${p?.baseName ?? L('Kosong', 'Empty')}</b></span>
           <span class="pm-cond"><span class="pm-stam num">${statBar(stam, 'auto', `Stamina ${p?.baseName ?? ''}`)}${stam}%</span><span class="${moodCls}">${mood.txt}</span></span>
-          ${right}
+          <span class="pm-num">${a ? ratingValue(a) : '–'}</span>
+          <span class="pm-vs">vs</span>
+          <span class="pm-num">${ratingValue(b)}</span>
+          <span class="pm-foe">${name}</span>
         </button>
       </li>`;
   }).join('');
@@ -147,6 +154,7 @@ export function lineup(m: ActiveMatchState, between = false): Panel {
     iconName: 'users',
     action: `<span class="tag ${quota.ok ? 'cyan' : 'red'} num">${L('Asing', 'Imports')} ${quota.starterForeign}/2</span>`,
     body: `
+    ${between ? playerDuelHead({ u: m.uTeam.short, o: m.opp.short }) : ''}
     <ul class="pm-duels">${rows}</ul>
     <div class="pm-bench">
       <p>${picked ? L(`Ganti ${picked.baseName} dengan`, `Replace ${picked.baseName} with`) : subs.length ? L('Cadangan. Klik pemain inti untuk menggantinya.', 'Bench. Click a starter to replace him.') : L('Tidak ada cadangan. Promosikan pemain akademi di Taktik.', 'No reserves. Promote an academy player in Tactics.')}</p>
@@ -242,7 +250,7 @@ function planChoices(m: ActiveMatchState, x: PlanLine): Panel {
 function drilled(key: PlanRow): string {
   if (key === 'stance' || key === 'focus') return '';
   const fam = Math.round(STATE.fam[(key === 'turtle' || key === 'lord' ? 'obj' : key) as keyof Familiarity]);
-  return `<span title="${L('Pemahaman tim', 'How well drilled')}" class="num ${fam >= 75 ? 'txt-win' : fam < 50 ? 'txt-warn' : ''}">${fam}%</span>`;
+  return `<span title="${L('Pemahaman tim', 'How well drilled')}" class="num pm-drill">${statBar(fam, 'auto', L('Pemahaman tim', 'How well drilled'))}${fam}%</span>`;
 }
 
 /** `blind`: once a game has been played nobody knows whether they keep their plan, so we show how well ours is drilled. */
@@ -284,14 +292,16 @@ function reactions(list: ActiveMatchState['preTalkReactions']): string {
   return `
     <ul class="pm-reacts">
       ${list
-        .map(
-          (r) => `
+        .map((r) => {
+          const now = STATE.roster.find((p) => p?.baseName === r.name)?.morale;
+          return `
         <li>
           ${roleTag(r.slot)}
-          <span><b>${r.name}</b>${r.moodTxt ? `<small>${r.moodTxt}</small>` : ''}</span>
+          <span><b>${r.name}</b>${r.moodTxt ? `<small title="${r.moodTxt.replace(/"/g, '&quot;')}">${r.moodTxt}</small>` : ''}</span>
+          ${now === undefined ? '<span></span>' : `<span class="pm-mor num">${statBar(now, 'auto', `Morale ${r.name}`)}${Math.round(now)}</span>`}
           <span class="num ${r.delta > 0 ? 'txt-win' : r.delta < 0 ? 'txt-loss' : ''}" title="Morale">${r.delta > 0 ? '+' : r.delta < 0 ? '−' : ''}${Math.abs(r.delta)}${r.extra ? `<small>${r.extra}</small>` : ''}</span>
-        </li>`
-        )
+        </li>`;
+        })
         .join('')}
     </ul>`;
 }
@@ -327,7 +337,7 @@ export function talk(m: ActiveMatchState, between = false): Panel {
       </div>
       ${oneDone ? reactions(said) : ''}`;
   return {
-    title: between ? L('Arahan saat jeda', 'Talk in the break') : L('Arahan sebelum laga', 'Team talk'),
+    title: between ? L('Arahan', 'Team talk') : L('Arahan sebelum laga', 'Team talk'),
     iconName: 'message',
     action: oneDone
       ? `<span class="txt-sec">${teamDone ? L('Perubahan morale', 'Morale change') : L('Opsional', 'Optional')}</span>`

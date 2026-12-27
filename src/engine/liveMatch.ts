@@ -1530,16 +1530,16 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tips.push({
       cls: 'bad',
       txt: L(
-        `Draft kita kalah sejak awal (${live.draftAdvantage.toFixed(1)}). Amankan hero andalan pemain lebih dulu, baru mencari counter.`,
+        `Draft ${m.uTeam.short} kalah sejak awal (${live.draftAdvantage.toFixed(1)}). Amankan hero andalan pemain lebih dulu, baru mencari counter.`,
         `📋 Outdrafted (${live.draftAdvantage.toFixed(1)} edge) — prioritize Signature Heroes & Counter-Picks in the next game!`
       )
     });
   }
   if (live.turtlesO > live.turtlesU) {
-    tips.push({ cls: 'bad', txt: L(`Turtle lebih banyak jatuh ke lawan (${live.turtlesU}-${live.turtlesO}). Coba pancing mereka dengan Turtle Dance, atau tukar dengan turret.`, `🐢 Lost Turtle control (${live.turtlesU}-${live.turtlesO}) — try Turtle Dance or Cross-Map Trade.`) });
+    tips.push({ cls: 'bad', txt: L(`Turtle lebih banyak jatuh ke ${m.opp.short} (${live.turtlesU}-${live.turtlesO}). Coba pancing mereka dengan Turtle Dance, atau tukar dengan turret.`, `🐢 Lost Turtle control (${live.turtlesU}-${live.turtlesO}) — try Turtle Dance or Cross-Map Trade.`) });
   }
   if (live.lordsO > live.lordsU) {
-    tips.push({ cls: 'bad', txt: L(`Lord lebih sering menjadi milik lawan (${live.lordsU}-${live.lordsO}). Rapikan wave lebih dulu, dan jadwalkan latihan Turtle dan Lord.`, `🐉 Lost Lord control (${live.lordsU}-${live.lordsO}) — consider Lord Dance or 3-Lane Wave Setup.`) });
+    tips.push({ cls: 'bad', txt: L(`Lord lebih sering menjadi milik ${m.opp.short} (${live.lordsU}-${live.lordsO}). Rapikan wave lebih dulu, dan jadwalkan latihan Turtle dan Lord.`, `🐉 Lost Lord control (${live.lordsU}-${live.lordsO}) — consider Lord Dance or 3-Lane Wave Setup.`) });
   }
   if (live.goldAt5 !== null && live.goldAt5 < -1100) {
     tips.push({ cls: 'bad', txt: L(`Fase awal berjalan buruk, tertinggal ${Math.abs(live.goldAt5)} gold. Coba rencana awal yang lebih aman.`, `⏱️ Fell ${Math.abs(live.goldAt5)} gold behind at 5m — adjust Early Gameplan (e.g. Safe Freeze or Gank).`) });
@@ -1550,7 +1550,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tips.push({ cls: 'bad', txt: L(`${worstP.name} kesulitan di game ini (rating ${worstP.rating}). Ajak dia bicara, atau beri kesempatan kepada ${sub.baseName}.`, `🔄 ${worstP.name} (${worstP.role}) struggled (Rating ${worstP.rating}) — consider subbing in ${sub.baseName} or giving an Individual Talk!`) });
   }
   if (userWon && live.lordsU >= 1) {
-    tips.push({ cls: 'good', txt: L(`Rencana Lord kita berhasil. Lawan sudah melihatnya, jadi bersiaplah kalau mereka datang dengan jawaban.`, `✅ Lord setup (${optLabel('lord', STATE.plan.lord)}) worked great! Watch out for enemy adaptation next game.`) });
+    tips.push({ cls: 'good', txt: L(`Rencana Lord ${m.uTeam.short} berhasil. ${m.opp.short} sudah melihatnya, jadi bersiaplah kalau mereka datang dengan jawaban.`, `✅ Lord setup (${optLabel('lord', STATE.plan.lord)}) worked great! Watch out for enemy adaptation next game.`) });
   }
   if (!tips.length) {
     tips.push({
@@ -1615,8 +1615,8 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tacticalBreakdown.push({
       category: 'STRUCTURE',
       impact: structNet,
-      labelId: `Susunan draft (nilai ${draftEv.userComp.grade} lawan ${draftEv.oppComp.grade})`,
-      labelEn: `Draft Structure (Grade ${draftEv.userComp.grade} vs ${draftEv.oppComp.grade})`,
+      labelId: `Susunan draft (${m.uTeam.short} ${draftEv.userComp.grade}, ${m.opp.short} ${draftEv.oppComp.grade})`,
+      labelEn: `Draft Structure (${m.uTeam.short} ${draftEv.userComp.grade}, ${m.opp.short} ${draftEv.oppComp.grade})`,
       detailId: warnSumId,
       detailEn: warnSumEn
     });
@@ -1637,7 +1637,7 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
       impact: alignNet,
       labelId: 'Kecocokan draft dengan gaya main',
       labelEn: 'Draft-to-Strategy Alignment',
-      detailId: `${draftEv.userComp.strategyAlignmentLabelId}. Gaya main ${I18N.id.styles[STATE.stance].name} melawan ${I18N.id.styles[m.enemyPlan.stance].name}, kecocokan lawan ${draftEv.oppComp.strategyAlignmentDelta >= 0 ? '+' : ''}${draftEv.oppComp.strategyAlignmentDelta.toFixed(1)}`,
+      detailId: `${draftEv.userComp.strategyAlignmentLabelId}. Gaya main ${I18N.id.styles[STATE.stance].name} melawan ${I18N.id.styles[m.enemyPlan.stance].name}, kecocokan ${m.opp.short} ${draftEv.oppComp.strategyAlignmentDelta >= 0 ? '+' : ''}${draftEv.oppComp.strategyAlignmentDelta.toFixed(1)}`,
       detailEn: `${draftEv.userComp.strategyAlignmentLabelEn} · Stance ${STATE.stance} vs ${m.enemyPlan.stance}`
     });
 
@@ -1670,8 +1670,8 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     impact: rosterDiff,
     labelId: 'Kualitas pemain',
     labelEn: 'Roster Quality & Mechanical Execution',
-    detailId: `Power tim ${uStatsFin.total} lawan ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`,
-    detailEn: `Team Power ${uStatsFin.total} vs ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`
+    detailId: `Power ${m.uTeam.short} ${uStatsFin.total}, ${m.opp.short} ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`,
+    detailEn: `Power ${m.uTeam.short} ${uStatsFin.total}, ${m.opp.short} ${m.opp.power} · Chemistry ${STATE.teamChemistry ?? 72}%`
   });
 
   // Sort by biggest absolute swing so the #1 decisive reason sits at the top!
@@ -1707,7 +1707,11 @@ export function finishLiveGame(winnerSide: 'U' | 'O'): void {
     tacticalBreakdown,
     userCompGrade: draftEv?.userComp.grade,
     oppCompGrade: draftEv?.oppComp.grade,
-    phaseWinners
+    phaseWinners,
+    goldU: live.goldU,
+    goldO: live.goldO,
+    goldFlow: live.goldHistory,
+    goldMarks: live.markers
   };
   // Post-match analysis: factor breakdown (user perspective, edge points) — matchAnalysis.ts
   const avgPh = (r?: Record<GamePhase, number>) => (r ? (r.early + r.mid + r.late) / 3 : 0);

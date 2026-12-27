@@ -100,9 +100,9 @@ type Draft = NonNullable<ActiveMatchState['heroDraft']>;
 
 // ===== On top: whose turn, all bans =====
 
-function bans(ids: string[], side: 'U' | 'O', active: boolean): string {
+function bans(ids: string[], side: 'U' | 'O', active: boolean, short: string): string {
   return `
-    <ul class="dr-bans dr-bans-${side.toLowerCase()}" aria-label="${side === 'U' ? L('Ban kita', 'Our bans') : L('Ban lawan', 'Their bans')}">
+    <ul class="dr-bans dr-bans-${side.toLowerCase()}" aria-label="${`Ban ${short}`}">
       ${Array.from({ length: 5 }, (_, i) => {
         const h = ids[i] ? getHeroById(ids[i]) : null;
         const next = active && i === ids.length;
@@ -120,13 +120,13 @@ function topTile(m: ActiveMatchState, draft: Draft): string {
   const turn = draft.completed
     ? L('Draft selesai', 'Draft complete')
     : step?.action === 'BAN'
-      ? mine ? L('Pilih hero untuk di-ban', 'Ban a hero') : L('Lawan sedang mem-ban', 'They are banning')
-      : mine ? L('Pilih hero untuk timmu', 'Pick a hero') : L('Lawan sedang memilih', 'They are picking');
+      ? mine ? L('Pilih hero untuk di-ban', 'Ban a hero') : L(`${m.opp.short} sedang mem-ban`, `${m.opp.short} are banning`)
+      : mine ? L('Pilih hero untuk timmu', 'Pick a hero') : L(`${m.opp.short} sedang memilih`, `${m.opp.short} are picking`);
   const sub = draft.completed
     ? L('Periksa susunan, lalu mulai.', 'Check the line-up, then start.')
     : target && step?.action === 'BAN'
       ? L(`Saran: ban ${target.name}, hero terbaik mereka di game lalu.`, `Tip: ban ${target.name}, their best hero last game.`)
-      : L(`Langkah ${step?.step ?? 20} dari 20, ${draft.firstPickSide === 'U' ? 'kita' : 'lawan'} pilih pertama`, `Step ${step?.step ?? 20} of 20, ${draft.firstPickSide === 'U' ? 'we' : 'they'} pick first`);
+      : L(`Langkah ${step?.step ?? 20} dari 20, ${draft.firstPickSide === 'U' ? m.uTeam.short : m.opp.short} pilih pertama`, `Step ${step?.step ?? 20} of 20, ${draft.firstPickSide === 'U' ? m.uTeam.short : m.opp.short} pick first`);
   return renderTile({
     title: `${L('Draft hero', 'Hero draft')} · Game ${m.gameNum} · ${seriesTitle(m)}`,
     iconName: 'target',
@@ -142,9 +142,9 @@ function topTile(m: ActiveMatchState, draft: Draft): string {
         <div>${teamPlate({ teamId: 'USER', nameHtml: clubName(m.uTeam.name), side: 'u', series: { won: m.uScore, needed: m.winsNeeded } })}</div>
         <div class="dr-turn ${draft.completed ? 'dr-done' : step?.action === 'BAN' ? 'dr-is-ban' : 'dr-is-pick'}" role="status"><b>${turn}</b><small>${sub}</small></div>
         <div>${teamPlate({ teamId: m.opp.id, nameHtml: clubName(m.opp.name), side: 'o', series: { won: m.oScore, needed: m.winsNeeded } })}</div>
-        ${bans(draft.userBans, 'U', step?.action === 'BAN' && mine)}
+        ${bans(draft.userBans, 'U', step?.action === 'BAN' && mine, m.uTeam.short)}
         <ol class="dr-steps" aria-hidden="true">${seq.map((x, i) => `<li class="dr-step-${x.side.toLowerCase()} ${x.action === 'BAN' ? 'dr-step-ban' : ''} ${i < draft.stepIdx || draft.completed ? 'is-past' : i === draft.stepIdx ? 'is-now' : ''}"></li>`).join('')}</ol>
-        ${bans(draft.oppBans, 'O', step?.action === 'BAN' && !mine)}
+        ${bans(draft.oppBans, 'O', step?.action === 'BAN' && !mine, m.opp.short)}
       </div>`
   });
 }
@@ -176,7 +176,7 @@ function side(m: ActiveMatchState, draft: Draft, who: 'U' | 'O'): string {
     return `<li>${canSwap ? `<button type="button" class="dr-slot ${swapFrom === idx ? 'active' : ''}" data-action="draft-swap-roles" data-idx="${idx}" aria-pressed="${swapFrom === idx}" title="${facts}">${inner}</button>` : `<div class="dr-slot" title="${facts}">${inner}</div>`}</li>`;
   }).join('');
   return renderTile({
-    title: who === 'U' ? L('Pilihan kita', 'Our picks') : L('Pilihan lawan', 'Their picks'),
+    title: who === 'U' ? L(`Pilihan ${m.uTeam.short}`, `${m.uTeam.short} picks`) : L(`Pilihan ${m.opp.short}`, `${m.opp.short} picks`),
     size: 'full',
     cls: `pm-col dr-side dr-side-${who.toLowerCase()} ${choosing ? 'dr-choosing' : ''} ${paneCls('draft', 'TEAMS')}`,
     action: `<span class="num txt-sec">${picks.length}/5</span>`,
@@ -271,7 +271,7 @@ function result(m: ActiveMatchState, draft: Draft): string {
       ${
         ev
           ? `<p class="dr-verdict ${ev.advantage >= 0.4 ? 'txt-win' : ev.advantage <= -0.4 ? 'txt-loss' : ''}">${stripEmoji(L(ev.summaryId, ev.summaryEn))}</p>
-      <div class="dr-halves">${half(true, L('Kelebihan kita', 'What helps us'), L('Tidak ada yang menonjol.', 'Nothing stands out.'))}${half(false, L('Perlu diwaspadai', 'Watch out'), L('Tidak ada masalah besar.', 'No big problem.'))}</div>`
+      <div class="dr-halves">${half(true, L(`Kelebihan ${m.uTeam.short}`, `What helps ${m.uTeam.short}`), L('Tidak ada yang menonjol.', 'Nothing stands out.'))}${half(false, L('Perlu diwaspadai', 'Watch out'), L('Tidak ada masalah besar.', 'No big problem.'))}</div>`
           : renderTileEmpty(L('Evaluasi draft tidak tersedia.', 'Draft evaluation unavailable.'))
       }
       <button type="button" class="btn-primary dr-start" data-action="draft-begin-live">${icon('play', 15)} ${L(`Mulai Game ${m.gameNum}`, `Start Game ${m.gameNum}`)}</button>`

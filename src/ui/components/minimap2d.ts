@@ -1,4 +1,3 @@
-import type { GoldPoint } from '../../types';
 import { L } from '../../core/i18n';
 
 // 9 User (Blue Side, bottom-left) Turrets: Top(outer,inner,base), Mid(outer,inner,base), Bot(outer,inner,base)
@@ -334,42 +333,4 @@ export function flashLabel(raw: string): string {
     BASE: L('Base diserang', 'Base hit')
   };
   return words[clean] ?? (clean ? clean.charAt(0) + clean.slice(1).toLowerCase() : 'War');
-}
-
-export function renderGoldDiffChart(goldHistory: GoldPoint[], uShort: string, oShort: string, W = 320): string {
-  const pts = goldHistory.length ? goldHistory : [{ sec: 0, diff: 0 }];
-  const H = 110;
-  const padL = 46;
-  const padR = 10;
-  const padT = 12;
-  const padB = 20;
-  const innerW = W - padL - padR;
-  const innerH = H - padT - padB;
-  const midY = padT + innerH / 2;
-
-  const maxSec = Math.max(300, pts[pts.length - 1].sec);
-  const maxAbs = Math.max(2500, ...pts.map((p) => Math.abs(p.diff)));
-
-  const toX = (sec: number): number => +(padL + (sec / maxSec) * innerW).toFixed(1);
-  const toY = (diff: number): number => +(midY - (diff / maxAbs) * (innerH / 2 - 2)).toFixed(1);
-
-  const lineCoords = pts.map((pt) => `${toX(pt.sec)},${toY(pt.diff)}`).join(' ');
-  const last = pts[pts.length - 1];
-  const lastColor = last.diff >= 0 ? 'var(--status-info)' : 'var(--status-loss)';
-  const areaFill = last.diff >= 0 ? 'var(--status-info-soft)' : 'var(--status-loss-soft)';
-  const areaCoords = `${toX(pts[0].sec)},${midY} ${lineCoords} ${toX(last.sec)},${midY}`;
-
-  return `
-    <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" class="gold-diff-svg" role="img" aria-label="Live Gold Difference Chart">
-      <line x1="${padL}" y1="${midY}" x2="${W - padR}" y2="${midY}" stroke="var(--border-strong)" stroke-dasharray="3,3" stroke-width="1"/>
-      <text x="4" y="${padT + 6}" fill="var(--status-info)" font-size="12" font-weight="700" font-family="var(--font-mono)">+${(maxAbs / 1000).toFixed(1)}k</text>
-      <text x="4" y="${midY + 3}" fill="var(--text-muted)" font-size="12" font-weight="600">0</text>
-      <text x="4" y="${H - padB}" fill="var(--status-loss)" font-size="12" font-weight="700" font-family="var(--font-mono)">-${(maxAbs / 1000).toFixed(1)}k</text>
-      <polygon points="${areaCoords}" fill="${areaFill}" />
-      <polyline points="${lineCoords}" fill="none" stroke="${lastColor}" stroke-width="1.8" stroke-linejoin="round" />
-      <circle cx="${toX(last.sec)}" cy="${toY(last.diff)}" r="3" fill="${lastColor}" stroke="var(--text-primary)" stroke-width="1" />
-      <text x="${padL}" y="${H - 4}" fill="var(--text-muted)" font-size="12">0m</text>
-      <text x="${W - padR}" y="${H - 4}" text-anchor="end" fill="var(--text-secondary)" font-size="12" font-weight="700" font-family="var(--font-mono)">${Math.floor(last.sec / 60)}m · ${last.diff >= 0 ? uShort : oShort} ${last.diff >= 0 ? '+' : ''}${(last.diff / 1000).toFixed(1)}k</text>
-    </svg>
-  `;
 }

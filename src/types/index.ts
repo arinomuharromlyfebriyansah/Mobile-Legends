@@ -1853,6 +1853,11 @@ export interface GameResultRecord {
   userCompGrade?: CompGrade;
   oppCompGrade?: CompGrade;
   phaseWinners?: { early: 'U' | 'O' | 'EVEN'; mid: 'U' | 'O' | 'EVEN'; late: 'U' | 'O' | 'EVEN' };
+  /** Gold of both sides and how the difference went. Only live games, missing in old saves. */
+  goldU?: number;
+  goldO?: number;
+  goldFlow?: GoldPoint[];
+  goldMarks?: LiveMarker[];
 }
 
 export interface SeriesResult {

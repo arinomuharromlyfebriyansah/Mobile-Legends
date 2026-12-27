@@ -354,3 +354,12 @@ src/
 - A fallen base stays on screen for a moment (`ENDING_MS`), only when somebody watches; scripts and "Langsung ke hasil" finish at once.
 - Reduced motion: players jump from place to place, the clock still runs.
 - Check in the browser: the clock never moves more than one second per frame at 1x, players never jump, buttons survive a step, the page does not scroll from 1000px.
+
+## 42. Charts of a Game (added Dec 2026, owner request)
+
+- `ui/matchCharts.ts` draws every picture of a game: gold over time, totals, phases, what decided it, player against player. Live screen, break and result use the same functions.
+- **Sides**: our club left or above in `--status-info`, the opponent right or below in `--status-loss`. Both are called by their short name. Never write "kita" or "lawan" on a match screen (draft, game, break, result); quotes of the coach may.
+- A reason is shown as "DEWA +12.9" with a bar towards that club, never as a bare minus.
+- `GameResultRecord` keeps `goldU`, `goldO`, `goldFlow` and `goldMarks` of live games. Old saves and quick games have none: the chart is left out.
+- **Break**: report (summary, reasons, notes), players with hero against their opponent, talk. **Result**: a card per game picks the report on the right, which also has the players.
+- SVG stretches with the tile; letters stand outside the stretched part. No inline styles.

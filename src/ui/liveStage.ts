@@ -271,7 +271,6 @@ function writeNumbers(m: ActiveMatchState, s: Stage, now: number): void {
   put('lead', `<span class="${lead.tone}">${lead.text}</span>`);
   Object.entries(texts?.() ?? {}).forEach(([id, html]) => put(id, html));
   const at = `${((now / timelineEnd(s.live)) * 100).toFixed(3)}%`;
-  root.querySelector('[data-live="progress"]')?.setAttribute('width', at);
   const head = root.querySelector('[data-live="playhead"]');
   head?.setAttribute('x1', at);
   head?.setAttribute('x2', at);
