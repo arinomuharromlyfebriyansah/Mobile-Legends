@@ -74,7 +74,10 @@ const employed = (st: ClubStaffState): StaffMember[] => Object.values(st.league 
 /** People of a post who work nowhere and do not stand on the market either. */
 function free(st: ClubStaffState, role: StaffRole): StaffInfo[] {
   const taken = new Set([...[...st.members, ...st.candidates, ...employed(st)].map((x) => x.id), ...unavailable()]);
-  return staffPool().filter((x) => canWorkAs(x, role) && !taken.has(x.id));
+  const all = staffPool().filter((x) => canWorkAs(x, role) && !taken.has(x.id));
+  // Those who do this work come first; head coaches and others only help out when nearly nobody is left
+  const own = all.filter((x) => x.role === role);
+  return own.length >= 12 ? own : all;
 }
 
 /** Head coaches of an MPL or MDL club, and the few who still play. */
@@ -211,6 +214,8 @@ const marketSize = (): number => (STATE.offSeason ? 8 : 6);
 
 /** Fills the market up to its size. At least half of a post can always be persuaded. */
 function fillMarket(st: ClubStaffState): void {
+  // Older saves list head coaches as assistants, where they are weak
+  st.candidates = st.candidates.filter((c) => c.applied || c.talk || staffInfo(c.id)?.role !== 'HEAD');
   const cap = staffAbilityCap();
   STAFF_ROLES.forEach((role) => {
     const here = (): StaffMember[] => st.candidates.filter((c) => c.role === role && !c.applied);

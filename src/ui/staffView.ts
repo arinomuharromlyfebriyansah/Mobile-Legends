@@ -63,12 +63,14 @@ import { icon } from './icons';
  * buildings below; the second is the staff market: filters, a list to compare and one profile at its side.
  */
 
-type SortKey = 'name' | 'ability' | 'gain' | 'wage' | 'days';
+type SortKey = 'name' | 'club' | 'role' | 'skill' | 'skill0' | 'skill1' | 'ability' | 'gain' | 'wage' | 'mood' | 'days';
+/** What the first click puts on top: names and posts in order, cheap and soon to go first, otherwise the highest. */
+const UPWARDS: SortKey[] = ['name', 'club', 'role', 'wage', 'days'];
 
 let tab: 'TEAM' | 'MARKET' = 'TEAM';
 let role: StaffRole | 'ALL' = 'ALL';
 let query = '';
-let sort: SortKey = 'gain';
+let sort: SortKey = 'ability';
 let asc = false;
 /** People looking for work, or those who work for the other clubs. */
 let source: 'FREE' | 'CLUBS' = 'FREE';
@@ -166,6 +168,7 @@ export function initStaffBindings(): void {
     'sf-source': (el) => {
       source = el.dataset.source === 'CLUBS' ? 'CLUBS' : 'FREE';
       onlyApplied = false;
+      query = '';
       selected = '';
       confirming = false;
       requestRender();
@@ -183,8 +186,14 @@ export function initStaffBindings(): void {
     },
     'sf-sort': (el) => {
       const key = el.dataset.key as SortKey;
-      asc = sort === key ? !asc : key === 'name';
+      asc = sort === key ? !asc : UPWARDS.includes(key);
       sort = key;
+      requestRender();
+      document.querySelector('.sf-cands')?.scrollTo({ top: 0 });
+      document.querySelector<HTMLElement>(`.sf-thead [data-key="${key}"]`)?.focus({ preventScroll: true });
+    },
+    'sf-turn': () => {
+      asc = !asc;
       requestRender();
     },
     'sf-willing': () => {
@@ -327,6 +336,14 @@ export function initStaffBindings(): void {
     }
   });
   if (typeof document !== 'undefined') {
+    document.addEventListener('change', (ev) => {
+      const el = ev.target as HTMLSelectElement | null;
+      if (el?.id !== 'staffSort') return;
+      sort = el.value as SortKey;
+      asc = UPWARDS.includes(sort);
+      requestRender();
+      document.getElementById('staffSort')?.focus();
+    });
     document.addEventListener('input', (ev) => {
       const el = ev.target as HTMLInputElement | null;
       if (el?.id !== 'staffSearch') return;
@@ -348,10 +365,13 @@ const ageOf = (m: StaffMember): number | null => {
   const x = staffInfo(m.id);
   return x?.age ? x.age + Math.max(0, (STATE.seasonNum || 18) - 18) : null;
 };
-/** Post, age and country as far as they are known. */
+/** Short names of the posts, for filters and columns. */
+const ROLE_SHORT: Record<StaffRole, Line> = { ASSISTANT: ['Asisten', 'Assistant'], ANALYST: ['Analis', 'Analyst'], SCOUT: ['Scout', 'Scout'], PHYSIO: ['Fisio', 'Physio'], PSYCH: ['Psikolog', 'Psych'] };
+/** Background and age as far as they are known. The post itself stands elsewhere, so only another usual post is named. */
 const about = (m: StaffMember, sep = ', '): string => {
   const x = staffInfo(m.id);
   const age = ageOf(m);
+  if (x?.real) return x.role === m.role ? (x.realName ?? '') : x.role === 'HEAD' ? L('Biasanya pelatih kepala', 'Usually a head coach') : L(`Biasanya ${ROLE_SHORT[x.role][0].toLowerCase()}`, `Usually ${ROLE_SHORT[x.role][1].toLowerCase()}`);
   return [x ? L(...x.trait) : L('Staf lama klub', 'Long-time staff'), age ? `${age} ${L('th', 'y')}` : ''].filter(Boolean).join(sep);
 };
 /** Staff from old saves have no record of their own, only the two skills. */
@@ -458,7 +478,7 @@ function post(r: StaffRole, cap: number): string {
       <div class="sf-person">
         <div class="sf-who">
           ${plate(m)}
-          <div class="sf-id"><button type="button" class="sf-name" data-action="sf-view" data-staff-id="${m.id}" aria-pressed="${viewing === m.id}" title="${L('Lihat atribut', 'See attributes')}">${m.name}</button><small>${about(m)}</small><small class="num">${fmtJt(m.wageJt)}/${L('bln', 'mo')}, ${seasonsLeft(m) ? L(`s.d. S${m.until}`, `to S${m.until}`) : `<span class="txt-warn">${L('habis', 'ended')}</span>`}</small>${canRenew(m) ? `<button type="button" class="sf-link" data-action="sf-renew" data-staff-id="${m.id}" aria-label="${L(`Perpanjang kontrak ${m.name}`, `Renew the contract of ${m.name}`)}">${L('Perpanjang kontrak', 'Renew contract')}</button>` : ''}${lastSeason(m.id) !== undefined ? `<small class="txt-warn">${L(`Pensiun setelah S${lastSeason(m.id)}`, `Retires after S${lastSeason(m.id)}`)}</small>` : ''}${bidLink(m)}</div>
+          <div class="sf-id"><button type="button" class="sf-name" data-action="sf-view" data-staff-id="${m.id}" aria-pressed="${viewing === m.id}" title="${L('Lihat atribut', 'See attributes')}">${m.name}</button>${about(m) ? `<small>${about(m)}</small>` : ''}<small class="num">${fmtJt(m.wageJt)}/${L('bln', 'mo')}, ${seasonsLeft(m) ? L(`s.d. S${m.until}`, `to S${m.until}`) : `<span class="txt-warn">${L('habis', 'ended')}</span>`}</small>${canRenew(m) ? `<button type="button" class="sf-link" data-action="sf-renew" data-staff-id="${m.id}" aria-label="${L(`Perpanjang kontrak ${m.name}`, `Renew the contract of ${m.name}`)}">${L('Perpanjang kontrak', 'Renew contract')}</button>` : ''}${lastSeason(m.id) !== undefined ? `<small class="txt-warn">${L(`Pensiun setelah S${lastSeason(m.id)}`, `Retires after S${lastSeason(m.id)}`)}</small>` : ''}${bidLink(m)}</div>
           <b class="sf-rate num txt-${tone(m.ability)}" aria-label="${L('Kemampuan', 'Ability')} ${m.ability}/20">${m.ability}</b>
           <button type="button" class="btn-icon sf-out" data-action="sf-release-ask" data-staff-id="${m.id}" aria-label="${L(`Lepas ${m.name}`, `Release ${m.name}`)}" title="${L('Lepas tanpa pengganti', 'Release without a replacement')}">${icon('x', 14)}</button>
         </div>
@@ -518,17 +538,58 @@ function teamPage(cap: number, budget: number): string {
 
 // ===== Page two: the market =====
 
-function rows(): StaffMember[] {
+/** The key in use: a skill column exists only while one post is on show, the club only for people who have one. */
+function sortKey(): SortKey {
+  if ((sort === 'skill0' || sort === 'skill1') && role === 'ALL') return 'skill';
+  if (sort === 'skill' && role !== 'ALL') return 'skill0';
+  if ((sort === 'club' && source === 'FREE') || (sort === 'role' && role !== 'ALL')) return 'ability';
+  return sort;
+}
+
+const MOODS = ['NO', 'DOUBT', 'OPEN', 'KEEN'];
+function sortValue(c: StaffMember, key: SortKey): number | string {
+  switch (key) {
+    case 'name':
+      return c.name;
+    case 'club':
+      return c.clubId ? getS18ClubProfile(c.clubId).short : '';
+    case 'role':
+      return STAFF_ROLES.indexOf(c.role);
+    case 'skill':
+      return Math.max(...skillsOf(c));
+    case 'skill0':
+      return skillsOf(c)[0];
+    case 'skill1':
+      return skillsOf(c)[1];
+    case 'wage':
+      return askingWageJt(c, 2);
+    case 'mood':
+      return c.coldDays ? -1 : c.applied ? 9 : MOODS.indexOf(staffMood(c));
+    case 'days':
+      return c.clubId ? seasonsLeft(c) : (c.daysLeft ?? 0);
+    case 'gain':
+      return gain(c);
+    default:
+      return c.ability;
+  }
+}
+
+/** Everybody who passes the filters. The numbers on the filters come from here too, so they always match the list. */
+function matches(from: typeof source, post: typeof role, willing = onlyWilling): StaffMember[] {
   const q = query.trim().toLowerCase();
-  const val = (c: StaffMember): number | string => (sort === 'name' ? c.name : sort === 'wage' ? askingWageJt(c, 2) : sort === 'days' ? (c.clubId ? seasonsLeft(c) : (c.daysLeft ?? 0)) : sort === 'gain' ? gain(c) : c.ability);
-  return (source === 'CLUBS' ? rivalStaff() : ensureClubStaff().candidates)
-    .filter((c) => (role === 'ALL' || c.role === role) && (!onlyWilling || staffMood(c) !== 'NO') && (!onlyApplied || c.applied) && (!q || c.name.toLowerCase().includes(q)))
-    .sort((a, b) => {
-      const x = val(a);
-      const y = val(b);
-      const d = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number);
-      return (asc ? d : -d) || b.ability - a.ability || a.name.localeCompare(b.name);
-    });
+  return (from === 'CLUBS' ? rivalStaff() : ensureClubStaff().candidates).filter(
+    (c) => (post === 'ALL' || c.role === post) && (!willing || staffMood(c) !== 'NO') && (from === 'CLUBS' || !onlyApplied || c.applied) && (!q || `${c.name} ${staffInfo(c.id)?.realName ?? ''} ${c.clubId ? getS18ClubProfile(c.clubId).short : ''}`.toLowerCase().includes(q))
+  );
+}
+
+function rows(): StaffMember[] {
+  const key = sortKey();
+  return matches(source, role).sort((a, b) => {
+    const x = sortValue(a, key);
+    const y = sortValue(b, key);
+    const d = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number);
+    return (asc ? d : -d) || b.ability - a.ability || a.name.localeCompare(b.name);
+  });
 }
 
 function interest(c: StaffMember): string {
@@ -540,28 +601,72 @@ function interest(c: StaffMember): string {
   return mood === 'KEEN' ? `<span class="txt-win">${L('Sangat berminat', 'Very keen')}</span>` : `<span class="txt-info">${L('Berminat', 'Interested')}</span>`;
 }
 
-function row(c: StaffMember): string {
-  const d = gain(c);
-  const vacant = staffOf(c.role).length === 0;
-  const info = staffInfo(c.id);
-  const [a, b] = skillsOf(c);
-  const [sa, sb] = KEY_ATTRS[c.role].map((k) => ATTR_SHORT[k] ?? ATTR_NAME[k]);
-  return `
-    <button type="button" class="sf-cand ${selected === c.id ? 'active' : ''}" data-action="sf-open" data-staff-id="${c.id}" aria-pressed="${selected === c.id}">
-      <span class="sf-who">${plate(c)}<span class="sf-id"><b>${c.name}</b><small>${c.clubId ? `<span class="sf-club">${getS18ClubProfile(c.clubId).short}</span> ` : ''}${c.clubId ? '' : `${staffFlag(info?.nat)} `}${about(c)}</small></span></span>
-      <span class="sf-c-role">${staffRoleLabel(c.role)}</span>
-      <span class="sf-c-skill"><small>${L(...sa)}</small> <b class="num txt-${tone(a)}">${a}</b></span>
-      <span class="sf-c-skill"><small>${L(...sb)}</small> <b class="num txt-${tone(b)}">${b}</b></span>
-      <b class="sf-c-ab num txt-${tone(c.ability)}">${c.ability}</b>
-      <span class="sf-c-gain num ${vacant || d > 0 ? 'txt-win' : d < 0 ? 'txt-loss' : 'txt-sec'}">${vacant ? L('Kosong', 'Vacant') : d === 0 ? '=' : plus(d)}</span>
-      <span class="sf-c-wage num">${fmtJt(askingWageJt(c, 2))}</span>
-      <span class="sf-c-int">${interest(c)}</span>
-      ${c.clubId ? `<span class="sf-c-days num ${seasonsLeft(c) ? 'txt-sec' : 'txt-win'}">${seasonsLeft(c) ? L(`s.d. S${c.until}`, `to S${c.until}`) : L('Habis', 'Ended')}</span>` : `<span class="sf-c-days num ${(c.daysLeft ?? 9) <= 5 ? 'txt-warn' : 'txt-sec'}">${c.daysLeft ?? '–'} ${L('hari', 'days')}</span>`}
-    </button>`;
+interface Column {
+  key: SortKey;
+  label: string;
+  title?: string;
+  cls: string;
+  cell: (c: StaffMember) => string;
 }
 
-const head = (key: SortKey, label: string, cls: string, title = ''): string =>
-  `<button type="button" class="${cls} ${sort === key ? 'active' : ''}" data-action="sf-sort" data-key="${key}" aria-label="${L('Urutkan menurut', 'Sort by')} ${title || label}" title="${title || label}">${label}${sort === key ? icon(asc ? 'arrowUp' : 'arrowDown', 11) : ''}</button>`;
+/** The columns of the list. Each one can be sorted, and head and rows share them, so they cannot drift apart. */
+function columns(): Column[] {
+  const clubs = source === 'CLUBS';
+  const skill = (c: StaffMember, i: number, label: boolean): string => {
+    const k = KEY_ATTRS[c.role][i];
+    const v = skillsOf(c)[i];
+    return `${label ? `<small>${L(...(ATTR_SHORT[k] ?? ATTR_NAME[k]))}</small> ` : ''}<b class="num txt-${tone(v)}">${v}</b>`;
+  };
+  const one = role === 'ALL' ? null : KEY_ATTRS[role];
+  return [
+    {
+      key: 'name',
+      label: L('Nama', 'Name'),
+      cls: 'sf-c-name',
+      cell: (c) => `<span class="sf-who">${plate(c)}<span class="sf-id"><b>${c.name}</b><small>${staffFlag(staffInfo(c.id)?.nat)} <span class="sf-sm">${L(...ROLE_SHORT[c.role])}${c.clubId ? `, ${getS18ClubProfile(c.clubId).short}` : ''}</span><span class="sf-lg">${about(c)}</span></small></span></span>`
+    },
+    ...(clubs ? [{ key: 'club', label: L('Klub', 'Club'), cls: 'sf-c-club', cell: (c: StaffMember) => `<span class="sf-club">${getS18ClubProfile(c.clubId!).short}</span>` } as Column] : []),
+    ...(one
+      ? one.map((k, i): Column => ({ key: i ? 'skill1' : 'skill0', label: L(...(ATTR_SHORT[k] ?? ATTR_NAME[k])), title: L(...ATTR_NAME[k]), cls: 'sf-c-skill sf-num', cell: (c) => skill(c, i, false) }))
+      : ([
+          { key: 'role', label: L('Posisi', 'Post'), cls: 'sf-c-role', cell: (c) => L(...ROLE_SHORT[c.role]) },
+          { key: 'skill', label: L('Keahlian utama', 'Main skills'), title: L('keahlian tertinggi', 'highest skill'), cls: 'sf-c-skills', cell: (c) => `<span>${skill(c, 0, true)}</span><span>${skill(c, 1, true)}</span>` }
+        ] as Column[])),
+    { key: 'ability', label: L('Nilai', 'Rating'), cls: 'sf-c-ab sf-num', cell: (c) => `<b class="num txt-${tone(c.ability)}">${c.ability}</b>` },
+    {
+      key: 'gain',
+      label: L('Selisih', 'Gain'),
+      title: L('selisih dengan staf kita', 'difference to our staff'),
+      cls: 'sf-c-gain sf-num',
+      cell: (c) => {
+        const d = gain(c);
+        const vacant = staffOf(c.role).length === 0;
+        return `<span class="num ${vacant || d > 0 ? 'txt-win' : d < 0 ? 'txt-loss' : 'txt-sec'}">${vacant ? L('Kosong', 'Vacant') : d === 0 ? '0' : plus(d)}</span>`;
+      }
+    },
+    { key: 'wage', label: L('Gaji/bln', 'Wage/mo'), cls: 'sf-c-wage sf-num', cell: (c) => `<span class="num">${fmtJt(askingWageJt(c, 2))}</span>` },
+    { key: 'mood', label: L('Minat', 'Interest'), cls: 'sf-c-int', cell: interest },
+    clubs
+      ? { key: 'days', label: L('Kontrak', 'Contract'), title: L('sisa kontrak', 'time left on the contract'), cls: 'sf-c-days sf-num', cell: (c) => `<span class="num ${seasonsLeft(c) ? 'txt-sec' : 'txt-win'}">${seasonsLeft(c) ? L(`s.d. S${c.until}`, `to S${c.until}`) : L('Habis', 'Ended')}</span>` }
+      : { key: 'days', label: L('Di bursa', 'Listed'), title: L('sisa hari di bursa', 'days left on the market'), cls: 'sf-c-days sf-num', cell: (c) => `<span class="num ${(c.daysLeft ?? 9) <= 5 ? 'txt-warn' : 'txt-sec'}">${c.daysLeft ?? '–'} ${L('hari', 'days')}</span>` }
+  ];
+}
+
+const row = (c: StaffMember, cols: Column[]): string => `
+    <button type="button" class="sf-cand ${selected === c.id ? 'active' : ''}" data-action="sf-open" data-staff-id="${c.id}" aria-pressed="${selected === c.id}">
+      ${cols.map((x) => `<span class="${x.cls}">${x.cell(c)}</span>`).join('')}
+    </button>`;
+
+function listHead(cols: Column[]): string {
+  const key = sortKey();
+  return `<div class="sf-cand sf-thead" role="group" aria-label="${L('Urutkan daftar', 'Sort the list')}">${cols
+    .map((x) => {
+      const on = x.key === key;
+      const what = x.title ?? x.label.toLowerCase();
+      return `<button type="button" class="${x.cls} ${on ? 'active' : ''}" data-action="sf-sort" data-key="${x.key}" aria-pressed="${on}" aria-label="${L('Urutkan menurut', 'Sort by')} ${what}${on ? `, ${asc ? L('naik', 'ascending') : L('turun', 'descending')}` : ''}" title="${L('Urutkan menurut', 'Sort by')} ${what}">${x.label}${on ? icon(asc ? 'arrowUp' : 'arrowDown', 11) : ''}</button>`;
+    })
+    .join('')}</div>`;
+}
 
 function changes(c: StaffMember, out: StaffMember | undefined): string {
   const now = effects(c.role);
@@ -702,6 +807,8 @@ function advertPanel(): string {
 function marketPage(): string {
   const all = ensureClubStaff().candidates;
   const list = rows();
+  const cols = columns();
+  const hidden = onlyWilling ? matches(source, role, false).length - list.length : 0;
   const c = selected ? find(selected) : undefined;
   const applied = all.filter((x) => x.applied).length;
   const ads = ensureClubStaff().adverts ?? [];
@@ -717,30 +824,29 @@ function marketPage(): string {
     <div class="sf-market ${c || advertOpen ? 'sf-has-side' : ''}">
       <section class="sf-list" aria-label="${L('Bursa staf', 'Staff market')}">
         <div class="sf-filters">
-          <div class="pm-segs sf-source" role="group" aria-label="${L('Asal staf', 'Where to look')}">
-            ${([['FREE', L('Cari kerja', 'Looking for work'), all.length], ['CLUBS', L('Klub lain', 'Other clubs'), rivalStaff().length]] as const).map(([id, name, n]) => `<button type="button" class="btn-sm pm-seg ${source === id ? 'active' : ''}" aria-pressed="${source === id}" data-action="sf-source" data-source="${id}">${name} <span class="num">${n}</span></button>`).join('')}
-          </div>
-          <div class="pm-segs" role="group" aria-label="${L('Posisi', 'Post')}">
-            ${(['ALL', ...STAFF_ROLES] as const).map((r) => `<button type="button" class="btn-sm pm-seg ${role === r ? 'active' : ''}" aria-pressed="${role === r}" data-action="sf-role" data-role="${r}">${r === 'ALL' ? L('Semua', 'All') : staffRoleLabel(r)}</button>`).join('')}
+          <div class="sf-sources" role="group" aria-label="${L('Asal staf', 'Where to look')}">
+            ${([['FREE', L('Sedang cari kerja', 'Looking for work')], ['CLUBS', L('Staf klub lain', 'Staff of other clubs')]] as const).map(([id, name]) => `<button type="button" class="${source === id ? 'active' : ''}" aria-pressed="${source === id}" data-action="sf-source" data-source="${id}">${name} <span class="num">${matches(id, 'ALL').length}</span></button>`).join('')}
           </div>
           <div class="sf-filter-more">
-            ${toggle('sf-willing', onlyWilling, L('Bisa direkrut', 'Can be hired'))}
-            ${source === 'FREE' && (applied || onlyApplied) ? toggle('sf-applied', onlyApplied, L(`Pelamar (${applied})`, `Applicants (${applied})`)) : ''}
-            <input type="text" id="staffSearch" class="draft-search-input" placeholder="${L('Cari nama', 'Search name')}" aria-label="${L('Cari nama staf', 'Search staff by name')}" value="${query.replace(/"/g, '&quot;')}" />
+            <input type="text" id="staffSearch" class="draft-search-input" placeholder="${source === 'CLUBS' ? L('Cari nama atau klub', 'Search name or club') : L('Cari nama', 'Search name')}" aria-label="${L('Cari nama staf', 'Search staff by name')}" value="${query.replace(/"/g, '&quot;')}" />
             <button type="button" class="btn-sm" data-action="sf-advert">${icon('megaphone', 13)} ${L('Pasang lowongan', 'Place an advert')}</button>
           </div>
         </div>
-        <div class="sf-cand sf-thead">
-          ${head('name', L('Nama', 'Name'), '')}
-          <span class="sf-c-role">${L('Posisi', 'Post')}</span>
-          <span class="sf-c-skills">${L('Keahlian', 'Skills')}</span>
-          ${head('ability', L('Nilai', 'Rating'), 'sf-c-ab', L('kemampuan', 'ability'))}
-          ${head('gain', L('Selisih', 'Gain'), 'sf-c-gain', L('selisih dengan staf kita', 'difference to our staff'))}
-          ${head('wage', L('Gaji/bln', 'Wage/mo'), 'sf-c-wage', L('gaji', 'wage'))}
-          <span class="sf-c-int">${L('Minat', 'Interest')}</span>
-          ${source === 'CLUBS' ? head('days', L('Kontrak', 'Contract'), 'sf-c-days', L('sisa kontrak', 'time left on the contract')) : head('days', L('Sisa', 'Left'), 'sf-c-days', L('sisa hari di bursa', 'days left on the market'))}
+        <div class="sf-filters sf-posts-row">
+          <div class="pm-segs" role="group" aria-label="${L('Posisi', 'Post')}">
+            ${(['ALL', ...STAFF_ROLES] as const).map((r) => `<button type="button" class="btn-sm pm-seg ${role === r ? 'active' : ''}" aria-pressed="${role === r}" data-action="sf-role" data-role="${r}">${r === 'ALL' ? L('Semua', 'All') : L(...ROLE_SHORT[r])} <span class="num">${matches(source, r).length}</span></button>`).join('')}
+          </div>
+          <div class="sf-filter-more">
+            ${source === 'FREE' && (applied || onlyApplied) ? toggle('sf-applied', onlyApplied, L(`Pelamar (${applied})`, `Applicants (${applied})`)) : ''}
+            ${toggle('sf-willing', !onlyWilling, `${L('Yang menolak', 'Who declines')}${hidden ? ` (${hidden})` : ''}`)}
+          </div>
+          <div class="sf-sort-sm">
+            <label for="staffSort">${L('Urutkan', 'Sort')}</label>
+            <select id="staffSort" class="form-input">${cols.map((x) => `<option value="${x.key}" ${x.key === sortKey() ? 'selected' : ''}>${x.label}</option>`).join('')}</select>
+            <button type="button" class="btn-sm" data-action="sf-turn">${icon(asc ? 'arrowUp' : 'arrowDown', 13)} ${asc ? L('Naik', 'Up') : L('Turun', 'Down')}</button>
+          </div>
         </div>
-        <div class="sf-cands">${list.length ? list.map((x) => row(x)).join('') : renderTileEmpty(L('Tidak ada kandidat yang cocok.', 'No candidates match.'), L('Longgarkan saringan, atau pasang lowongan.', 'Loosen the filters or place an advert.'))}</div>
+        <div class="sf-cands sf-g-${source === 'CLUBS' ? 'clubs' : 'free'}${role === 'ALL' ? '' : ' sf-g-one'}">${listHead(cols)}${list.length ? list.map((x) => row(x, cols)).join('') : renderTileEmpty(L('Tidak ada yang cocok.', 'Nobody matches.'), hidden ? L(`${hidden} orang menolak bergabung dan sedang disembunyikan.`, `${hidden} decline to join and are hidden.`) : L('Ubah saringan, atau pasang lowongan.', 'Change the filters or place an advert.'))}</div>
       </section>
       ${side}
     </div>`;
