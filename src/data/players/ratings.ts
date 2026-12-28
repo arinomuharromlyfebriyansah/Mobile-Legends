@@ -2,20 +2,27 @@ import type { AttrKey, PlayerAttributes, Role } from '../../types';
 import { STATS, TOP_HEROES, type League, type StatLine } from './stats2026';
 
 /**
- * Ability from results. Every number is compared with players of the same lane in the same league, part of the
- * team's level is taken out (a good player of a weak team must stand out), and few games count for little.
+ * Ability from a player's own play, not from where his club finished. Every number is compared with players of the
+ * same lane in the same league, most of the team's level is taken out (a good player of a weak team must stand out,
+ * a passenger in a strong one must not hide), and few games count for little.
  *
- *   level      = 60% this season's play, 40% the career estimate in the data (titles, awards, seasons at the top)
+ *   level      = this season's play; the career estimate only fills in where games are missing
  *   attributes = how he gets there: kills and survival are mechanics, taking part and surviving are macro, ...
  */
 
 /** Level of an average regular of the league, and what one standard deviation is worth. */
 const LEVEL: Record<League, [number, number]> = { MPL_ID: [80, 5.6], MPL_PH: [82, 5.4], MPL_MY: [79, 5], MDL_ID: [72.5, 3.6] };
-const SEASON_SHARE = 0.6;
+const SEASON_SHARE = 1;
 /** Games after which half of the season share counts. */
-const HALF_TRUST = 14;
-/** How much of the team's own level is taken out of a player's numbers. */
-const TEAM_CUT = 0.15;
+const HALF_TRUST = 20;
+/**
+ * How much of the team's own level is taken out of a player's numbers. A winning team lifts the numbers of all
+ * five, so without this the ratings would only repeat the table. Not all of it goes: good players do make a good team.
+ */
+const TEAM_CUT = 0.65;
+
+/** Brings the best and the worst as far apart as they are among real regulars. */
+const SPREAD = 1.8;
 
 type Metric = 'k' | 'd' | 'a' | 'kp';
 const METRICS: Metric[] = ['k', 'd', 'a', 'kp'];
@@ -57,8 +64,8 @@ const forms = new Map<string, Form>(
     const team = STATS.filter((x) => x.team === line.team && x.league === line.league && x.games >= 9);
     const z = Object.fromEntries(METRICS.map((m) => [m, raw.get(line.ign)![m] - TEAM_CUT * mean(team.map((x) => raw.get(x.ign)![m]))])) as Record<Metric, number>;
     const w = LANE[line.role];
-    // The four move together, so their weighted sum spreads less than a single one
-    const total = METRICS.reduce((a, m) => a + z[m] * w[m], 0) * 1.35;
+    // The four move together and the team is taken out, so their weighted sum spreads less than a single one
+    const total = METRICS.reduce((a, m) => a + z[m] * w[m], 0) * SPREAD;
     const [base, step] = LEVEL[line.league];
     return [line.ign, { line, z, trust: line.games / (line.games + HALF_TRUST), level: base + cap(total, 2.2) * step }];
   })
@@ -70,8 +77,8 @@ export const formOf = (ign: string): Form | undefined => forms.get(ign);
 export function realLevel(ign: string, career: number): number {
   const f = forms.get(ign);
   if (!f) return career;
-  // Full trust at about fifty games
-  const share = SEASON_SHARE * Math.min(1, f.trust / 0.78);
+  // Full trust at about forty-five games
+  const share = SEASON_SHARE * Math.min(1, f.trust / 0.69);
   return career * (1 - share) + f.level * share;
 }
 
@@ -90,12 +97,12 @@ export function playShape(ign: string): Record<AttrKey, number> | null {
     macro: (z.kp * 0.6 + z.d * 0.4) * t,
     teamfight: (z.a * 0.75 + z.kp * 0.25) * t,
     heroPool: cap(extra * 1.8, 9) * trust,
-    clutch: (CLUTCH[ign] ?? 0) + z.k * 0.25 * t,
+    clutch: (CLUTCH[ign] ?? 0) * 0.5 + z.k * 0.25 * t,
     consistency: (z.d * 0.85 + (trust - 0.6) * 1.2) * t
   };
 }
 
-/** Proven when it counted in 2026: finals, titles and awards. */
+/** Proven when it counted in 2026: finals, titles and awards. Half of it counts, because a title is won by five. */
 const CLUTCH: Record<string, number> = {
   Shogun: 8, Nnael: 5, Finn: 5, Morenoo: 4, EMANN: 4, Joshua: 2, Aprho: 3, Jiizee: 1, Zeonn: 1, Karss: 2, Kevin: 2,
   Demonkite: 6, Kairi: 4, Kelra: 5, Kiboy: 4, 'S A N Z': 4, Nino: 3, Yazukee: 2, alekk: 2, Hijumee: 2, Arfy: 2, Widy: 5,
